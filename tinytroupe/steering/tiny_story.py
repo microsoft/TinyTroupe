@@ -152,12 +152,14 @@ class TinyStory:
 
         if self.agent is not None:
             interaction_history += self.agent.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
             )
         elif self.environment is not None:
             interaction_history += self.environment.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,

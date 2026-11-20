@@ -1,5 +1,8 @@
+import copy
+import hashlib
 import json
-import statistics  # Add this import
+import statistics
+from pathlib import Path
 
 import tinytroupe.utils as utils
 from tinytroupe.clients import client
@@ -7,9 +10,26 @@ from tinytroupe.control import current_simulation, transactional
 from tinytroupe.experimentation import Proposition
 from tinytroupe.utils import JsonSerializableRegistry
 from tinytroupe.validation import propositions
+from tinytroupe.agent.action_sampler import (
+    ActionDistribution, ActionSampler, ActionSamplingError,
+)
 
 
 class ActionGenerator(JsonSerializableRegistry):
+
+    serializable_attributes = [
+        "max_attempts", "enable_quality_checks", "enable_regeneration",
+        "enable_direct_correction", "enable_quality_check_for_persona_adherence",
+        "enable_quality_check_for_selfconsistency", "enable_quality_check_for_fluency",
+        "enable_quality_check_for_suitability", "enable_quality_check_for_similarity",
+        "continue_on_failure", "quality_threshold", "max_action_similarity",
+        "enable_reasoning_step", "enable_multi_action_output", "enable_grounding_checks",
+        "enable_action_sampling", "enable_distribution_checks", "action_sampler",
+        "_pending_selection", "last_distribution_diagnostics",
+        "regeneration_attempts", "direct_correction_attempts", "regeneration_failures",
+        "direct_correction_failures", "regeneration_scores", "direct_correction_scores",
+        "total_actions_produced", "total_original_actions_succeeded",
+    ]
 
     def __init__(
         self,
@@ -25,16 +45,22 @@ class ActionGenerator(JsonSerializableRegistry):
         continue_on_failure=True,
         quality_threshold=7,
         max_action_similarity=0.6,
-        enable_reasoning_step=False,
+        enable_reasoning_step=True,
         enable_multi_action_output=True,
+        enable_grounding_checks=True,
+        enable_action_sampling=True,
+        action_sampler=None,
+        enable_distribution_checks=True,
     ):
         """
         Initializes the ActionGenerator.
 
         Args:
             max_attempts (int): The maximum number of attempts to generate an action.
-            enable_quality_checks (bool): Whether to perform quality checks on the generated action. If False, the first action generated
-              is returned without any checks.
+            enable_quality_checks (bool): Master switch for semantic action verification:
+              enabled quality scores, distribution grounding, and turn/selection checks.
+              If False, only deterministic structural validation runs; sampling uses
+              proposal and realization calls without semantic checks or corrections.
             enable_regeneration (bool): Whether to try to make the agent regenerate the action if the first attempt fails.
             enable_direct_correction (bool): Whether to directly correct the action if the first attempt fails, without asking the agent to regenerate it.
             enable_quality_check_for_persona_adherence (bool): Whether to check the action for persona adherence.
@@ -44,9 +70,26 @@ class ActionGenerator(JsonSerializableRegistry):
             continue_on_failure (bool): Whether to return the last tentative action, even if it fails to pass quality checks.
                Presumably, the last tentative action is the one that is most likely to be correct, since it has gone through the most iterations of regeneration and correction.
             quality_threshold (int): The minimum score for each quality check for the action to be considered good quality.
-            enable_reasoning_step (bool): Whether to enable reasoning step in the action generation process. This IS NOT the use of "reasoning models" (e.g., o1, o3),
-              but rather the use of an additional reasoning step in the regular text completion.
+            enable_reasoning_step (bool): Whether to include a separate factual grounding note before actions.
+              Enabled by default. This is an out-of-world implementation check, not the person's thoughts
+              or an additional psychological faculty. It is independent of the model's reasoning effort.
+              The note is not committed to the person's cognitive state or episodic memory.
             enable_multi_action_output (bool): If True, the LLM is expected to output the full sequence of actions for the turn (ending with DONE).
+            enable_grounding_checks (bool): When enable_quality_checks is True, check
+              factual grounding of the complete turn before commitment. Adds one model call normally and
+              at most max_attempts field-local corrections and rechecks when either
+              regeneration or direct correction is enabled. Grounding failure raises
+              even when continue_on_failure is True.
+            enable_action_sampling (bool): Elicit private behavioral alternatives and
+              externally select one per turn before ordinary action generation.
+              Enabled by default. When enable_quality_checks is True, selection consistency
+              is checked even if factual grounding is disabled. Structural validation
+              always applies; retries never redraw the same pending choice.
+            action_sampler (ActionSampler, optional): Independent, serializable sampler.
+              Defaults to a new sampler initialized from system entropy.
+            enable_distribution_checks (bool): When enable_quality_checks is True,
+              check every option before sampling. Uses the same correction bound
+              and switches; failure leaves the sampler's random state unchanged.
         """
 
         self.max_attempts = max_attempts
@@ -57,6 +100,12 @@ class ActionGenerator(JsonSerializableRegistry):
         self.enable_regeneration = enable_regeneration
         self.enable_direct_correction = enable_direct_correction
         self.enable_multi_action_output = enable_multi_action_output
+        self.enable_grounding_checks = enable_grounding_checks
+        self.enable_action_sampling = enable_action_sampling
+        self.enable_distribution_checks = enable_distribution_checks
+        self.last_distribution_diagnostics = []
+        self.action_sampler = action_sampler if action_sampler is not None else ActionSampler()
+        self._pending_selection = None
 
         self.enable_quality_check_for_persona_adherence = (
             enable_quality_check_for_persona_adherence
@@ -74,14 +123,7 @@ class ActionGenerator(JsonSerializableRegistry):
 
         self.enable_reasoning_step = enable_reasoning_step
 
-        # This generator has its own copies of the propositions, in order to be able to isolate them
-        # from other agents, particularly when running the simulation in parallel.
-        self.action_persona_adherence = (
-            propositions.hard_action_persona_adherence.copy()
-        )
-        self.action_self_consistency = propositions.action_self_consistency.copy()
-        self.action_fluency = propositions.action_fluency.copy()
-        self.action_suitability = propositions.action_suitability.copy()
+        self._initialize_quality_propositions()
 
         # initialize statistics
         self.regeneration_failures = 0
@@ -90,6 +132,16 @@ class ActionGenerator(JsonSerializableRegistry):
         self.direct_correction_scores = []
         self.total_actions_produced = 0
         self.total_original_actions_succeeded = 0
+
+    def _initialize_quality_propositions(self):
+        """Keep evaluation objects agent-local and outside serialized generator state."""
+        self.action_persona_adherence = propositions.hard_action_persona_adherence.copy()
+        self.action_self_consistency = propositions.action_self_consistency.copy()
+        self.action_fluency = propositions.action_fluency.copy()
+        self.action_suitability = propositions.action_suitability.copy()
+
+    def _post_deserialization_init(self, **kwargs):
+        self._initialize_quality_propositions()
 
     # New public API returning the full sequence of actions for the turn
     def generate_next_actions(self, agent, current_messages: list):
@@ -103,16 +155,27 @@ class ActionGenerator(JsonSerializableRegistry):
         else:
             actions = [action_or_actions]
 
-        # If multi-action is enabled but no DONE present, append DONE defensively
         if self.enable_multi_action_output:
-            if not any(a.get("type") == "DONE" for a in actions):
-                actions = actions + [{"type": "DONE", "content": "", "target": ""}]
-                if isinstance(content, dict):
-                    content = content.copy()
-                    content["actions"] = actions
-                    content.pop("action", None)
+            self._validate_action_sequence(actions)
 
         return actions, role, content, all_negative_feedbacks
+
+    @staticmethod
+    def _validate_action_sequence(actions):
+        """Reject incomplete turns instead of inventing an agent's decision to stop."""
+        from tinytroupe.agent import logger
+
+        if (
+            not isinstance(actions, list)
+            or not actions
+            or any(not isinstance(action, dict) for action in actions)
+            or actions[-1].get("type") != "DONE"
+            or any(action.get("type") == "DONE" for action in actions[:-1])
+        ):
+            message = "Expected a nonempty action sequence ending with exactly one final DONE."
+            logger.warning(message)
+            # TinyPerson's existing bounded retry invalidates this cached response.
+            raise KeyError(message)
 
     def generate_next_action(self, agent, current_messages: list):
 
@@ -125,7 +188,14 @@ class ActionGenerator(JsonSerializableRegistry):
             {
                 "role": msg["role"],
                 "content": (
-                    msg["content"] if isinstance(msg["content"], str)
+                    copy.deepcopy(msg["content"])
+                    if isinstance(msg["content"], str) or (
+                        isinstance(msg["content"], list) and msg["content"]
+                        and all(
+                            isinstance(part, dict) and part.get("type") in ("text", "image_url")
+                            for part in msg["content"]
+                        )
+                    )
                     else json.dumps(msg["content"])
                 ),
             }
@@ -136,6 +206,17 @@ class ActionGenerator(JsonSerializableRegistry):
         # If any user message contains stimuli with image IDs, resolve them to actual
         # multimodal content arrays so the LLM can *see* the images when deciding how to act.
         self._inject_multimodal_images(agent, current_messages)
+        check_turn = self.enable_quality_checks and (
+            self.enable_grounding_checks or self.enable_action_sampling
+        )
+        incoming_state = (
+            copy.deepcopy(agent._mental_state) if check_turn else None
+        )
+        if self.enable_action_sampling:
+            selected_option = self._prepare_selection(current_messages)
+        else:
+            self._pending_selection = None
+            selected_option = None
 
         # starts with no feedback
         cur_feedback = None
@@ -167,6 +248,31 @@ class ActionGenerator(JsonSerializableRegistry):
             if isinstance(content, str):
                 content = json.loads(content)
 
+            from tinytroupe.agent.turn_grounding import ground_turn, validate_turn
+
+            if self.enable_multi_action_output:
+                self._validate_action_sequence(content["actions"])
+            validate_turn(content, self._response_model())
+            self._validate_selected_type(content, selected_option)
+            if check_turn:
+                content, grounding_feedback = ground_turn(
+                    self._with_grounding_note(current_messages),
+                    content,
+                    self._response_model(),
+                    incoming_state,
+                    max_corrections=(
+                        self.max_attempts
+                        if self.enable_regeneration or self.enable_direct_correction else 0
+                    ),
+                    selected_option=selected_option,
+                    check_grounding=self.enable_grounding_checks,
+                )
+                all_negative_feedbacks.extend(
+                    json.dumps(report, ensure_ascii=False) for report in grounding_feedback
+                )
+                self._validate_selected_type(content, selected_option)
+
+            tentative_action = content["actions" if self.enable_multi_action_output else "action"]
             return tentative_action, role, content, all_negative_feedbacks
 
         # First attempt to generate an action or actions
@@ -270,7 +376,11 @@ class ActionGenerator(JsonSerializableRegistry):
                     )  # TODO remove pick_reference_action_for_scoring(tentative)
                     corrected_action, role, content = self._correct_action(
                         last_action,
-                        feedback=cur_feedback,
+                        feedback=(
+                            f"{cur_feedback}\nPreserve this selected behavioral choice: "
+                            f"{json.dumps(selected_option, ensure_ascii=False)}"
+                            if selected_option is not None else cur_feedback
+                        ),
                         llm_role=role,
                         llm_content=content,
                     )
@@ -283,7 +393,7 @@ class ActionGenerator(JsonSerializableRegistry):
                         self._check_action_quality(
                             f"Direct Action Correction or Rephrasing ({attempt})",
                             agent,
-                            tentative_action=corrected_action,
+                            tentative_action=remove_done_actions(corrected_action),
                         )
                     )
                     update_best(corrected_action, role, content, total_score)
@@ -309,7 +419,126 @@ class ActionGenerator(JsonSerializableRegistry):
 
         else:
             # If we got here, it means that the action(s) was generated without quality checks
-            return tentative, role, content, []
+            return finish_return(tentative, role, content, None)
+
+    def _response_model(self):
+        """Select the same actor schema for generation and complete-turn validation."""
+        from tinytroupe.agent import (
+            CognitiveActionModel, CognitiveActionModelWithReasoning,
+            CognitiveActionsModel, CognitiveActionsModelWithReasoning,
+        )
+
+        if self.enable_multi_action_output:
+            return CognitiveActionsModelWithReasoning if self.enable_reasoning_step else CognitiveActionsModel
+        return CognitiveActionModelWithReasoning if self.enable_reasoning_step else CognitiveActionModel
+
+    def _prepare_selection(self, messages):
+        """Keep one private choice across repeated requests for the same uncommitted turn."""
+        from tinytroupe.agent import logger
+        from pydantic import ValidationError
+
+        check_distribution = self.enable_quality_checks and self.enable_distribution_checks
+        request_key = hashlib.sha256(json.dumps(
+            {"messages": messages, "schema": self._response_model().model_json_schema()},
+            sort_keys=True, ensure_ascii=False,
+        ).encode("utf-8")).hexdigest()
+        if self._pending_selection is None or (
+            self.enable_multi_action_output and self._pending_selection["request_key"] != request_key
+        ):
+            prompt = (Path(__file__).parent / "prompts" / "action_distribution.mustache").read_text(
+                encoding="utf-8", errors="replace"
+            )
+            response = self._send_actor_messages(
+                [*messages, {"role": "system", "content": prompt}], ActionDistribution,
+            )
+            try:
+                if not isinstance(response, dict) or not isinstance(response.get("content"), str):
+                    raise ValueError("The distribution model returned no structured response.")
+                distribution = ActionDistribution.model_validate_json(response["content"])
+            except (ValidationError, ValueError) as error:
+                logger.error("Invalid private action distribution: %s", error)
+                raise ActionSamplingError("Invalid private action distribution; no choice was sampled.") from error
+            self.last_distribution_diagnostics = []
+            if check_distribution:
+                from tinytroupe.agent.distribution_grounding import (
+                    DistributionGroundingError, ground_distribution,
+                )
+
+                try:
+                    distribution, self.last_distribution_diagnostics = ground_distribution(
+                        messages, distribution,
+                        max_corrections=(
+                            self.max_attempts
+                            if self.enable_regeneration or self.enable_direct_correction else 0
+                        ),
+                    )
+                except DistributionGroundingError as error:
+                    self.last_distribution_diagnostics = copy.deepcopy(error.diagnostics)
+                    logger.error("Private distribution qualification failed: %s", error)
+                    raise
+            selection = self.action_sampler.sample(distribution)
+            self._pending_selection = {
+                "request_key": request_key, "option": selection.option.instruction(), "primary_realized": False,
+                "distribution_checked": check_distribution,
+            }
+        elif check_distribution and not self._pending_selection.get("distribution_checked", False):
+            raise ActionSamplingError(
+                "The pending choice was sampled without distribution checks. "
+                "Keep its original settings or start a fresh simulation; it cannot be redrawn."
+            )
+        option = copy.deepcopy(self._pending_selection["option"])
+        if not self.enable_multi_action_output:
+            option["primary_action_already_realized"] = self._pending_selection["primary_realized"]
+        return option
+
+    def on_action_committed(self, action):
+        """Advance the private choice only after the person commits a real action."""
+        if self._pending_selection is not None:
+            if action["type"] == self._pending_selection["option"]["action_type"]:
+                self._pending_selection["primary_realized"] = True
+            if action["type"] == "DONE":
+                self._pending_selection = None
+
+    def _validate_selected_type(self, content, selected_option):
+        """Reject a structurally different choice before any action can be committed."""
+        if selected_option is None:
+            return
+        actions = content["actions"] if "actions" in content else [content["action"]]
+        primary = selected_option["action_type"]
+        missing_primary = (
+            not any(action["type"] == primary for action in actions)
+            if self.enable_multi_action_output else (
+                actions[0]["type"] == "DONE" and primary != "DONE"
+                and not self._pending_selection["primary_realized"]
+            )
+        )
+        if missing_primary or (
+            primary == "DONE" and any(action["type"] not in {"THINK", "DONE"} for action in actions)
+        ):
+            raise ActionSamplingError(f"The turn does not realize the sampled primary action {primary!r}.")
+
+    @staticmethod
+    def _send_actor_messages(messages, response_model):
+        """Use the same native transport and vision routing for both output types."""
+        send_kwargs = {"response_format": response_model}
+        if ActionGenerator._has_multimodal_content(messages):
+            from tinytroupe import config_manager
+
+            send_kwargs["model"] = config_manager.get_with_fallback("vision_model", "model")
+            send_kwargs["dedent_messages"] = False
+        return client().send_message(messages, **send_kwargs)
+
+    def _with_grounding_note(self, messages):
+        """Append the out-of-world audit instruction without changing source context."""
+        result = messages.copy()
+        if self.enable_reasoning_step:
+            result.append({
+                "role": "system",
+                "content": (Path(__file__).parent / "prompts" / "action_grounding.mustache").read_text(
+                    encoding="utf-8", errors="replace"
+                ).strip(),
+            })
+        return result
 
     def _generate_tentative_action(
         self,
@@ -321,13 +550,7 @@ class ActionGenerator(JsonSerializableRegistry):
         previous_llm_content=None,
     ):
 
-        from tinytroupe.agent import (  # import here to avoid circular import issues
-            CognitiveActionModel,
-            CognitiveActionModelWithReasoning,
-            CognitiveActionsModel,
-            CognitiveActionsModelWithReasoning,
-            logger,
-        )
+        from tinytroupe.agent import logger
 
         self.total_actions_produced += 1
 
@@ -337,7 +560,24 @@ class ActionGenerator(JsonSerializableRegistry):
         logger.debug(f"[{agent.name}] Sending messages to OpenAI API")
         logger.debug(f"[{agent.name}] Last interaction: {current_messages[-1]}")
 
-        if feedback_from_previous_attempt:
+        selected_option = (
+            copy.deepcopy(self._pending_selection["option"])
+            if self.enable_action_sampling and self._pending_selection is not None else None
+        )
+        if selected_option is not None and not self.enable_multi_action_output:
+            selected_option["primary_action_already_realized"] = self._pending_selection["primary_realized"]
+        if feedback_from_previous_attempt and selected_option is not None:
+            current_messages_context.append({
+                "role": "user",
+                "content": (
+                    "The following tentative turn was rejected and was NOT committed:\n"
+                    f"{json.dumps(previous_llm_content, ensure_ascii=False)}\n"
+                    "Improve its realization while retaining the already selected choice. "
+                    "Do not switch judgments, choose another option, or substitute DONE.\n"
+                    f"Quality feedback:\n{feedback_from_previous_attempt}"
+                ),
+            })
+        elif feedback_from_previous_attempt:
             current_messages_context.append(
                 {
                     "role": "user",
@@ -365,7 +605,7 @@ class ActionGenerator(JsonSerializableRegistry):
                                 
                                 In general, desireable properties of the action are:
                                   - The action is consistent with the agent's persona, it is what one would expect from the agent given its persona.
-                                  - The action is self-consistent, it does contradict the agent's previous actions.
+                                  - The action is self-consistent, it does not contradict the agent's previous actions.
                                   - The action is fluent and natural, and does not repeat itself or use overly formulaic language.
                                 
                                 {feedback_from_previous_attempt}
@@ -380,49 +620,16 @@ class ActionGenerator(JsonSerializableRegistry):
                 }
             )
 
-        # Choose response schema based on configuration
-        if not self.enable_reasoning_step:
-            if self.enable_multi_action_output:
-                response_format = CognitiveActionsModel
-            else:
-                response_format = CognitiveActionModel
-
-            # If messages contain multimodal content, we must use the vision model and
-            # disable dedenting (because content is a list, not a string).
-            has_multimodal = self._has_multimodal_content(current_messages_context)
-            send_kwargs = {"response_format": response_format}
-            if has_multimodal:
-                from tinytroupe import config_manager as _cm
-                send_kwargs["model"] = _cm.get_with_fallback("vision_model", "model")
-                send_kwargs["dedent_messages"] = False
-
-            next_message = client().send_message(
-                current_messages_context, **send_kwargs
+        current_messages_context = self._with_grounding_note(current_messages_context)
+        if selected_option is not None:
+            prompt = (Path(__file__).parent / "prompts" / "action_realization.mustache").read_text(
+                encoding="utf-8", errors="replace"
             )
-
-        else:
-            current_messages_context.append(
-                {
-                    "role": "system",
-                    "content": 'Use the "reasoning" field to add any reasoning process you might wish to use before generating the next action(s) and cognitive state. ',
-                }
-            )
-            if self.enable_multi_action_output:
-                response_format = CognitiveActionsModelWithReasoning
-            else:
-                response_format = CognitiveActionModelWithReasoning
-
-            has_multimodal = self._has_multimodal_content(current_messages_context)
-            send_kwargs = {"response_format": response_format}
-            if has_multimodal:
-                from tinytroupe import config_manager as _cm
-                send_kwargs["model"] = _cm.get_with_fallback("vision_model", "model")
-                send_kwargs["dedent_messages"] = False
-
-            next_message = client().send_message(
-                current_messages_context,
-                **send_kwargs,
-            )
+            current_messages_context.append({
+                "role": "system",
+                "content": prompt + "\nSelected option:\n" + json.dumps(selected_option, ensure_ascii=False),
+            })
+        next_message = self._send_actor_messages(current_messages_context, self._response_model())
 
         logger.debug(f"[{agent.name}] Received message: {next_message}")
 
@@ -432,18 +639,8 @@ class ActionGenerator(JsonSerializableRegistry):
 
         # Support both single-action and multi-action payloads
         if "actions" in content:
-            actions_val = content["actions"]
-            if isinstance(actions_val, list):
-                actions = actions_val
-            elif isinstance(actions_val, dict):
-                # LLM returned a single action dict instead of a list
-                actions = [actions_val]
-            else:
-                logger.warning(f"[{agent.name}] 'actions' key present but not a list or dict: {type(actions_val)}. Falling back to DONE.")
-                actions = [{"type": "DONE", "content": "", "target": ""}]
-            # Ensure the sequence ends with DONE
-            if not actions or actions[-1].get("type") != "DONE":
-                actions.append({"type": "DONE", "content": "", "target": ""})
+            actions = content["actions"]
+            self._validate_action_sequence(actions)
             return actions, role, content
         elif "action" in content:
             action = content["action"]
@@ -588,13 +785,13 @@ class ActionGenerator(JsonSerializableRegistry):
             + (similarity_score * Proposition.MAX_SCORE)
         )
 
-        combined_feedback = utils.combine_texts(
+        combined_feedback = "\n\n".join([
             persona_adherence_feedback,
             selfconsistency_feedback,
             fluency_feedback,
             suitability_feedback,
             similarity_feedback,
-        )
+        ])
 
         # give verdict
         if good_quality:
@@ -771,7 +968,18 @@ class ActionGenerator(JsonSerializableRegistry):
     # Action correction methods
     ################################################################################################
 
-    def _correct_action(self, action: dict, feedback, llm_role, llm_content):
+    def _correct_action(self, action, feedback, llm_role, llm_content):
+        """Correct nonterminal content without changing the response shape or DONE."""
+        if isinstance(action, list):
+            corrected = copy.deepcopy(llm_content)
+            for index, item in enumerate(corrected["actions"]):
+                if item["type"] != "DONE":
+                    replacement, _, _ = self._correct_action(
+                        item, feedback, llm_role, {"action": item}
+                    )
+                    corrected["actions"][index] = replacement
+            return corrected["actions"], llm_role, corrected
+
         situation = f"""
             The following action by an agent was observed:
                 
@@ -798,6 +1006,7 @@ class ActionGenerator(JsonSerializableRegistry):
         rephrased_action["content"] = rephrased_action_content
 
         # replace in the 'action' key in the original llm content message
+        llm_content = copy.deepcopy(llm_content)
         llm_content["action"] = rephrased_action
 
         return rephrased_action, llm_role, llm_content

@@ -202,6 +202,74 @@ def test_base_semantic_grounding_connector():
     assert hasattr(connector, 'documents')
     assert hasattr(connector, 'index')
 
+@pytest.mark.core
+def test_semantic_grounding_preserves_loaded_index(monkeypatch):
+    """Post-initialization must not discard an already restored retrieval index."""
+    from llama_index.core import Document, VectorStoreIndex
+
+    connector = BaseSemanticGroundingConnector("restored index")
+    connector.documents = [Document(text="The delivery reference is IRIS-8042.")]
+    original_index = object()
+    connector.index = original_index
+
+    def unexpected_rebuild(*args, **kwargs):
+        raise AssertionError("A restored index must not be rebuilt.")
+
+    monkeypatch.setattr(VectorStoreIndex, "from_documents", unexpected_rebuild)
+    connector._post_init()
+    assert connector.index is original_index
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("missing_attribute", [False, True])
+def test_semantic_grounding_rebuilds_missing_index(monkeypatch, missing_attribute):
+    """Absent indexes still rebuild from the retained documents."""
+    from llama_index.core import Document, VectorStoreIndex
+
+    connector = BaseSemanticGroundingConnector("missing index")
+    connector.documents = [Document(text="The delivery reference is IRIS-8042.")]
+    if missing_attribute:
+        del connector.index
+    rebuilt = object()
+    calls = []
+
+    def rebuild(documents, **kwargs):
+        calls.append(documents)
+        return rebuilt
+
+    monkeypatch.setattr(VectorStoreIndex, "from_documents", rebuild)
+    connector._post_init()
+    assert connector.index is rebuilt
+    assert calls == [connector.documents]
+
+
+@pytest.mark.core
+def test_semantic_grounding_roundtrip_preserves_native_index(setup, monkeypatch):
+    """A real embedded index reloads exactly without another HTTP request."""
+    import httpx
+    from llama_index.core import Document
+
+    connector = BaseSemanticGroundingConnector("native index round trip")
+    connector.add_documents([Document(
+        text="The meeting reference is IRIS-8042.",
+        id_="retained-meeting-reference",
+        metadata={"file_name": "meeting.txt"},
+    )])
+    snapshot = connector.to_json()
+    assert snapshot["index"] is not None
+
+    def unexpected_http(*args, **kwargs):
+        raise AssertionError("Restoring a persisted index must not dispatch HTTP.")
+
+    monkeypatch.setattr(httpx.Client, "send", unexpected_http)
+    restored = BaseSemanticGroundingConnector.from_json(snapshot)
+    assert restored.index is not None
+    assert restored.to_json() == snapshot
+    assert restored.index.storage_context.vector_store.to_dict() == (
+        connector.index.storage_context.vector_store.to_dict()
+    )
+
+
 def test_grounding_connector_serialization(temp_folder):
     """Test grounding connector serialization/deserialization."""
     

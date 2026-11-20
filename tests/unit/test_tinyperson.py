@@ -36,6 +36,18 @@ def test_act(setup):
                 break
 
 @pytest.mark.core
+def test_prompt_checkpoint_uses_the_installed_template(setup, tmp_path):
+    """Checkpoint restoration must not reintroduce a machine-local template path."""
+    person = TinyPerson("Portable prompt checkpoint")
+    prompt = person.generate_agent_system_prompt()
+    state = person.encode_complete_state()
+    assert "_prompt_template_path" not in state
+    state["_prompt_template_path"] = str(tmp_path / "unavailable-template.mustache")
+    person.decode_complete_state(state)
+    assert person.generate_agent_system_prompt() == prompt
+
+
+@pytest.mark.core
 def test_listen(setup):
     # test that the agent listens to a speech stimulus and updates its current messages
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
@@ -56,6 +68,8 @@ def test_action_generation_preserves_text_and_serializes_stimuli(setup, monkeypa
     agent = TinyPerson("Message transport reader")
     generator = agent.action_generator
     generator.enable_quality_checks = False
+    generator.enable_grounding_checks = False
+    generator.enable_action_sampling = False
     messages = [
         {"role": "system", "content": 'Instructions:\nKeep "caf\u00e9" unchanged.'},
         {"role": "user", "content": "Produce the next action."},
@@ -72,7 +86,13 @@ def test_action_generation_preserves_text_and_serializes_stimuli(setup, monkeypa
     def tentative(agent, current_messages, **kwargs):
         captured.extend(copy.deepcopy(current_messages))
         actions = [{"type": "DONE", "content": "", "target": ""}]
-        return actions, "assistant", {"actions": actions}
+        return actions, "assistant", {
+            "actions": actions,
+            "reasoning": "No further action is needed.",
+            "cognitive_state": {
+                "goals": "Wait.", "context": [], "attention": "The current message.", "emotions": "Calm.",
+            },
+        }
 
     monkeypatch.setattr(generator, "_generate_tentative_action", tentative)
     generator.generate_next_actions(agent, messages)
@@ -113,6 +133,24 @@ def test_complete_memory_prompt_has_no_omission_warning(setup):
     prompt = agent._render_recent_episodic_memories_for_prompt()
     assert "An entirely retained message." in prompt
     assert "[MEMORY GAP]" not in prompt
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("role", ["user", "assistant"])
+@pytest.mark.parametrize("render", [
+    "_render_recent_episodic_memories_for_prompt", "generate_agent_system_prompt",
+])
+def test_actor_prompt_reports_malformed_memory(setup, role, render):
+    """Neither an invalid event nor the entire history may disappear silently."""
+    agent = TinyPerson("Malformed memory reader")
+    agent.listen("Keep this valid event.")
+    agent.episodic_memory.store({
+        "role": role, "type": "stimulus" if role == "user" else "action",
+        "content": "Invalid event payload instead of a mapping.",
+    })
+
+    with pytest.raises(ValueError, match="episodic memory is malformed"):
+        getattr(agent, render)()
 
 
 @pytest.mark.core
@@ -445,7 +483,60 @@ def test_save_specification(setup):
         assert loaded_agent.name == loaded_name, f"{agent.name} should have the same name as the loaded agent."
         
         assert agents_personas_are_equal(agent, loaded_agent, ignore_name=True), f"{agent.name} should have the same configuration as the loaded agent, except for the name."
-        
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("use_file", [False, True])
+def test_specification_roundtrip_preserves_typed_memory(setup, tmp_path, use_file):
+    """Committed and buffered events must remain dictionaries after a reload."""
+    import copy
+
+    agent = TinyPerson("Memory round trip")
+    agent.listen("The meeting reference is IRIS-8042.")
+    agent.episodic_memory.commit_episode()
+    agent.episodic_memory.store({
+        "role": "assistant", "type": "action", "simulation_timestamp": None,
+        "content": {"action": {"type": "DONE", "content": "Waiting.", "target": ""}},
+    })
+    events = copy.deepcopy(agent.episodic_memory.retrieve_all())
+    rendered = agent._render_recent_episodic_memories_for_prompt()
+    if use_file:
+        snapshot = str(tmp_path / "memory.agent.json")
+        agent.save_specification(snapshot, include_memory=True, include_mental_state=True)
+    else:
+        snapshot = agent.to_json(serialization_type_field_name="type")
+
+    loaded = TinyPerson.load_specification(snapshot, new_agent_name="Memory round trip loaded")
+
+    assert loaded.episodic_memory.retrieve_all() == events
+    assert all(isinstance(event, dict) for event in loaded.episodic_memory.retrieve_all())
+    assert loaded._render_recent_episodic_memories_for_prompt() == rendered
+    assert "IRIS-8042" in loaded.generate_agent_system_prompt()
+
+
+@pytest.mark.core
+def test_loaded_specification_answers_from_preserved_memory(setup, tmp_path):
+    """A real resumed actor must use information received before saving."""
+    agent = create_oscar_the_architect()
+    agent.listen("The delivery reference for our project archive is ORCHID-4729.")
+    path = str(tmp_path / "resumed.agent.json")
+    agent.save_specification(path, include_memory=True, include_mental_state=True)
+    loaded = TinyPerson.load_specification(path, new_agent_name=f"{agent.name} resumed")
+
+    actions = loaded.listen_and_act(
+        "What is the exact delivery reference in our project archive? "
+        "Tell me the reference without guessing.",
+        return_actions=True,
+    )
+
+    assert any(
+        action["action"]["type"] == "TALK"
+        and "ORCHID-4729" in action["action"]["content"]
+        for action in actions
+    )
+    assert terminates_with_action_type(actions, "DONE")
+
+
 def test_programmatic_definitions(setup):
     for agent in [create_oscar_the_architect_2(), create_lisa_the_data_scientist_2()]:
         agent.listen_and_act("Tell me a bit about your life.")

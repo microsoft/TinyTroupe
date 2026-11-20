@@ -51,8 +51,12 @@ def test_all_nonresponses_remain_undefined(score_cell, capsys):
     assert "Rated respondents: 0/2" in capsys.readouterr().out
 
 
-def test_validation_cell_preserves_nonresponses():
-    """A missing response must survive empirical-dataset import without imputation."""
+@pytest.mark.parametrize("responses, expected", [
+    (["1", "2", "2", "3", "N/A"], [1.0, 2.0, 2.0, 3.0, None]),
+    (["2", "3", "N/A"], [2.0, 3.0, None]),
+])
+def test_validation_cell_preserves_nonresponses(responses, expected):
+    """Import preserves missing observations and the declared scale, not an inferred scale."""
     from tinytroupe.validation import SimulationExperimentEmpiricalValidator
 
     path = Path(__file__).resolve().parents[2] / "examples" / (
@@ -64,9 +68,9 @@ def test_validation_cell_preserves_nonresponses():
         if 'dataset_name="Bottled Gazpacho Simulation Results"' in "".join(cell["source"])
     )
     frame = pd.DataFrame({
-        "name": ["A", "B", "C", "D", "E"],
-        "response": ["1", "2", "2", "3", "N/A"],
-        "justification": ["one", "two", "two", "three", "no public score"],
+        "name": [f"Respondent {index}" for index in range(len(responses))],
+        "response": responses,
+        "justification": ["Public response" for _ in responses],
     })
     before = frame.copy(deep=True)
     namespace = {
@@ -76,7 +80,31 @@ def test_validation_cell_preserves_nonresponses():
     }
     exec(cell, namespace)
     dataset = namespace["treatment_data"]
-    assert dataset.key_results["Vote"] == [1.0, 2.0, 2.0, 3.0, None]
+    assert dataset.key_results["Vote"] == expected
+    assert dataset.data_types["Vote"] == "ordinal"
+    assert not dataset.is_categorical_metric("Vote")
+    assert dataset.get_categorical_values("Vote") is None
     assert dataset.agent_names == frame["name"].tolist()
-    assert len(dataset.agent_justifications) == 5
+    assert len(dataset.agent_justifications) == len(responses)
     pd.testing.assert_frame_equal(frame, before)
+
+
+def test_control_validation_cell_declares_ordinal_scale(monkeypatch):
+    """The actual human-control import declares the same ordered scale as the simulation."""
+    from tinytroupe.validation import SimulationExperimentEmpiricalValidator
+
+    examples = Path(__file__).resolve().parents[2] / "examples"
+    notebook = json.loads((examples / (
+        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+    )).read_text(encoding="utf-8"))
+    cell = next(
+        "".join(cell["source"]) for cell in notebook["cells"]
+        if 'dataset_name="Test Gazpacho Survey"' in "".join(cell["source"])
+    )
+    monkeypatch.chdir(examples)
+    namespace = {"SimulationExperimentEmpiricalValidator": SimulationExperimentEmpiricalValidator}
+    exec(cell, namespace)
+    dataset = namespace["control_data"]
+    assert dataset.data_types["Vote"] == "ordinal"
+    assert not dataset.is_categorical_metric("Vote")
+    assert dataset.get_categorical_values("Vote") is None

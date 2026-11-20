@@ -354,6 +354,31 @@ def test_results_extractor_default_value_handling():
 
 
 @pytest.mark.core
+@pytest.mark.parametrize("method_name", ["extract_results_from_agent", "extract_results_from_world"])
+@pytest.mark.parametrize("overrides", [{}, {"extraction_objective": None, "situation": None},
+                                      {"extraction_objective": "", "situation": ""},
+                                      {"extraction_objective": "Replacement", "situation": "New scene"}])
+def test_results_extractor_transmits_configured_defaults(setup, method_name, overrides):
+    """Omitted call arguments inherit constructor settings; explicit strings override them."""
+    extractor = ResultsExtractor(
+        extraction_objective="Configured objective",
+        situation="Configured scene",
+        fields=["result"],
+    )
+    agent = TinyPerson("Default propagation respondent")
+    target = agent if method_name.endswith("_agent") else TinyWorld("Default propagation", [agent])
+    with patch("tinytroupe.extraction.results_extractor.client") as get_client:
+        get_client.return_value.send_message.return_value = {"content": '{"result": null}'}
+        assert getattr(extractor, method_name)(target, **overrides) == {"result": None}
+    request = get_client.return_value.send_message.call_args.args[0][-1]["content"]
+    objective = overrides.get("extraction_objective")
+    situation = overrides.get("situation")
+    assert f"## Extraction objective\n\n{objective if objective is not None else 'Configured objective'}\n" in request
+    expected_scene = situation if situation is not None else "Configured scene"
+    assert f"\n{expected_scene}\n\n## " in request
+
+
+@pytest.mark.core
 def test_results_extractor_with_fields_and_hints(setup):
     """Test extractor with specific fields and hints using real API."""
 

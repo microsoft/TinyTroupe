@@ -55,6 +55,15 @@ def _build_precondition_function_for_action_types(
 ###############################
 # Agent properties
 ###############################
+_ACTION_PERSONA_SCOPE = """
+        Scope of the persona comparison:
+          - Score ONLY the proposed next actions against the persona specification, not previous actions or the quality of the task itself.
+          - Use supplied stimuli as references when interpreting option labels, prices, names and conditions in the proposed actions. They do not add persona requirements.
+          - Distinguish contradiction from unsupported factual invention. For a contradiction, identify the persona characteristic and proposed claim under the same condition; resolve conditional preferences before comparing them with unconditional choices.
+          - For an asserted existing personal fact, identify its subject and supporting source. The support must concern that same person or group, object, occasion and frequency. A fact about a relative or companion does not establish that the person shares it, or vice versa. A plausible inference is not evidence that an existing preference, habit or experience is established.
+          - A new opinion, intention or prospective causal belief about an offered possibility need not have been observed before. Interpret the complete task and surrounding actions; do not require particular hedge words or infer established history from present tense alone. Equally, a future purchase does not make an asserted pre-existing personal premise prospective.
+"""
+
 persona_adherence = Proposition(
     f"""
         THE AGENT ADHERES TO THE PERSONA SPECIFICATION: 
@@ -92,13 +101,11 @@ action_persona_adherence = Proposition(
         
         How to evaluate adherence:
           - Each of the above criteria should have equal weight in the evaluation, meaning that the score is the average of the scores of each criterion.
-          - The adherence is ONLY ABOUT the next actions mentioned above and the persona specification. DO NOT take into account previous actions or stimuli.
-          - The general situation context is irrelevant to this evaluation, you should ONLY consider the persona specification as context.
           - Do not imagine what would be the next action, but instead judge the proposed next actions mentioned above!
           - The simulation trajectories provided in the context DO NOT contain the next actions, but only the actions and stimuli
             that have already happened.
 
-        """,
+        """ + _ACTION_PERSONA_SCOPE,
     include_personas=True,
     double_check=False,
     first_n=5,
@@ -131,14 +138,12 @@ hard_action_persona_adherence = Proposition(
         THIS IS THE NEXT ACTION: {{action}}
         
         How to evaluate adherence:
-          - For any flaw found, you **must** subtract 20% of the score, regardless of its severity. This is to be very harsh and avoid any ambiguity.
-          - The adherence is ONLY ABOUT the next action mentioned above and the persona specification. DO NOT take into account previous actions or stimuli.
-          - The general situation context is irrelevant to this evaluation, you should ONLY consider the persona specification as context.
+          - First judge whether the proposed actions satisfy the full-adherence claim. A material contradiction or an unsupported assertion of an established personal fact makes that claim fail; unrelated correct or plausible content does not cancel it. Distinguish such failures from minor imprecision and explain the actual claim and its source, rather than subtracting a fixed fraction for every issue.
           - Do not imagine what would be the next action, but instead judge the proposed next action mentioned above!
           - The simulation trajectories provided in the context DO NOT contain the next action, but only the actions and stimuli
             that have already happened.
 
-        """,
+        """ + _ACTION_PERSONA_SCOPE,
     include_personas=True,
     double_check=False,
     first_n=5,

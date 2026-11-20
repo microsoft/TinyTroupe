@@ -117,6 +117,47 @@ def test_export_docx(exporter):
 
 
 @pytest.mark.core
+@pytest.mark.parametrize("content_format", ["markdown", "md", "text", "txt"])
+@pytest.mark.parametrize("as_record", [False, True])
+def test_export_docx_preserves_markdown_tables(tmp_path, content_format, as_record):
+    """Render Markdown tables as Word tables without changing text-format exports."""
+    from docx import Document
+
+    content = """# Preliminary plan
+
+| Measure | Status |
+| --- | --- |
+| **Door-to-provider** | Pending |
+| Records reviewed | 0 |
+
+No analysis has been completed.
+"""
+    artifact = {"content": content} if as_record else content
+    ArtifactExporter(str(tmp_path)).export(
+        "report", artifact, content_type="Document",
+        content_format=content_format, target_format="docx",
+    )
+    document = Document(tmp_path / "Document" / "report.docx")
+    paragraphs = "\n".join(paragraph.text for paragraph in document.paragraphs)
+    assert "Preliminary plan" in paragraphs
+    assert "No analysis has been completed." in paragraphs
+
+    if content_format in {"markdown", "md"}:
+        assert len(document.tables) == 1
+        table = document.tables[0]
+        assert [[cell.text for cell in row.cells] for row in table.rows] == [
+            ["Measure", "Status"],
+            ["Door-to-provider", "Pending"],
+            ["Records reviewed", "0"],
+        ]
+        assert any(run.bold for run in table.cell(1, 0).paragraphs[0].runs)
+        assert "|" not in paragraphs
+    else:
+        assert not document.tables
+        assert "| Measure | Status |" in paragraphs
+
+
+@pytest.mark.core
 @pytest.mark.skipif(os.name != "nt", reason="Windows extended-length path regression")
 def test_word_processor_long_windows_export_path(tmp_path):
     """Long export paths preserve complete documents in all three output formats."""

@@ -90,7 +90,7 @@ class ArtifactExporter(JsonSerializableRegistry):
     
     def _export_as_docx(self, artifact_file_path:str, artifact_data:Union[dict, str], content_original_format:str, verbose:bool=False):
         """
-        Exports the specified artifact data to a DOCX file.
+        Exports the artifact to DOCX, preserving Markdown pipe tables as native tables.
         """
 
         # original format must be 'text' or 'markdown'
@@ -109,7 +109,8 @@ class ArtifactExporter(JsonSerializableRegistry):
             content = artifact_data
         
         # first, convert to HTML. This is necessary because pypandoc does not support a GOOD direct conversion from markdown to DOCX.
-        html_content = markdown.markdown(content)
+        extensions = ["tables"] if content_original_format == "markdown" else []
+        html_content = markdown.markdown(content, extensions=extensions)
 
         ## write this intermediary HTML to file
         #html_file_path = artifact_file_path.replace(".docx", ".html")

@@ -30,7 +30,7 @@
 import json
 import pandas as pd
 import pypandoc
-import markdown 
+import markdown
 from typing import Union, List
 
 from tinytroupe.extraction import logger
@@ -40,8 +40,9 @@ import tinytroupe.utils as utils
 
 class ArtifactExporter(JsonSerializableRegistry):
     &#34;&#34;&#34;
-    An artifact exporter is responsible for exporting artifacts from TinyTroupe elements, for example 
-    in order to create synthetic data files from simulations. 
+    An artifact exporter is responsible for exporting artifacts from TinyTroupe elements, for example
+    in order to create synthetic data files from simulations.
+    Long Windows output paths use the native extended-length form without shortening artifact names.
     &#34;&#34;&#34;
 
     def __init__(self, base_output_folder:str) -&gt; None:
@@ -53,14 +54,14 @@ class ArtifactExporter(JsonSerializableRegistry):
 
         Args:
             artifact_name (str): The name of the artifact.
-            artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON. 
+            artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON.
                 If a string is given, it will be saved as is.
             content_type (str): The type of the content within the artifact.
             content_format (str, optional): The format of the content within the artifact (e.g., md, csv, etc). Defaults to None.
             target_format (str): The format to export the artifact to (e.g., json, txt, docx, etc).
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
         &#34;&#34;&#34;
-        
+
         # dedent inputs, just in case
         if isinstance(artifact_data, str):
             artifact_data = utils.dedent(artifact_data)
@@ -68,7 +69,7 @@ class ArtifactExporter(JsonSerializableRegistry):
             artifact_data[&#39;content&#39;] = utils.dedent(artifact_data[&#39;content&#39;])
         else:
             raise ValueError(&#34;The artifact data must be either a string or a dictionary.&#34;)
-        
+
         # clean the artifact name of invalid characters
         invalid_chars = [&#39;/&#39;, &#39;\\&#39;, &#39;:&#39;, &#39;*&#39;, &#39;?&#39;, &#39;&#34;&#39;, &#39;&lt;&#39;, &#39;&gt;&#39;, &#39;|&#39;, &#39;\n&#39;, &#39;\t&#39;, &#39;\r&#39;, &#39;;&#39;]
         for char in invalid_chars:
@@ -77,7 +78,7 @@ class ArtifactExporter(JsonSerializableRegistry):
                 # replace the character with an underscore
                 artifact_name = artifact_name.replace(char, &#34;-&#34;)
                 logger.warning(f&#34;Replaced invalid character {char} with hyphen in artifact name &#39;{artifact_name}&#39;.&#34;)
-        
+
         artifact_file_path = self._compose_filepath(artifact_data, artifact_name, content_type, target_format, verbose)
 
 
@@ -101,9 +102,9 @@ class ArtifactExporter(JsonSerializableRegistry):
                 content = artifact_data[&#39;content&#39;]
             else:
                 content = artifact_data
-        
+
             f.write(content)
-    
+
     def _export_as_json(self, artifact_file_path:str, artifact_data:Union[dict, str], content_type:str, verbose:bool=False):
         &#34;&#34;&#34;
         Exports the specified artifact data to a JSON file.
@@ -111,13 +112,13 @@ class ArtifactExporter(JsonSerializableRegistry):
 
         with open(artifact_file_path, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
             if isinstance(artifact_data, dict):
-                json.dump(artifact_data, f, indent=4)                
+                json.dump(artifact_data, f, indent=4)
             else:
                 raise ValueError(&#34;The artifact data must be a dictionary to export to JSON.&#34;)
-    
+
     def _export_as_docx(self, artifact_file_path:str, artifact_data:Union[dict, str], content_original_format:str, verbose:bool=False):
         &#34;&#34;&#34;
-        Exports the specified artifact data to a DOCX file.
+        Exports the artifact to DOCX, preserving Markdown pipe tables as native tables.
         &#34;&#34;&#34;
 
         # original format must be &#39;text&#39; or &#39;markdown&#39;
@@ -134,9 +135,10 @@ class ArtifactExporter(JsonSerializableRegistry):
             content = artifact_data[&#39;content&#39;]
         else:
             content = artifact_data
-        
+
         # first, convert to HTML. This is necessary because pypandoc does not support a GOOD direct conversion from markdown to DOCX.
-        html_content = markdown.markdown(content)
+        extensions = [&#34;tables&#34;] if content_original_format == &#34;markdown&#34; else []
+        html_content = markdown.markdown(content, extensions=extensions)
 
         ## write this intermediary HTML to file
         #html_file_path = artifact_file_path.replace(&#34;.docx&#34;, &#34;.html&#34;)
@@ -144,12 +146,12 @@ class ArtifactExporter(JsonSerializableRegistry):
         #    f.write(html_content)
 
         # then, convert to DOCX
-        pypandoc.convert_text(html_content, &#39;docx&#39;, format=&#39;html&#39;, outputfile=artifact_file_path)   
-    
+        pypandoc.convert_text(html_content, &#39;docx&#39;, format=&#39;html&#39;, outputfile=artifact_file_path)
+
     ###########################################################
     # IO
     ###########################################################
-                  
+
     def _compose_filepath(self, artifact_data:Union[dict, str], artifact_name:str, content_type:str, target_format:str=None, verbose:bool=False):
         &#34;&#34;&#34;
         Composes the file path for the artifact to export.
@@ -160,9 +162,9 @@ class ArtifactExporter(JsonSerializableRegistry):
             content_type (str): The type of the content within the artifact.
             content_format (str, optional): The format of the content within the artifact (e.g., md, csv, etc). Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
-        &#34;&#34;&#34;        
+        &#34;&#34;&#34;
 
-        # Extension definition: 
+        # Extension definition:
         #
         # - If the content format is specified, we use it as the part of the extension.
         # - If artificat_data is a dict, we add .json to the extension. Note that if content format was specified, we&#39;d get &lt;content_format&gt;.json.
@@ -172,7 +174,7 @@ class ArtifactExporter(JsonSerializableRegistry):
             extension = f&#34;{target_format}&#34;
         elif isinstance(artifact_data, str) and target_format is None:
             extension = &#34;txt&#34;
-        
+
         # content type definition
         if content_type is None:
             subfolder = &#34;&#34;
@@ -180,7 +182,17 @@ class ArtifactExporter(JsonSerializableRegistry):
             subfolder = content_type
 
         # save to the specified file name or path, considering the base output folder.
-        artifact_file_path = os.path.join(self.base_output_folder, subfolder, f&#34;{artifact_name}.{extension}&#34;)    
+        artifact_file_path = os.path.join(self.base_output_folder, subfolder, f&#34;{artifact_name}.{extension}&#34;)
+
+        if os.name == &#34;nt&#34;:
+            absolute_path = os.path.abspath(artifact_file_path)
+            # Windows directory creation has a 248-character legacy path limit.
+            if len(absolute_path) &gt;= 248 and not absolute_path.startswith(&#34;\\\\?\\&#34;):
+                artifact_file_path = (
+                    &#34;\\\\?\\UNC\\&#34; + absolute_path[2:]
+                    if absolute_path.startswith(&#34;\\\\&#34;)
+                    else &#34;\\\\?\\&#34; + absolute_path
+                )
 
         # create intermediate directories if necessary
         os.makedirs(os.path.dirname(artifact_file_path), exist_ok=True)
@@ -203,15 +215,17 @@ class ArtifactExporter(JsonSerializableRegistry):
 </code></dt>
 <dd>
 <div class="desc"><p>An artifact exporter is responsible for exporting artifacts from TinyTroupe elements, for example
-in order to create synthetic data files from simulations.</p></div>
+in order to create synthetic data files from simulations.
+Long Windows output paths use the native extended-length form without shortening artifact names.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class ArtifactExporter(JsonSerializableRegistry):
     &#34;&#34;&#34;
-    An artifact exporter is responsible for exporting artifacts from TinyTroupe elements, for example 
-    in order to create synthetic data files from simulations. 
+    An artifact exporter is responsible for exporting artifacts from TinyTroupe elements, for example
+    in order to create synthetic data files from simulations.
+    Long Windows output paths use the native extended-length form without shortening artifact names.
     &#34;&#34;&#34;
 
     def __init__(self, base_output_folder:str) -&gt; None:
@@ -223,14 +237,14 @@ in order to create synthetic data files from simulations.</p></div>
 
         Args:
             artifact_name (str): The name of the artifact.
-            artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON. 
+            artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON.
                 If a string is given, it will be saved as is.
             content_type (str): The type of the content within the artifact.
             content_format (str, optional): The format of the content within the artifact (e.g., md, csv, etc). Defaults to None.
             target_format (str): The format to export the artifact to (e.g., json, txt, docx, etc).
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
         &#34;&#34;&#34;
-        
+
         # dedent inputs, just in case
         if isinstance(artifact_data, str):
             artifact_data = utils.dedent(artifact_data)
@@ -238,7 +252,7 @@ in order to create synthetic data files from simulations.</p></div>
             artifact_data[&#39;content&#39;] = utils.dedent(artifact_data[&#39;content&#39;])
         else:
             raise ValueError(&#34;The artifact data must be either a string or a dictionary.&#34;)
-        
+
         # clean the artifact name of invalid characters
         invalid_chars = [&#39;/&#39;, &#39;\\&#39;, &#39;:&#39;, &#39;*&#39;, &#39;?&#39;, &#39;&#34;&#39;, &#39;&lt;&#39;, &#39;&gt;&#39;, &#39;|&#39;, &#39;\n&#39;, &#39;\t&#39;, &#39;\r&#39;, &#39;;&#39;]
         for char in invalid_chars:
@@ -247,7 +261,7 @@ in order to create synthetic data files from simulations.</p></div>
                 # replace the character with an underscore
                 artifact_name = artifact_name.replace(char, &#34;-&#34;)
                 logger.warning(f&#34;Replaced invalid character {char} with hyphen in artifact name &#39;{artifact_name}&#39;.&#34;)
-        
+
         artifact_file_path = self._compose_filepath(artifact_data, artifact_name, content_type, target_format, verbose)
 
 
@@ -271,9 +285,9 @@ in order to create synthetic data files from simulations.</p></div>
                 content = artifact_data[&#39;content&#39;]
             else:
                 content = artifact_data
-        
+
             f.write(content)
-    
+
     def _export_as_json(self, artifact_file_path:str, artifact_data:Union[dict, str], content_type:str, verbose:bool=False):
         &#34;&#34;&#34;
         Exports the specified artifact data to a JSON file.
@@ -281,13 +295,13 @@ in order to create synthetic data files from simulations.</p></div>
 
         with open(artifact_file_path, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
             if isinstance(artifact_data, dict):
-                json.dump(artifact_data, f, indent=4)                
+                json.dump(artifact_data, f, indent=4)
             else:
                 raise ValueError(&#34;The artifact data must be a dictionary to export to JSON.&#34;)
-    
+
     def _export_as_docx(self, artifact_file_path:str, artifact_data:Union[dict, str], content_original_format:str, verbose:bool=False):
         &#34;&#34;&#34;
-        Exports the specified artifact data to a DOCX file.
+        Exports the artifact to DOCX, preserving Markdown pipe tables as native tables.
         &#34;&#34;&#34;
 
         # original format must be &#39;text&#39; or &#39;markdown&#39;
@@ -304,9 +318,10 @@ in order to create synthetic data files from simulations.</p></div>
             content = artifact_data[&#39;content&#39;]
         else:
             content = artifact_data
-        
+
         # first, convert to HTML. This is necessary because pypandoc does not support a GOOD direct conversion from markdown to DOCX.
-        html_content = markdown.markdown(content)
+        extensions = [&#34;tables&#34;] if content_original_format == &#34;markdown&#34; else []
+        html_content = markdown.markdown(content, extensions=extensions)
 
         ## write this intermediary HTML to file
         #html_file_path = artifact_file_path.replace(&#34;.docx&#34;, &#34;.html&#34;)
@@ -314,12 +329,12 @@ in order to create synthetic data files from simulations.</p></div>
         #    f.write(html_content)
 
         # then, convert to DOCX
-        pypandoc.convert_text(html_content, &#39;docx&#39;, format=&#39;html&#39;, outputfile=artifact_file_path)   
-    
+        pypandoc.convert_text(html_content, &#39;docx&#39;, format=&#39;html&#39;, outputfile=artifact_file_path)
+
     ###########################################################
     # IO
     ###########################################################
-                  
+
     def _compose_filepath(self, artifact_data:Union[dict, str], artifact_name:str, content_type:str, target_format:str=None, verbose:bool=False):
         &#34;&#34;&#34;
         Composes the file path for the artifact to export.
@@ -330,9 +345,9 @@ in order to create synthetic data files from simulations.</p></div>
             content_type (str): The type of the content within the artifact.
             content_format (str, optional): The format of the content within the artifact (e.g., md, csv, etc). Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
-        &#34;&#34;&#34;        
+        &#34;&#34;&#34;
 
-        # Extension definition: 
+        # Extension definition:
         #
         # - If the content format is specified, we use it as the part of the extension.
         # - If artificat_data is a dict, we add .json to the extension. Note that if content format was specified, we&#39;d get &lt;content_format&gt;.json.
@@ -342,7 +357,7 @@ in order to create synthetic data files from simulations.</p></div>
             extension = f&#34;{target_format}&#34;
         elif isinstance(artifact_data, str) and target_format is None:
             extension = &#34;txt&#34;
-        
+
         # content type definition
         if content_type is None:
             subfolder = &#34;&#34;
@@ -350,7 +365,17 @@ in order to create synthetic data files from simulations.</p></div>
             subfolder = content_type
 
         # save to the specified file name or path, considering the base output folder.
-        artifact_file_path = os.path.join(self.base_output_folder, subfolder, f&#34;{artifact_name}.{extension}&#34;)    
+        artifact_file_path = os.path.join(self.base_output_folder, subfolder, f&#34;{artifact_name}.{extension}&#34;)
+
+        if os.name == &#34;nt&#34;:
+            absolute_path = os.path.abspath(artifact_file_path)
+            # Windows directory creation has a 248-character legacy path limit.
+            if len(absolute_path) &gt;= 248 and not absolute_path.startswith(&#34;\\\\?\\&#34;):
+                artifact_file_path = (
+                    &#34;\\\\?\\UNC\\&#34; + absolute_path[2:]
+                    if absolute_path.startswith(&#34;\\\\&#34;)
+                    else &#34;\\\\?\\&#34; + absolute_path
+                )
 
         # create intermediate directories if necessary
         os.makedirs(os.path.dirname(artifact_file_path), exist_ok=True)
@@ -394,14 +419,14 @@ If a string is given, it will be saved as is.</dd>
 
     Args:
         artifact_name (str): The name of the artifact.
-        artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON. 
+        artifact_data (Union[dict, str]): The data to export. If a dict is given, it will be saved as JSON.
             If a string is given, it will be saved as is.
         content_type (str): The type of the content within the artifact.
         content_format (str, optional): The format of the content within the artifact (e.g., md, csv, etc). Defaults to None.
         target_format (str): The format to export the artifact to (e.g., json, txt, docx, etc).
         verbose (bool, optional): Whether to print debug messages. Defaults to False.
     &#34;&#34;&#34;
-    
+
     # dedent inputs, just in case
     if isinstance(artifact_data, str):
         artifact_data = utils.dedent(artifact_data)
@@ -409,7 +434,7 @@ If a string is given, it will be saved as is.</dd>
         artifact_data[&#39;content&#39;] = utils.dedent(artifact_data[&#39;content&#39;])
     else:
         raise ValueError(&#34;The artifact data must be either a string or a dictionary.&#34;)
-    
+
     # clean the artifact name of invalid characters
     invalid_chars = [&#39;/&#39;, &#39;\\&#39;, &#39;:&#39;, &#39;*&#39;, &#39;?&#39;, &#39;&#34;&#39;, &#39;&lt;&#39;, &#39;&gt;&#39;, &#39;|&#39;, &#39;\n&#39;, &#39;\t&#39;, &#39;\r&#39;, &#39;;&#39;]
     for char in invalid_chars:
@@ -418,7 +443,7 @@ If a string is given, it will be saved as is.</dd>
             # replace the character with an underscore
             artifact_name = artifact_name.replace(char, &#34;-&#34;)
             logger.warning(f&#34;Replaced invalid character {char} with hyphen in artifact name &#39;{artifact_name}&#39;.&#34;)
-    
+
     artifact_file_path = self._compose_filepath(artifact_data, artifact_name, content_type, target_format, verbose)
 
 

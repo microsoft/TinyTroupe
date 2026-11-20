@@ -231,12 +231,16 @@ class TinyPersonFactory(TinyFactory):
 
         Returns:
             TinyPerson: A TinyPerson instance generated using the LLM.
+
+        Raises:
+            RuntimeError: No valid specification was generated within the attempt limit.
         """
 
         logger.debug(
             f"Starting the person generation based these particularities: {agent_particularities}"
         )
         fresh_agent_name = None
+        sampled_characteristics = None
 
         # are we going to use a pre-computed sample of characteristics too?
         if self.population_size is not None:
@@ -354,29 +358,43 @@ class TinyPersonFactory(TinyFactory):
             },
         )
 
-        def aux_generate(attempt):
-            messages = []
-            messages += [
-                {
-                    "role": "system",
-                    "content": "You are a system that generates specifications for realistic simulations of people. You follow the generation rules and constraints carefully.",
-                },
-                {"role": "user", "content": user_prompt},
-            ]
+        messages = [
+            {
+                "role": "system",
+                "content": "You are a system that generates specifications for realistic simulations of people. You follow the generation rules and constraints carefully.",
+            },
+            {"role": "user", "content": user_prompt},
+        ]
 
+        def aux_generate(attempt):
             # due to a technicality, we need to call an auxiliary method to be able to use the transactional decorator.
             message = self._aux_model_call(messages=messages, temperature=temperature)
 
             if message is not None:
+                messages.append({"role": "assistant", "content": message["content"]})
                 result = utils.extract_json(message["content"])
 
                 logger.debug(f"At attempt {attempt}, generated person parameters:\n{_safe_json_dumps(result, sort_keys=True)}")
+
+                if not isinstance(result, dict):
+                    raise ValueError("The agent specification must be a JSON object.")
+                required_fields = {
+                    "name", "age", "gender", "nationality", "residence", "education",
+                    "long_term_goals", "occupation", "style", "personality", "preferences",
+                    "beliefs", "skills", "behaviors", "health", "relationships", "other_facts",
+                }
+                missing_fields = required_fields - result.keys()
+                if missing_fields:
+                    raise ValueError(f"Missing mandatory fields: {', '.join(sorted(missing_fields))}.")
+                beliefs = result.get("beliefs")
+                if not isinstance(beliefs, list) or not all(isinstance(item, str) for item in beliefs):
+                    raise ValueError("'beliefs' must be a JSON array of strings, including any developmental qualifications.")
 
                 # only accept the generated spec if the name is not already in use
                 if not self._is_name_already_assigned(result["name"]):
                     return result
                 else:
-                    logger.info(
+                    raise ValueError(
                         f"Person with name {result['name']} was already generated, cannot be reused."
                     )
 
@@ -390,6 +408,15 @@ class TinyPersonFactory(TinyFactory):
                 agent_spec = aux_generate(attempt=attempt)
             except Exception as e:
                 logger.error(f"Error while generating agent specification: {e}")
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"The previous generation attempt could not be accepted: {e}\n"
+                        "Return the complete corrected agent specification as JSON. "
+                        "Keep the original requirements and their stated precedence; "
+                        "do not replace the requested person with a different household member."
+                    ),
+                })
 
         # create the fresh agent
         if agent_spec is not None:
@@ -410,12 +437,13 @@ class TinyPersonFactory(TinyFactory):
         else:
             logger.error(f"Could not generate an agent after {attempts} attempts.")
             if sampled_characteristics is not None:
-                self.remaining_characteristics_sample.append(sampled_characteristics)
+                with concurrent_agent_generataion_lock:
+                    self.remaining_characteristics_sample.append(sampled_characteristics)
                 logger.error(
-                    f"Name {fresh_agent_name} was not used, it will be added back to the pool of names."
+                    f"Sample {sampled_characteristics.get('name')} was not used and has been restored."
                 )
 
-            return None
+            raise RuntimeError(f"Could not generate a valid agent after {attempts} attempts.")
 
     @config_manager.config_defaults(parallelize="parallel_agent_generation")
     def generate_people(
@@ -800,6 +828,8 @@ class TinyPersonFactory(TinyFactory):
            - you can be very creative with the dimensions and values provided that they are consistent with the sampling space description.
            - whenever you have the information about PROPORTIONS of the values, you **must** include them in the output, so that the sampling space can be used to generate people
              in a representative way.
+           - Distinguish mutually exclusive answers to one question from separately measured attributes that can co-occur. Give the latter separate dimensions rather than making answers to different questions compete in one categorical list. Preserve each supplied proportion's question, population and conditional scope; marginal proportions do not supply joint frequencies, correlations or statistical independence.
+           - Put supplied categorical proportions in the values dictionary as numeric weights, not only in descriptive strings. Preserve those weights instead of renormalizing incomparable questions together. If only one category's share is supplied, its complementary mass does not establish a more specific attitude: not being recorded as supporting a proposal does not establish opposition. Do not invent weighted subdivisions of that remainder.
            - values are **not** distributions, probabilities or other statistics, but rather concrete, specific, people attributes. For example, there can
              be no "average_age" dimension, but only "age", although the complete set of valies that define a dimension is itself a distribution.
            - each dimension should be as rich as possible, having as many values as possible, so that the sampling space can be used to generate
@@ -818,12 +848,12 @@ class TinyPersonFactory(TinyFactory):
              Always try to be as rich as possible in the values and dimensions, even if this means having a large number of them.
 
         Additionally, make sure you include special dimensions that capture these aspects, in such a way that they relate to the sampling space description:
-            - personality traits (with proportions)
-            - political beliefs (with proportions)
-            - economic beliefs (with proportions)
-            - financial situation (with proportions)
-            - preferences and tastes (with proportions)
-            - cultural background (with proportions and diverse ethnicities and cultural heritages; provide detailed, realistic, and varied examples that reflect a wide spectrum of ethnic, national, and cultural identities relevant to the sampling space description)
+            - personality traits (with proportions only when supplied)
+            - political beliefs (with proportions only when supplied)
+            - economic beliefs (with proportions only when supplied)
+            - financial situation (with proportions only when supplied)
+            - preferences and tastes (with proportions only when supplied)
+            - cultural background (with proportions only when supplied and diverse ethnicities and cultural heritages; provide detailed, realistic, and varied examples that reflect a wide spectrum of ethnic, national, and cultural identities relevant to the sampling space description)
 
         ## On your input
 
@@ -838,8 +868,8 @@ class TinyPersonFactory(TinyFactory):
           - a name;
           - EITHER a list of values OR a range of values (specified as a pair).
               * in lists of values, whenever possible, you **must** use long values, such as sentences or paragraphs, instead of short words or numbers.
-              * in lists of values you can, optionally, use a dictionary to specify proportions of the values, e.g., {"value1": 0.5, "value2": 0.3, "value3": 0.2} to indicate that 50% of the population has value1, 30% has value2, and 20% has value3.
-                Adjust the proportions as appropriate for the context and ensure they sum to 1.0.
+              * when categorical proportions are supplied, use a values dictionary, e.g., {"value1": 0.5, "value2": 0.3, "value3": 0.2}. Preserve the supplied shares and their scope; prose percentages alone are not usable sampling weights.
+                Complete only a justified within-question remainder. Do not adjust supplied measurements to a convenient total or combine incompatible denominators. Use an unweighted list when proportions are not supplied; that absence is not evidence of equal population prevalence.
 
         The output must be formatted as a valid JSON object with the following structure:
         ```json
@@ -869,6 +899,8 @@ class TinyPersonFactory(TinyFactory):
         Unless values are necessarily numbers (e.g., age), they should be descriptive strings so that it is easy to understand what they mean.
         These strings can be simple values or long detailed texts, whatever is best to capture the desired characteristic.
         Make sure that all brackets, braces, colons, commas, and quotes are correctly placed so that the output is a valid JSON object.
+
+        The proportions in the illustrative example below demonstrate dictionary syntax; they are not evidence about a new input population.
 
         ## Example:
         Given the following INPUT sampling space description: "Young Western people of different liberal professions and social classes."
@@ -1019,8 +1051,10 @@ class TinyPersonFactory(TinyFactory):
 
         The model selects numeric bounds and categorical option identifiers; the
         caller restores complete original dimension names and option strings.
-        Invalid counts, bounds or selections raise ValueError, never silently
-        rewrite a plan. The public result remains ``{"sample_plan": [...]}``.
+        An invalid response receives one explicit corrective turn with the
+        complete failed response and validation error. Invalid counts, bounds
+        or selections are never silently rewritten; an invalid correction
+        raises ValueError. The public result remains ``{"sample_plan": [...]}``.
         ``min_sampling_directives`` is capped at N for small populations.
         The original population description preserves requirements that the
         generated dimension summary may have omitted.
@@ -1041,10 +1075,26 @@ class TinyPersonFactory(TinyFactory):
             base_module_folder="factory",
             rendering_configs={"parameters": json.dumps(payload, ensure_ascii=False)},
         )
-        response = client().send_message(messages, response_format=response_format)
-        if not response or not response.get("content"):
-            raise ValueError("Sampling plan generation returned no content.")
-        return restore_sampling_plan(parameters, json.loads(response["content"]))
+        for attempt in range(2):
+            response = client().send_message(messages, response_format=response_format)
+            if not response or not response.get("content"):
+                raise ValueError("Sampling plan generation returned no content.")
+            try:
+                return restore_sampling_plan(parameters, json.loads(response["content"]))
+            except ValueError as error:
+                logger.warning("Sampling plan rejected on attempt %s of 2: %s", attempt + 1, error)
+                logger.debug("Rejected sampling plan response: %s", response["content"])
+                if attempt:
+                    raise ValueError(f"Sampling plan remains invalid after one correction: {error}") from error
+                with open(
+                    os.path.join(os.path.dirname(__file__), "prompts/sampling_plan.correction.mustache"),
+                    "r", encoding="utf-8", errors="replace",
+                ) as template:
+                    correction = chevron.render(template.read(), {"error": str(error)})
+                messages.extend([
+                    {"role": "assistant", "content": response["content"]},
+                    {"role": "user", "content": correction},
+                ])
 
     @transactional()
     def _flatten_sampling_plan(self, sampling_plan: dict, sampling_dimensions: dict = None) -> list:

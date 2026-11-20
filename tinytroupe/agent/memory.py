@@ -349,31 +349,20 @@ class EpisodicMemory(TinyMemory):
 
         """
 
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-        )
+        for count in (first_n, last_n):
+            if count is not None and (type(count) is not int or count < 0):
+                raise ValueError("Memory window lengths must be nonnegative integers or None.")
 
-        # use the other methods in the class to implement
-        if first_n is not None and last_n is not None:
-            return (
-                self.retrieve_first(
-                    first_n, include_omission_info=False, item_type=item_type
-                )
-                + omisssion_info
-                + self.retrieve_last(
-                    last_n, include_omission_info=False, item_type=item_type
-                )
-            )
-        elif first_n is not None:
-            return self.retrieve_first(
-                first_n, include_omission_info, item_type=item_type
-            )
-        elif last_n is not None:
-            return self.retrieve_last(
-                last_n, include_omission_info, item_type=item_type
-            )
-        else:
-            return self.retrieve_all(item_type=item_type)
+        memories = self.retrieve_all(item_type=item_type)
+        if first_n is None and last_n is None:
+            return memories
+        prefix_end = min(first_n or 0, len(memories))
+        suffix_start = max(prefix_end, len(memories) - (last_n or 0))
+        omission_info = (
+            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO]
+            if include_omission_info and suffix_start > prefix_end else []
+        )
+        return memories[:prefix_end] + omission_info + memories[suffix_start:]
 
     def retrieve_recent(
         self, include_omission_info: bool = True, item_type: str = None
@@ -385,40 +374,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         """
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=self.fixed_prefix_length, last_n=self.lookback_length,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        # Filter memories if item_type is provided
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-
-        if len(memories) <= self.fixed_prefix_length + self.lookback_length:
-            return copy.copy(memories)
-
-        # compute fixed prefix
-        fixed_prefix = memories[: self.fixed_prefix_length] + omisssion_info
-        # TODO: to be more psychologically plausible, instead of a fixed prefix, we should carefully 
-        #       select which episodic memories from the agent history are recalled. The older the 
-        #       episodes, the less of the memories; the more recent the episodes, the more of the 
-        #       memories; but also, some episodes might be more relevant to be recalled than others, 
-        #       even if they are old. So we should consider relevance and recency to determine which 
-        #       memories to recall.
-
-        # how many lookback values remain?
-        remaining_lookback = min(
-            len(memories) - len(fixed_prefix) + (1 if include_omission_info else 0),
-            self.lookback_length,
-        )
-
-        # compute the remaining lookback values and return the concatenation
-        if remaining_lookback <= 0:
-            return fixed_prefix
-        else:
-            return fixed_prefix + memories[-remaining_lookback:]
 
     def retrieve_all(self, item_type: str = None) -> list:
         """
@@ -451,16 +410,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         """
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=n, last_n=None,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        return memories[:n] + omisssion_info
 
     def retrieve_last(
         self, n: int = None, include_omission_info: bool = True, item_type: str = None
@@ -473,18 +426,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         """
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=None, last_n=n,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        memories = memories[-n:] if n is not None else memories
-
-        return omisssion_info + memories
 
 
 @utils.post_init
@@ -889,6 +834,23 @@ class EpisodicConsolidator(MemoryProcessor):
           - Each consolidated memory is a comprehensive report of the relevant information from the input memories, preserving all details. The consolidation merely reorganizes the information,
             but does not remove any relevant information. The consolidated memories are not summaries, but rather a more organized and structured representation of the information in the input memories.
 
+
+        ## Source and action fidelity
+
+          - Preserve each event's actual actor, speaker, recipient, source, and status when writing from the remembering agent's perspective.
+            Grouping related entries does not make different people's contributions interchangeable.
+          - Distinguish a private THINK, a received THOUGHT or other stimulus, and an actual TALK.
+            A thought or incoming statement is not something I said to another person.
+          - Preserve what a communication actually accomplished. Proposing that someone contact a third party is not contacting that party;
+            asking a teammate to route a request is not a request already delivered to its intended external recipient.
+            Keep proposals, requests, attempts, delivery, acknowledgement, and resulting outcomes distinct.
+          - Environmental instructions and narration can establish roles or events without being any named participant's speech.
+            Retain those events without inventing who told me or changing who performed them. Narration explicitly establishing my own
+            completed action supports that first-person action, but not an additional unrecorded utterance about it.
+          - Keep reported, conditional, unresolved, and completed events at their supported status. Do not convert a recommendation,
+            intention, or proposed procedure into a past episode, or a reported result into an independently verified finding.
+          - Conversely, retain explicitly established completed actions and acknowledgements; do not make all work pending.
+            A later factual update can supersede an earlier plan, but only to the extent the update actually establishes.
 
         Each input memory is a dictionary of the form:
             ```

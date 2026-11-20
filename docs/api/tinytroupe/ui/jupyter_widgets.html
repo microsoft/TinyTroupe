@@ -72,11 +72,11 @@ Example usage:
     ```python
     from tinytroupe.ui.jupyter_widgets import AgentChatJupyterWidget
     from tinytroupe.factory import TinyPersonFactory
-    
+
     # Create some agents
     factory = TinyPersonFactory.create_factory_from_demography(&#34;path/to/demographics.json&#34;)
     agents = factory.generate_people(5)
-    
+
     # Create and display the chat interface
     chat_widget = AgentChatJupyterWidget(agents)
     chat_widget.display()
@@ -94,10 +94,10 @@ import time
 class AgentChatJupyterWidget:
     &#34;&#34;&#34;
     An interactive chat widget for conversing with TinyTroupe agents in Jupyter notebooks.
-    
+
     This widget provides a user-friendly interface for chatting with one or more TinyTroupe
     agents. It features an animated loading indicator, message history, and responsive design.
-    
+
     Features:
         - Agent selection dropdown
         - Real-time message input and display
@@ -108,7 +108,7 @@ class AgentChatJupyterWidget:
         - Responsive design with proper styling
         - Throttling to prevent accidental double-sending
         - Communication display control (checkbox to show/hide agent output in notebook)
-    
+
     Attributes:
         agents (dict): Dictionary mapping agent names to agent objects
         conversation_history (list): List of conversation entries
@@ -116,11 +116,11 @@ class AgentChatJupyterWidget:
         loading_frames (list): Animation frames for the loading spinner
         current_loading_frame (int): Current frame index for animation
     &#34;&#34;&#34;
-    
+
     def __init__(self, agents_list):
         &#34;&#34;&#34;
         Initialize the chat widget with a list of agents.
-        
+
         Args:
             agents_list (list): List of TinyTroupe agent objects to make available for chat
         &#34;&#34;&#34;
@@ -132,11 +132,11 @@ class AgentChatJupyterWidget:
         self._processing = False  # To prevent multiple simultaneous sends
         self._last_message = &#34;&#34;  # Track last message to detect user input vs programmatic changes
         self.setup_widgets()
-    
+
     def setup_widgets(self):
         &#34;&#34;&#34;
         Set up the UI widgets and their event handlers.
-        
+
         Creates the agent dropdown, message input, buttons, and conversation display.
         Also wires up event handlers for user interactions.
         &#34;&#34;&#34;
@@ -146,31 +146,31 @@ class AgentChatJupyterWidget:
             description=&#39;Chat with:&#39;,
             style={&#39;description_width&#39;: &#39;initial&#39;}
         )
-        
+
         # Message input
         self.message_input = widgets.Text(
             placeholder=&#39;Type your message and press Enter...&#39;,
             layout=widgets.Layout(width=&#39;70%&#39;),
             continuous_update=False
         )
-        
+
         # Track the last message to detect actual user input vs programmatic changes
         self._last_message = &#34;&#34;
-        
+
         # Send button
         self.send_button = widgets.Button(
             description=&#39;Send&#39;,
             button_style=&#39;primary&#39;,
             layout=widgets.Layout(width=&#39;80px&#39;)
         )
-        
+
         # Clear button
         self.clear_button = widgets.Button(
             description=&#39;Clear&#39;,
             button_style=&#39;warning&#39;,
             layout=widgets.Layout(width=&#39;80px&#39;)
         )
-        
+
         # Communication display checkbox
         self.communication_display_checkbox = widgets.Checkbox(
             value=False,
@@ -178,20 +178,20 @@ class AgentChatJupyterWidget:
             style={&#39;description_width&#39;: &#39;initial&#39;},
             layout=widgets.Layout(width=&#39;auto&#39;)
         )
-        
+
         # Conversation display
         self.conversation_display = widgets.HTML(
             value=&#34;&lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;&lt;p&gt;&lt;em&gt;Start a conversation by selecting an agent and typing a message...&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;&#34;
         )
-        
+
         # Wire up events
         self.send_button.on_click(self._handle_send_click)
         self.clear_button.on_click(self.clear_conversation)
-        
+
         # Use observe method to detect Enter key presses through value changes
         # This is the modern recommended approach for ipywidgets
         self.message_input.observe(self._handle_input_change, names=&#39;value&#39;)
-        
+
         # Layout
         input_row = widgets.HBox([
             self.agent_dropdown,
@@ -199,50 +199,50 @@ class AgentChatJupyterWidget:
             self.send_button,
             self.clear_button
         ])
-        
+
         self.widget = widgets.VBox([
             widgets.HTML(&#34;&lt;h3&gt;💬 Agent Chat Interface&lt;/h3&gt;&#34;),
             input_row,
             self.communication_display_checkbox,
             self.conversation_display
         ])
-    
+
     def _handle_send_click(self, b):
         &#34;&#34;&#34;Handle send button clicks.&#34;&#34;&#34;
         if not self._processing:
             self.send_message()
-    
+
     def _handle_input_change(self, change):
         &#34;&#34;&#34;
         Handle input changes using the observe method.
-        
+
         This method detects when the user has entered text and committed it
         (typically by pressing Enter). We use the observe pattern to monitor
         value changes rather than the deprecated on_submit method.
-        
+
         Args:
             change (dict): The change event containing &#39;old&#39; and &#39;new&#39; values
         &#34;&#34;&#34;
         new_value = change[&#39;new&#39;].strip()
         old_value = change[&#39;old&#39;].strip()
-        
+
         # Only process if:
         # 1. We&#39;re not already processing a message
         # 2. There&#39;s actual text in the new value
         # 3. The value actually changed (user input, not programmatic change)
         # 4. This isn&#39;t the programmatic clearing we do after sending
-        if (not self._processing and 
-            new_value and 
-            new_value != old_value and 
+        if (not self._processing and
+            new_value and
+            new_value != old_value and
             new_value != self._last_message):
-            
+
             self._last_message = new_value
             self.send_message()
-    
+
     def send_message(self):
         &#34;&#34;&#34;
         Send a message to the selected agent and handle the response.
-        
+
         This method:
         1. Validates input
         2. Displays user message immediately
@@ -254,24 +254,24 @@ class AgentChatJupyterWidget:
         # Prevent double-sending with processing flag
         if self._processing:
             return
-        
+
         self._processing = True
-        
+
         agent_name = self.agent_dropdown.value
         message = self.message_input.value.strip()
-        
+
         if not message or not agent_name:
             self._processing = False
             return
 
-        
+
         agent = self.agents[agent_name]
         timestamp = datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;)
-        
+
         # Clear input immediately and add user message to history first
         self.message_input.value = &#39;&#39;
         self._last_message = &#34;&#34;  # Reset tracking variable
-        
+
         # Add user message to history and display immediately
         self.conversation_history.append({
             &#39;timestamp&#39;: timestamp,
@@ -279,10 +279,10 @@ class AgentChatJupyterWidget:
             &#39;message&#39;: message,
             &#39;type&#39;: &#39;user&#39;
         })
-        
+
         # Update display to show user message immediately
         self.update_conversation_display()
-        
+
         # Add animated loading indicator while processing
         loading_entry = {
             &#39;timestamp&#39;: timestamp,
@@ -291,10 +291,10 @@ class AgentChatJupyterWidget:
             &#39;type&#39;: &#39;loading&#39;
         }
         self.conversation_history.append(loading_entry)
-        
+
         # Start animated loading indicator
         self.start_loading_animation(loading_entry)
-        
+
         # Process agent response in background thread
         def process_response():
             try:
@@ -302,33 +302,33 @@ class AgentChatJupyterWidget:
                 # Get the communication display setting from the checkbox
                 communication_display = self.communication_display_checkbox.value
                 actions = agent.listen_and_act(message, return_actions=True, communication_display=communication_display)
-                
+
                 # Extract agent responses from the actions
                 agent_responses = []
-                
+
                 if actions:
                     for action_item in actions:
                         if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                             action = action_item[&#39;action&#39;]
                             action_type = action.get(&#39;type&#39;, &#39;&#39;)
                             action_content = action.get(&#39;content&#39;, &#39;&#39;)
-                            
+
                             # Collect TALK and THINK actions as responses
                             if action_type == &#39;TALK&#39; and action_content:
                                 agent_responses.append(f&#34;🗣️ {action_content}&#34;)
                             elif action_type == &#39;THINK&#39; and action_content:
                                 agent_responses.append(f&#34;💭 {action_content}&#34;)
-                
+
                 # Combine all responses or provide fallback
                 if agent_responses:
                     agent_response = &#39;\n\n&#39;.join(agent_responses)
                 else:
                     agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
-                
+
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
                 self.conversation_history.pop()  # Remove the loading message
-                
+
                 # Add agent response to history
                 self.conversation_history.append({
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
@@ -336,47 +336,47 @@ class AgentChatJupyterWidget:
                     &#39;message&#39;: agent_response,
                     &#39;type&#39;: &#39;agent&#39;
                 })
-                
+
             except Exception as e:
                 # Handle errors gracefully
                 error_msg = f&#34;Error communicating with agent: {str(e)}&#34;
                 if hasattr(e, &#39;__class__&#39;):
                     error_msg += f&#34; (Type: {e.__class__.__name__})&#34;
-                
+
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
                 self.conversation_history.pop()  # Remove the loading message
-                
+
                 self.conversation_history.append({
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                     &#39;sender&#39;: &#39;System&#39;,
                     &#39;message&#39;: error_msg,
                     &#39;type&#39;: &#39;error&#39;
                 })
-            
+
             finally:
                 # Update display with final result and reset processing flag
                 self.update_conversation_display()
                 self._processing = False
-        
+
         # Start processing in background thread
         threading.Thread(target=process_response, daemon=True).start()
-    
+
     def clear_conversation(self, b=None):
         &#34;&#34;&#34;
         Clear the conversation history and reset the display.
-        
+
         Args:
             b: Button object (when called from button click, None when called directly)
         &#34;&#34;&#34;
         if not self._processing:
             self.conversation_history = []
             self.update_conversation_display()
-    
+
     def update_conversation_display(self):
         &#34;&#34;&#34;
         Update the HTML display of the conversation history.
-        
+
         This method renders all conversation entries with appropriate styling
         based on their type (user, agent, loading, error).
         &#34;&#34;&#34;
@@ -410,28 +410,28 @@ class AgentChatJupyterWidget:
                         &lt;strong&gt;{entry[&#39;sender&#39;]} ({entry[&#39;timestamp&#39;]}):&lt;/strong&gt; &lt;em&gt;{entry[&#39;message&#39;]}&lt;/em&gt;
                     &lt;/div&gt;
                     &#34;&#34;&#34;)
-            
+
             html_content = f&#34;&#34;&#34;
             &lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;
                 {&#39;&#39;.join(messages_html)}
             &lt;/div&gt;
             &#34;&#34;&#34;
-        
+
         self.conversation_display.value = html_content
-    
+
     def start_loading_animation(self, loading_entry):
         &#34;&#34;&#34;
         Start the animated loading indicator.
-        
+
         This method creates a smooth spinning animation that updates the loading
         message with different spinner frames at regular intervals.
-        
+
         Args:
             loading_entry (dict): The conversation entry containing the loading message
         &#34;&#34;&#34;
         self.loading_animation_active = True
         self.current_loading_frame = 0
-        
+
         def animate():
             if self.loading_animation_active:
                 # Update the loading message with current animation frame
@@ -439,25 +439,25 @@ class AgentChatJupyterWidget:
                 loading_entry[&#39;message&#39;] = f&#39;{spinner} Processing...&#39;
                 self.update_conversation_display()
                 self.current_loading_frame += 1
-                
+
                 # Schedule next frame after 200ms
                 threading.Timer(0.2, animate).start()
-        
+
         animate()
-    
+
     def stop_loading_animation(self):
         &#34;&#34;&#34;
         Stop the loading animation.
-        
+
         This method sets the animation flag to False, causing the animation
         loop to stop at the next iteration.
         &#34;&#34;&#34;
         self.loading_animation_active = False
-    
+
     def display(self):
         &#34;&#34;&#34;
         Display the chat widget in the notebook.
-        
+
         This method should be called to render the widget in a Jupyter notebook cell.
         &#34;&#34;&#34;
         display(self.widget)</code></pre>
@@ -518,10 +518,10 @@ agents. It features an animated loading indicator, message history, and responsi
 <pre><code class="python">class AgentChatJupyterWidget:
     &#34;&#34;&#34;
     An interactive chat widget for conversing with TinyTroupe agents in Jupyter notebooks.
-    
+
     This widget provides a user-friendly interface for chatting with one or more TinyTroupe
     agents. It features an animated loading indicator, message history, and responsive design.
-    
+
     Features:
         - Agent selection dropdown
         - Real-time message input and display
@@ -532,7 +532,7 @@ agents. It features an animated loading indicator, message history, and responsi
         - Responsive design with proper styling
         - Throttling to prevent accidental double-sending
         - Communication display control (checkbox to show/hide agent output in notebook)
-    
+
     Attributes:
         agents (dict): Dictionary mapping agent names to agent objects
         conversation_history (list): List of conversation entries
@@ -540,11 +540,11 @@ agents. It features an animated loading indicator, message history, and responsi
         loading_frames (list): Animation frames for the loading spinner
         current_loading_frame (int): Current frame index for animation
     &#34;&#34;&#34;
-    
+
     def __init__(self, agents_list):
         &#34;&#34;&#34;
         Initialize the chat widget with a list of agents.
-        
+
         Args:
             agents_list (list): List of TinyTroupe agent objects to make available for chat
         &#34;&#34;&#34;
@@ -556,11 +556,11 @@ agents. It features an animated loading indicator, message history, and responsi
         self._processing = False  # To prevent multiple simultaneous sends
         self._last_message = &#34;&#34;  # Track last message to detect user input vs programmatic changes
         self.setup_widgets()
-    
+
     def setup_widgets(self):
         &#34;&#34;&#34;
         Set up the UI widgets and their event handlers.
-        
+
         Creates the agent dropdown, message input, buttons, and conversation display.
         Also wires up event handlers for user interactions.
         &#34;&#34;&#34;
@@ -570,31 +570,31 @@ agents. It features an animated loading indicator, message history, and responsi
             description=&#39;Chat with:&#39;,
             style={&#39;description_width&#39;: &#39;initial&#39;}
         )
-        
+
         # Message input
         self.message_input = widgets.Text(
             placeholder=&#39;Type your message and press Enter...&#39;,
             layout=widgets.Layout(width=&#39;70%&#39;),
             continuous_update=False
         )
-        
+
         # Track the last message to detect actual user input vs programmatic changes
         self._last_message = &#34;&#34;
-        
+
         # Send button
         self.send_button = widgets.Button(
             description=&#39;Send&#39;,
             button_style=&#39;primary&#39;,
             layout=widgets.Layout(width=&#39;80px&#39;)
         )
-        
+
         # Clear button
         self.clear_button = widgets.Button(
             description=&#39;Clear&#39;,
             button_style=&#39;warning&#39;,
             layout=widgets.Layout(width=&#39;80px&#39;)
         )
-        
+
         # Communication display checkbox
         self.communication_display_checkbox = widgets.Checkbox(
             value=False,
@@ -602,20 +602,20 @@ agents. It features an animated loading indicator, message history, and responsi
             style={&#39;description_width&#39;: &#39;initial&#39;},
             layout=widgets.Layout(width=&#39;auto&#39;)
         )
-        
+
         # Conversation display
         self.conversation_display = widgets.HTML(
             value=&#34;&lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;&lt;p&gt;&lt;em&gt;Start a conversation by selecting an agent and typing a message...&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;&#34;
         )
-        
+
         # Wire up events
         self.send_button.on_click(self._handle_send_click)
         self.clear_button.on_click(self.clear_conversation)
-        
+
         # Use observe method to detect Enter key presses through value changes
         # This is the modern recommended approach for ipywidgets
         self.message_input.observe(self._handle_input_change, names=&#39;value&#39;)
-        
+
         # Layout
         input_row = widgets.HBox([
             self.agent_dropdown,
@@ -623,50 +623,50 @@ agents. It features an animated loading indicator, message history, and responsi
             self.send_button,
             self.clear_button
         ])
-        
+
         self.widget = widgets.VBox([
             widgets.HTML(&#34;&lt;h3&gt;💬 Agent Chat Interface&lt;/h3&gt;&#34;),
             input_row,
             self.communication_display_checkbox,
             self.conversation_display
         ])
-    
+
     def _handle_send_click(self, b):
         &#34;&#34;&#34;Handle send button clicks.&#34;&#34;&#34;
         if not self._processing:
             self.send_message()
-    
+
     def _handle_input_change(self, change):
         &#34;&#34;&#34;
         Handle input changes using the observe method.
-        
+
         This method detects when the user has entered text and committed it
         (typically by pressing Enter). We use the observe pattern to monitor
         value changes rather than the deprecated on_submit method.
-        
+
         Args:
             change (dict): The change event containing &#39;old&#39; and &#39;new&#39; values
         &#34;&#34;&#34;
         new_value = change[&#39;new&#39;].strip()
         old_value = change[&#39;old&#39;].strip()
-        
+
         # Only process if:
         # 1. We&#39;re not already processing a message
         # 2. There&#39;s actual text in the new value
         # 3. The value actually changed (user input, not programmatic change)
         # 4. This isn&#39;t the programmatic clearing we do after sending
-        if (not self._processing and 
-            new_value and 
-            new_value != old_value and 
+        if (not self._processing and
+            new_value and
+            new_value != old_value and
             new_value != self._last_message):
-            
+
             self._last_message = new_value
             self.send_message()
-    
+
     def send_message(self):
         &#34;&#34;&#34;
         Send a message to the selected agent and handle the response.
-        
+
         This method:
         1. Validates input
         2. Displays user message immediately
@@ -678,24 +678,24 @@ agents. It features an animated loading indicator, message history, and responsi
         # Prevent double-sending with processing flag
         if self._processing:
             return
-        
+
         self._processing = True
-        
+
         agent_name = self.agent_dropdown.value
         message = self.message_input.value.strip()
-        
+
         if not message or not agent_name:
             self._processing = False
             return
 
-        
+
         agent = self.agents[agent_name]
         timestamp = datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;)
-        
+
         # Clear input immediately and add user message to history first
         self.message_input.value = &#39;&#39;
         self._last_message = &#34;&#34;  # Reset tracking variable
-        
+
         # Add user message to history and display immediately
         self.conversation_history.append({
             &#39;timestamp&#39;: timestamp,
@@ -703,10 +703,10 @@ agents. It features an animated loading indicator, message history, and responsi
             &#39;message&#39;: message,
             &#39;type&#39;: &#39;user&#39;
         })
-        
+
         # Update display to show user message immediately
         self.update_conversation_display()
-        
+
         # Add animated loading indicator while processing
         loading_entry = {
             &#39;timestamp&#39;: timestamp,
@@ -715,10 +715,10 @@ agents. It features an animated loading indicator, message history, and responsi
             &#39;type&#39;: &#39;loading&#39;
         }
         self.conversation_history.append(loading_entry)
-        
+
         # Start animated loading indicator
         self.start_loading_animation(loading_entry)
-        
+
         # Process agent response in background thread
         def process_response():
             try:
@@ -726,33 +726,33 @@ agents. It features an animated loading indicator, message history, and responsi
                 # Get the communication display setting from the checkbox
                 communication_display = self.communication_display_checkbox.value
                 actions = agent.listen_and_act(message, return_actions=True, communication_display=communication_display)
-                
+
                 # Extract agent responses from the actions
                 agent_responses = []
-                
+
                 if actions:
                     for action_item in actions:
                         if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                             action = action_item[&#39;action&#39;]
                             action_type = action.get(&#39;type&#39;, &#39;&#39;)
                             action_content = action.get(&#39;content&#39;, &#39;&#39;)
-                            
+
                             # Collect TALK and THINK actions as responses
                             if action_type == &#39;TALK&#39; and action_content:
                                 agent_responses.append(f&#34;🗣️ {action_content}&#34;)
                             elif action_type == &#39;THINK&#39; and action_content:
                                 agent_responses.append(f&#34;💭 {action_content}&#34;)
-                
+
                 # Combine all responses or provide fallback
                 if agent_responses:
                     agent_response = &#39;\n\n&#39;.join(agent_responses)
                 else:
                     agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
-                
+
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
                 self.conversation_history.pop()  # Remove the loading message
-                
+
                 # Add agent response to history
                 self.conversation_history.append({
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
@@ -760,47 +760,47 @@ agents. It features an animated loading indicator, message history, and responsi
                     &#39;message&#39;: agent_response,
                     &#39;type&#39;: &#39;agent&#39;
                 })
-                
+
             except Exception as e:
                 # Handle errors gracefully
                 error_msg = f&#34;Error communicating with agent: {str(e)}&#34;
                 if hasattr(e, &#39;__class__&#39;):
                     error_msg += f&#34; (Type: {e.__class__.__name__})&#34;
-                
+
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
                 self.conversation_history.pop()  # Remove the loading message
-                
+
                 self.conversation_history.append({
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                     &#39;sender&#39;: &#39;System&#39;,
                     &#39;message&#39;: error_msg,
                     &#39;type&#39;: &#39;error&#39;
                 })
-            
+
             finally:
                 # Update display with final result and reset processing flag
                 self.update_conversation_display()
                 self._processing = False
-        
+
         # Start processing in background thread
         threading.Thread(target=process_response, daemon=True).start()
-    
+
     def clear_conversation(self, b=None):
         &#34;&#34;&#34;
         Clear the conversation history and reset the display.
-        
+
         Args:
             b: Button object (when called from button click, None when called directly)
         &#34;&#34;&#34;
         if not self._processing:
             self.conversation_history = []
             self.update_conversation_display()
-    
+
     def update_conversation_display(self):
         &#34;&#34;&#34;
         Update the HTML display of the conversation history.
-        
+
         This method renders all conversation entries with appropriate styling
         based on their type (user, agent, loading, error).
         &#34;&#34;&#34;
@@ -834,28 +834,28 @@ agents. It features an animated loading indicator, message history, and responsi
                         &lt;strong&gt;{entry[&#39;sender&#39;]} ({entry[&#39;timestamp&#39;]}):&lt;/strong&gt; &lt;em&gt;{entry[&#39;message&#39;]}&lt;/em&gt;
                     &lt;/div&gt;
                     &#34;&#34;&#34;)
-            
+
             html_content = f&#34;&#34;&#34;
             &lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;
                 {&#39;&#39;.join(messages_html)}
             &lt;/div&gt;
             &#34;&#34;&#34;
-        
+
         self.conversation_display.value = html_content
-    
+
     def start_loading_animation(self, loading_entry):
         &#34;&#34;&#34;
         Start the animated loading indicator.
-        
+
         This method creates a smooth spinning animation that updates the loading
         message with different spinner frames at regular intervals.
-        
+
         Args:
             loading_entry (dict): The conversation entry containing the loading message
         &#34;&#34;&#34;
         self.loading_animation_active = True
         self.current_loading_frame = 0
-        
+
         def animate():
             if self.loading_animation_active:
                 # Update the loading message with current animation frame
@@ -863,25 +863,25 @@ agents. It features an animated loading indicator, message history, and responsi
                 loading_entry[&#39;message&#39;] = f&#39;{spinner} Processing...&#39;
                 self.update_conversation_display()
                 self.current_loading_frame += 1
-                
+
                 # Schedule next frame after 200ms
                 threading.Timer(0.2, animate).start()
-        
+
         animate()
-    
+
     def stop_loading_animation(self):
         &#34;&#34;&#34;
         Stop the loading animation.
-        
+
         This method sets the animation flag to False, causing the animation
         loop to stop at the next iteration.
         &#34;&#34;&#34;
         self.loading_animation_active = False
-    
+
     def display(self):
         &#34;&#34;&#34;
         Display the chat widget in the notebook.
-        
+
         This method should be called to render the widget in a Jupyter notebook cell.
         &#34;&#34;&#34;
         display(self.widget)</code></pre>
@@ -905,7 +905,7 @@ agents. It features an animated loading indicator, message history, and responsi
 <pre><code class="python">def clear_conversation(self, b=None):
     &#34;&#34;&#34;
     Clear the conversation history and reset the display.
-    
+
     Args:
         b: Button object (when called from button click, None when called directly)
     &#34;&#34;&#34;
@@ -927,7 +927,7 @@ agents. It features an animated loading indicator, message history, and responsi
 <pre><code class="python">def display(self):
     &#34;&#34;&#34;
     Display the chat widget in the notebook.
-    
+
     This method should be called to render the widget in a Jupyter notebook cell.
     &#34;&#34;&#34;
     display(self.widget)</code></pre>
@@ -951,7 +951,7 @@ agents. It features an animated loading indicator, message history, and responsi
 <pre><code class="python">def send_message(self):
     &#34;&#34;&#34;
     Send a message to the selected agent and handle the response.
-    
+
     This method:
     1. Validates input
     2. Displays user message immediately
@@ -963,24 +963,24 @@ agents. It features an animated loading indicator, message history, and responsi
     # Prevent double-sending with processing flag
     if self._processing:
         return
-    
+
     self._processing = True
-    
+
     agent_name = self.agent_dropdown.value
     message = self.message_input.value.strip()
-    
+
     if not message or not agent_name:
         self._processing = False
         return
 
-    
+
     agent = self.agents[agent_name]
     timestamp = datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;)
-    
+
     # Clear input immediately and add user message to history first
     self.message_input.value = &#39;&#39;
     self._last_message = &#34;&#34;  # Reset tracking variable
-    
+
     # Add user message to history and display immediately
     self.conversation_history.append({
         &#39;timestamp&#39;: timestamp,
@@ -988,10 +988,10 @@ agents. It features an animated loading indicator, message history, and responsi
         &#39;message&#39;: message,
         &#39;type&#39;: &#39;user&#39;
     })
-    
+
     # Update display to show user message immediately
     self.update_conversation_display()
-    
+
     # Add animated loading indicator while processing
     loading_entry = {
         &#39;timestamp&#39;: timestamp,
@@ -1000,10 +1000,10 @@ agents. It features an animated loading indicator, message history, and responsi
         &#39;type&#39;: &#39;loading&#39;
     }
     self.conversation_history.append(loading_entry)
-    
+
     # Start animated loading indicator
     self.start_loading_animation(loading_entry)
-    
+
     # Process agent response in background thread
     def process_response():
         try:
@@ -1011,33 +1011,33 @@ agents. It features an animated loading indicator, message history, and responsi
             # Get the communication display setting from the checkbox
             communication_display = self.communication_display_checkbox.value
             actions = agent.listen_and_act(message, return_actions=True, communication_display=communication_display)
-            
+
             # Extract agent responses from the actions
             agent_responses = []
-            
+
             if actions:
                 for action_item in actions:
                     if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                         action = action_item[&#39;action&#39;]
                         action_type = action.get(&#39;type&#39;, &#39;&#39;)
                         action_content = action.get(&#39;content&#39;, &#39;&#39;)
-                        
+
                         # Collect TALK and THINK actions as responses
                         if action_type == &#39;TALK&#39; and action_content:
                             agent_responses.append(f&#34;🗣️ {action_content}&#34;)
                         elif action_type == &#39;THINK&#39; and action_content:
                             agent_responses.append(f&#34;💭 {action_content}&#34;)
-            
+
             # Combine all responses or provide fallback
             if agent_responses:
                 agent_response = &#39;\n\n&#39;.join(agent_responses)
             else:
                 agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
-            
+
             # Stop loading animation and remove loading indicator
             self.stop_loading_animation()
             self.conversation_history.pop()  # Remove the loading message
-            
+
             # Add agent response to history
             self.conversation_history.append({
                 &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
@@ -1045,29 +1045,29 @@ agents. It features an animated loading indicator, message history, and responsi
                 &#39;message&#39;: agent_response,
                 &#39;type&#39;: &#39;agent&#39;
             })
-            
+
         except Exception as e:
             # Handle errors gracefully
             error_msg = f&#34;Error communicating with agent: {str(e)}&#34;
             if hasattr(e, &#39;__class__&#39;):
                 error_msg += f&#34; (Type: {e.__class__.__name__})&#34;
-            
+
             # Stop loading animation and remove loading indicator
             self.stop_loading_animation()
             self.conversation_history.pop()  # Remove the loading message
-            
+
             self.conversation_history.append({
                 &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                 &#39;sender&#39;: &#39;System&#39;,
                 &#39;message&#39;: error_msg,
                 &#39;type&#39;: &#39;error&#39;
             })
-        
+
         finally:
             # Update display with final result and reset processing flag
             self.update_conversation_display()
             self._processing = False
-    
+
     # Start processing in background thread
     threading.Thread(target=process_response, daemon=True).start()</code></pre>
 </details>
@@ -1086,7 +1086,7 @@ Also wires up event handlers for user interactions.</p></div>
 <pre><code class="python">def setup_widgets(self):
     &#34;&#34;&#34;
     Set up the UI widgets and their event handlers.
-    
+
     Creates the agent dropdown, message input, buttons, and conversation display.
     Also wires up event handlers for user interactions.
     &#34;&#34;&#34;
@@ -1096,31 +1096,31 @@ Also wires up event handlers for user interactions.</p></div>
         description=&#39;Chat with:&#39;,
         style={&#39;description_width&#39;: &#39;initial&#39;}
     )
-    
+
     # Message input
     self.message_input = widgets.Text(
         placeholder=&#39;Type your message and press Enter...&#39;,
         layout=widgets.Layout(width=&#39;70%&#39;),
         continuous_update=False
     )
-    
+
     # Track the last message to detect actual user input vs programmatic changes
     self._last_message = &#34;&#34;
-    
+
     # Send button
     self.send_button = widgets.Button(
         description=&#39;Send&#39;,
         button_style=&#39;primary&#39;,
         layout=widgets.Layout(width=&#39;80px&#39;)
     )
-    
+
     # Clear button
     self.clear_button = widgets.Button(
         description=&#39;Clear&#39;,
         button_style=&#39;warning&#39;,
         layout=widgets.Layout(width=&#39;80px&#39;)
     )
-    
+
     # Communication display checkbox
     self.communication_display_checkbox = widgets.Checkbox(
         value=False,
@@ -1128,20 +1128,20 @@ Also wires up event handlers for user interactions.</p></div>
         style={&#39;description_width&#39;: &#39;initial&#39;},
         layout=widgets.Layout(width=&#39;auto&#39;)
     )
-    
+
     # Conversation display
     self.conversation_display = widgets.HTML(
         value=&#34;&lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;&lt;p&gt;&lt;em&gt;Start a conversation by selecting an agent and typing a message...&lt;/em&gt;&lt;/p&gt;&lt;/div&gt;&#34;
     )
-    
+
     # Wire up events
     self.send_button.on_click(self._handle_send_click)
     self.clear_button.on_click(self.clear_conversation)
-    
+
     # Use observe method to detect Enter key presses through value changes
     # This is the modern recommended approach for ipywidgets
     self.message_input.observe(self._handle_input_change, names=&#39;value&#39;)
-    
+
     # Layout
     input_row = widgets.HBox([
         self.agent_dropdown,
@@ -1149,7 +1149,7 @@ Also wires up event handlers for user interactions.</p></div>
         self.send_button,
         self.clear_button
     ])
-    
+
     self.widget = widgets.VBox([
         widgets.HTML(&#34;&lt;h3&gt;💬 Agent Chat Interface&lt;/h3&gt;&#34;),
         input_row,
@@ -1177,16 +1177,16 @@ message with different spinner frames at regular intervals.</p>
 <pre><code class="python">def start_loading_animation(self, loading_entry):
     &#34;&#34;&#34;
     Start the animated loading indicator.
-    
+
     This method creates a smooth spinning animation that updates the loading
     message with different spinner frames at regular intervals.
-    
+
     Args:
         loading_entry (dict): The conversation entry containing the loading message
     &#34;&#34;&#34;
     self.loading_animation_active = True
     self.current_loading_frame = 0
-    
+
     def animate():
         if self.loading_animation_active:
             # Update the loading message with current animation frame
@@ -1194,10 +1194,10 @@ message with different spinner frames at regular intervals.</p>
             loading_entry[&#39;message&#39;] = f&#39;{spinner} Processing...&#39;
             self.update_conversation_display()
             self.current_loading_frame += 1
-            
+
             # Schedule next frame after 200ms
             threading.Timer(0.2, animate).start()
-    
+
     animate()</code></pre>
 </details>
 </dd>
@@ -1215,7 +1215,7 @@ loop to stop at the next iteration.</p></div>
 <pre><code class="python">def stop_loading_animation(self):
     &#34;&#34;&#34;
     Stop the loading animation.
-    
+
     This method sets the animation flag to False, causing the animation
     loop to stop at the next iteration.
     &#34;&#34;&#34;
@@ -1236,7 +1236,7 @@ based on their type (user, agent, loading, error).</p></div>
 <pre><code class="python">def update_conversation_display(self):
     &#34;&#34;&#34;
     Update the HTML display of the conversation history.
-    
+
     This method renders all conversation entries with appropriate styling
     based on their type (user, agent, loading, error).
     &#34;&#34;&#34;
@@ -1270,13 +1270,13 @@ based on their type (user, agent, loading, error).</p></div>
                     &lt;strong&gt;{entry[&#39;sender&#39;]} ({entry[&#39;timestamp&#39;]}):&lt;/strong&gt; &lt;em&gt;{entry[&#39;message&#39;]}&lt;/em&gt;
                 &lt;/div&gt;
                 &#34;&#34;&#34;)
-        
+
         html_content = f&#34;&#34;&#34;
         &lt;div style=&#39;border: 1px solid #ccc; padding: 10px; height: 400px; overflow-y: scroll; background-color: #f9f9f9;&#39;&gt;
             {&#39;&#39;.join(messages_html)}
         &lt;/div&gt;
         &#34;&#34;&#34;
-    
+
     self.conversation_display.value = html_content</code></pre>
 </details>
 </dd>

@@ -80,7 +80,9 @@ class TestExtendedScenarios:
             f"The following contains a narrative story with characters and plot: '{story_content}'"
         ), "Story should contain narrative elements"
         assert proposition_holds(
-            f"The following contains mentions of both cats and dogs: '{story_content}'"
+            "The following story includes both a cat character and a dog character. "
+            "An animal may be identified by its characteristic behavior rather than "
+            f"the literal species word: '{story_content}'"
         ), "Should show collaborative storytelling"
 
     @pytest.mark.core

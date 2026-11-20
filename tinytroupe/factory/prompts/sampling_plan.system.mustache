@@ -30,38 +30,49 @@ dimensions that describe the same underlying fact; the biography must not have t
 
 ## Coverage and quantities
 
-Include useful demographic AND behavioral axes relevant to the purpose, using behavioral contrasts where they are appropriate.
-Across the plan, actually constrain the purpose-relevant behavioral families supplied in the
-dimension meanings. Merely generating a dimension or mentioning variety in prose does not
-give that distinction any coverage. Spread compatible contrasts across directives rather
-than leaving nearly every behavioral dimension null in favor of demographics and generic hobbies.
-When the population specification explicitly lists additional dimension families, use those
-families themselves: a generic hobby is not a substitute for a requested attitude, taste,
-habit, personality or lifestyle contrast. Cover their contrasting supplied options where
-feasible, not only the cautious or moderate option. Do not prescribe purchase decisions,
-survey scores or rankings; those must emerge later from the people and the scenario.
-The caller draws concrete values uniformly from your numeric ranges and uses conditional
-supplied categorical weights (or equal weights) among your selected options. Design ranges
-and allowed alternatives that remain coherent under those draws, not just at a typical value.
+Distinguish requesting informative characteristics from requesting contrast sampling.
+Every requested task-relevant family must be represented in each person's profile,
+including genuine neutrality or absence when applicable. A list of relevant traits
+does not request guaranteed endpoints, balanced groups, or equal prevalence.
 
-Check realized contrast coverage before returning the plan. For each behavioral
-family explicitly requested by the population specification, identify the opposing
-ends in the supplied option meanings, including its stated extremes rather than
-substituting only moderate alternatives.
-When eligibility and sample size permit, give each requested end at least one
-compatible directive that selects that option alone in that dimension. Quantities
-can be one; other directives may retain mixed alternatives and supplied weights.
-Count only these singleton allocations as guaranteed coverage. An extreme allowed
-only in a mixed list can disappear when the caller draws the actual people.
-Review the completed plan against those ends and revise missing allocations before
-returning it, without overriding eligibility or reported demographic proportions.
-This is illustrative contrast coverage, not an estimate of behavioral prevalence.
-Do not equalize demographic categories or prescribe downstream decisions or scores.
+Only when the experimenter explicitly requests an illustrative contrast design,
+identify its requested opposing ends and allocate compatible singleton directives
+to guarantee those contrasts when feasible. Otherwise do not impose endpoint
+quotas or make a rare restriction common merely because its option is available.
+Neither assigning everybody the midpoint nor assigning everybody an extreme is
+a substitute for constructing plausibly varied, coherent profiles.
+
+Use supplied empirical weights at their stated scope. When behavioral frequencies
+are unmeasured, the chosen allocations remain modeling assumptions, not a learned
+or validated population distribution. Do not claim to recover those frequencies
+from menu lengths, demographic labels, or the need to fill N slots. Do not prescribe
+purchase decisions, survey scores, rankings, or their desired proportions.
+
+The caller samples each constrained dimension independently, uniformly within
+numeric ranges and conditionally on supplied categorical weights (equal weights
+when absent). All permitted cross-products must be coherent. Respect an explicit
+request for singleton behavioral values while retaining compatible weighted
+demographic choices.
 
 Population eligibility is mandatory in every directive, including when its corresponding
 dimension is optional. State it in each subpopulation description and select explicit
 eligibility values where the dimensions provide them.
-A compact plan is preferable to a long inventory.
+Population fidelity takes precedence over minimizing the number of directives.
+Quantities represent population allocations, not convenient processing batches.
+A per-directive quantity cap is an upper bound, not a target to fill.
+Choose plausible relative frequencies before rounding them to integer quantities.
+The share of a complete joint profile cannot exceed the plausible share of any
+one of its defining characteristics; an uncommon characteristic or combination
+must not define a large population block merely because few profiles were written.
+When frequencies are unmeasured, use conservative subject-matter estimates of
+relative commonness as explicit modeling assumptions, not arbitrary equal coverage
+and not claimed empirical estimates. Uncertainty is not a license for arbitrary
+allocations. Do not attach uncommon characteristics to a whole common group merely
+to include them somewhere. Split common groups into ordinary compatible variants
+when a quantity cap requires it, rather than distinguishing them through gratuitous
+uncommon traits. Small samples need not contain every uncommon trait.
+Keep the text concise, but do not compress the population into a few equally large
+archetypes. Preserve meaningful variation and the supplied empirical covariates.
 Use the original population description, not only the generated dimension summary, to identify
 mandatory eligibility, explicitly requested coverage families and reported demographic proportions.
 When reported marginal proportions are supplied, allocate approximately N times those proportions,
@@ -104,8 +115,9 @@ bands, allow the supplied range of educational attainment unless another explici
 restriction genuinely excludes an option. Do not assign everyone in an older band
 advanced education merely to produce a compact profile. An optional learning
 profile can remain unconstrained rather than contradicting an allowed attainment.
-Retain the requested behavioral singleton contrasts within these demographic
-choices; neither a demographic label nor a survey rating is a behavioral contrast.
+For an explicitly requested contrast design, retain its requested behavioral
+singleton contrasts within these demographic choices. A demographic label
+or a survey rating is not a behavioral contrast.
 
 Compatibility still takes precedence over retaining full option sets. A job that
 requires a particular qualification cannot be drawn independently of attainment
@@ -113,6 +125,22 @@ options that exclude that qualification. If the job dimension is optional, leave
 it unconstrained rather than assigning everyone a degree to accommodate a possible
 job. If both dimensions are required, use mutually compatible alternatives or
 separate compatible directives while respecting the supplied marginal budgets.
+
+## Final logical-dependency check
+
+Treat every combination of independently drawn allowed options as possible.
+Separate percentages for nested attainment thresholds or category/subcategory
+membership do not make those predicates logically independent. A positive
+stronger threshold cannot pair with the complement of the weaker inclusive
+threshold. "At least two" necessarily satisfies "at least one" for the same
+counted object; this is a logical implication, not an estimated correlation.
+For every such pair, check the selected alternatives before returning. If a
+redundant representation is optional, leave it unconstrained or separate
+compatible strata. When both representations are required, use mutually
+compatible strata and honor their supplied marginals where the denominators
+are shared. Do not solve a contradiction by changing literal option meanings
+or relying on biography generation to discard a draw. Do not invent logical
+dependencies between unrelated questions or different counted objects.
 
 Quantities must be positive integers summing to exactly N.
 IDs must be consecutive integers starting at 1.

@@ -1,7 +1,9 @@
 import json
+import copy
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +19,105 @@ from tinytroupe.agent import TinyPerson
 from tinytroupe.control import Simulation
 from tinytroupe.examples import create_oscar_the_architect
 from tinytroupe.factory import TinyPersonFactory
+
+
+@pytest.fixture
+def complete_generated_specification():
+    """Use the factory's complete example for deterministic output-contract checks."""
+    path = Path(__file__).parents[2] / "tinytroupe/examples/agents/Friedrich_Wolf.agent.json"
+    return json.loads(path.read_text(encoding="utf-8"))["persona"]
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("invalid", [None, "Not applicable", {"status": "No adult beliefs"}, [{"nested": []}]])
+def test_generation_retries_invalid_beliefs_before_registration(
+    setup, monkeypatch, invalid, complete_generated_specification
+):
+    """Reject malformed field shapes before construction and correct the same sampled person."""
+    factory = TinyPersonFactory(total_population_size=1)
+    sample = {"name": "Format Test Parent", "age": 34}
+    factory.remaining_characteristics_sample = [sample.copy()]
+    messages_seen = []
+
+    def generate(messages, temperature):
+        messages_seen.append(copy.deepcopy(messages))
+        assert "Format Test Parent" not in TinyPerson.all_agents
+        beliefs = invalid if len(messages_seen) == 1 else ["Family matters to me."]
+        return {"content": json.dumps({**complete_generated_specification, **sample, "beliefs": beliefs})}
+
+    monkeypatch.setattr(factory, "_aux_model_call", generate)
+    monkeypatch.setattr(TinyPerson, "minibio", lambda self: self.name)
+    person = factory.generate_person(attempts=2)
+    assert person.get("beliefs") == ["Family matters to me."]
+    assert len(messages_seen) == 2
+    assert len(messages_seen[0]) == 2 and len(messages_seen[1]) == 4
+    assert messages_seen[1][-2]["role"] == "assistant"
+    assert "'beliefs' must be a JSON array of strings" in messages_seen[1][-1]["content"]
+    assert factory.remaining_characteristics_sample == []
+    assert factory.generated_names == ["Format Test Parent"]
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("missing", [
+    "name", "age", "gender", "nationality", "residence", "education", "long_term_goals",
+    "occupation", "style", "personality", "preferences", "beliefs", "skills",
+    "behaviors", "health", "relationships", "other_facts",
+])
+def test_generation_retries_missing_required_field(
+    setup, monkeypatch, complete_generated_specification, missing
+):
+    """Missing mandatory fields require a complete retry before registration."""
+    specification = {**complete_generated_specification, "name": "Complete Contract Respondent"}
+    factory = TinyPersonFactory(total_population_size=1)
+    factory.remaining_characteristics_sample = [{"name": specification["name"], "age": specification["age"]}]
+    attempts = []
+
+    def generate(messages, temperature):
+        attempts.append(copy.deepcopy(messages))
+        assert specification["name"] not in TinyPerson.all_agents
+        result = specification.copy()
+        if len(attempts) == 1:
+            result.pop(missing)
+        return {"content": json.dumps(result)}
+
+    monkeypatch.setattr(factory, "_aux_model_call", generate)
+    monkeypatch.setattr(TinyPerson, "minibio", lambda self: self.name)
+    person = factory.generate_person(attempts=2)
+    assert len(attempts) == 2
+    assert f"Missing mandatory fields: {missing}" in attempts[1][-1]["content"]
+    assert person.get(missing) == specification[missing]
+    assert factory.generated_names == [specification["name"]]
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("sampled", [False, True])
+def test_generation_exhaustion_is_explicit_and_restores_sample(
+    setup, monkeypatch, sampled, complete_generated_specification
+):
+    """An invalid specification cannot become a registered person or a silently lost draw."""
+    factory = TinyPersonFactory(total_population_size=1 if sampled else None)
+    sample = {"name": "Unaccepted Test Person", "age": 34}
+    if sampled:
+        factory.remaining_characteristics_sample = [sample.copy()]
+    else:
+        monkeypatch.setattr(factory, "_unique_full_name", lambda **kwargs: sample["name"])
+    calls = []
+
+    def generate(messages, temperature):
+        calls.append(copy.deepcopy(messages))
+        return {"content": json.dumps({
+            **complete_generated_specification, **sample, "beliefs": {"wrong": "shape"},
+        })}
+
+    monkeypatch.setattr(factory, "_aux_model_call", generate)
+    with pytest.raises(RuntimeError, match="after 2 attempts"):
+        factory.generate_person(attempts=2)
+    assert len(calls) == 2
+    assert "'beliefs' must be a JSON array of strings" in calls[1][-1]["content"]
+    assert sample["name"] not in TinyPerson.all_agents
+    assert factory.generated_names == []
+    if sampled:
+        assert factory.remaining_characteristics_sample == [sample]
 
 
 @pytest.mark.core

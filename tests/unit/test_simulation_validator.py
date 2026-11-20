@@ -1623,6 +1623,7 @@ def test_categorical_edge_cases():
 
 
 # New tests for additional data types
+@pytest.mark.core
 def test_ordinal_data_basic():
     """Test basic ordinal data handling."""
     print("Testing ordinal data basic functionality...")
@@ -1648,12 +1649,12 @@ def test_ordinal_data_basic():
     assert dataset.data_types["satisfaction"] == "ordinal"
     assert dataset.data_types["quality_rating"] == "ordinal"
     
-    # Check ordinal mappings were created
-    assert "satisfaction" in dataset.ordinal_mappings
-    assert "quality_rating" in dataset.ordinal_mappings
+    assert "satisfaction" in dataset.ordinal_info
+    assert "quality_rating" in dataset.ordinal_info
+    assert not dataset.ordinal_mappings
     
     # Check ordinal info
-    satisfaction_info = dataset.ordinal_mappings["satisfaction"]
+    satisfaction_info = dataset.ordinal_info["satisfaction"]
     assert satisfaction_info["min_value"] == 1
     assert satisfaction_info["max_value"] == 5
     assert satisfaction_info["num_levels"] == 5
@@ -2763,6 +2764,7 @@ Agent1,{ranking_string}"""
     print("✅ Ordinal ranking custom separator tests passed")
 
 
+@pytest.mark.core
 def test_csv_reading_explicit_data_types():
     """Test CSV reading with explicit data type specification."""
     print("Testing CSV reading with explicit data types...")
@@ -2786,6 +2788,7 @@ def test_csv_reading_explicit_data_types():
             experimental_data_type="single_value_per_agent",
             agent_id_column="ID",
             value_column="Score",
+            data_types={"Score": "numeric"},
             agent_attributes_columns=["Satisfaction", "Priority", "Active"],
             dataset_name="Explicit Types Test"
         )
@@ -2803,10 +2806,75 @@ def test_csv_reading_explicit_data_types():
         assert dataset.key_results["Score"] == [85, 75, 65]
         assert dataset.result_types["Score"] == "per_agent"
         
-        # Check that the Score data type was auto-detected properly  
-        assert dataset.data_types["Score"] == "count"  # Auto-detected
+        assert dataset.data_types["Score"] == "numeric"
         
         print("✅ CSV reading with explicit data types tests passed")
         
     finally:
         os.unlink(csv_file_path)
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("reader", ["csv", "dataframe"])
+@pytest.mark.parametrize("values", [[1, 2, 2, 3, None], [2, 3, None], [3, 3], [None, None]])
+def test_import_declared_ordinal_scale(tmp_path, reader, values):
+    """A declared survey scale does not change with the values sampled in one group."""
+    import pandas as pd
+
+    frame = pd.DataFrame({"Vote": values})
+    before = frame.copy(deep=True)
+    declared_types = {"Vote": "ordinal"}
+    kwargs = {"value_column": "Vote", "data_types": declared_types}
+    if reader == "csv":
+        path = tmp_path / "ratings.csv"
+        frame.to_csv(path, index=False)
+        dataset = SimulationExperimentEmpiricalValidator.read_empirical_data_from_csv(path, **kwargs)
+    else:
+        dataset = SimulationExperimentEmpiricalValidator.read_empirical_data_from_dataframe(frame, **kwargs)
+    assert dataset.data_types["Vote"] == "ordinal"
+    assert dataset.key_results["Vote"] == values
+    assert not dataset.is_categorical_metric("Vote")
+    assert dataset.get_categorical_values("Vote") is None
+    assert dataset.convert_ordinal_to_categorical("Vote", 2) is None
+    assert dataset.get_metric_summary("Vote")["is_categorical"] is False
+    assert ("ordinal_info" in dataset.get_data_type_info("Vote")) == any(
+        value is not None for value in values
+    )
+    assert declared_types == {"Vote": "ordinal"}
+    pd.testing.assert_frame_equal(frame, before)
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("values", [[2, 3, None], ["Poor", "Good", "Poor", None]])
+def test_ordinal_metadata_round_trip(values):
+    """Observed numeric levels are not category labels; encoded labels survive serialization."""
+    dataset = SimulationExperimentDataset(
+        key_results={"rating": values}, result_types={"rating": "per_agent"},
+        data_types={"rating": "ordinal"},
+    )
+    serialized = dataset.model_dump(warnings="error")
+    restored = SimulationExperimentDataset.model_validate(serialized)
+    assert restored.model_dump(warnings="error") == serialized
+    if isinstance(values[0], str):
+        assert restored.get_categorical_values("rating") == ["poor", "good"]
+        assert restored.is_categorical_metric("rating")
+    else:
+        assert restored.get_categorical_values("rating") is None
+        assert restored.convert_ordinal_to_categorical("rating", 2) is None
+        assert not restored.is_categorical_metric("rating")
+        assert restored.get_metric_summary("rating")["is_categorical"] is False
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("data_types, message", [
+    ({"missing": "ordinal"}, "Unknown metrics"),
+    ({"Vote": "ordianl"}, "Unsupported data type"),
+])
+def test_import_rejects_invalid_declared_types(data_types, message):
+    """Misspelled metric names or types must not silently restore inference."""
+    import pandas as pd
+
+    with pytest.raises(ValueError, match=message):
+        SimulationExperimentEmpiricalValidator.read_empirical_data_from_dataframe(
+            pd.DataFrame({"Vote": [2, 3]}), value_column="Vote", data_types=data_types,
+        )

@@ -138,6 +138,7 @@ def restore_sampling_plan(parameters, value):
         if not restored:
             raise ValueError("A directive cannot omit every dimension.")
         restored_plan.append({**directive, "sampled_values": restored})
-    if sum(d["quantity"] for d in restored_plan) != parameters["N"]:
-        raise ValueError("Sampling quantities must sum to exactly N.")
+    total = sum(d["quantity"] for d in restored_plan)
+    if total != parameters["N"]:
+        raise ValueError(f"Sampling quantities must sum to exactly N={parameters['N']}; got {total}.")
     return {"sample_plan": restored_plan}
