@@ -73,6 +73,16 @@ See the [sampler guide](../docs/guides/action-sampling.md) for configuration,
 diagnostics, reproducibility and failure behavior, and the
 [consolidated study](../studies/luna-migration.md) for known limitations.
 
+## Translated monk presentation
+
+**Creating and Validating Agents** attaches an English `PresentationPipeline`
+to the monk before validation. Only displayed speech and thoughts are translated;
+the evaluator still receives the original speech. Translation is otherwise off.
+Set the translator's `show_original=True` to show both languages. See the
+[presentation guide](../docs/guides/presentation.md) for composition, costs,
+filtering, and failure handling. Existing saved outputs are historical; rerun
+the monk cells to exercise the new view.
+
 ## Gazpacho
 
 The single active Gazpacho example is

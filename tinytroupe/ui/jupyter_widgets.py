@@ -35,6 +35,7 @@ import datetime
 import threading
 import tinytroupe
 import time
+from html import escape
 
 
 class AgentChatJupyterWidget:
@@ -257,19 +258,17 @@ class AgentChatJupyterWidget:
                         if isinstance(action_item, dict) and 'action' in action_item:
                             action = action_item['action']
                             action_type = action.get('type', '')
-                            action_content = action.get('content', '')
-                            
-                            # Collect TALK and THINK actions as responses
-                            if action_type == 'TALK' and action_content:
-                                agent_responses.append(f"🗣️ {action_content}")
-                            elif action_type == 'THINK' and action_content:
-                                agent_responses.append(f"💭 {action_content}")
+                            if action_type in {'TALK', 'THINK'} and action.get('content'):
+                                action_content = agent.present_action(action)
+                                if action_content is not None:
+                                    icon = '🗣️' if action_type == 'TALK' else '💭'
+                                    agent_responses.append(f"{icon} {action_content}")
                 
                 # Combine all responses or provide fallback
                 if agent_responses:
                     agent_response = '\n\n'.join(agent_responses)
                 else:
-                    agent_response = f"I heard your message: '{message}', but I don't have much to say about it right now."
+                    agent_response = "No visible speech or thoughts."
                 
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
@@ -280,7 +279,7 @@ class AgentChatJupyterWidget:
                     'timestamp': datetime.datetime.now().strftime("%H:%M:%S"),
                     'sender': agent_name,
                     'message': agent_response,
-                    'type': 'agent'
+                    'type': 'agent' if agent_responses else 'status'
                 })
                 
             except Exception as e:
@@ -331,6 +330,9 @@ class AgentChatJupyterWidget:
         else:
             messages_html = []
             for entry in self.conversation_history:
+                entry = {**entry, **{
+                    key: escape(str(entry[key])) for key in ('sender', 'timestamp', 'message')
+                }}
                 if entry['type'] == 'user':
                     messages_html.append(f"""
                     <div style='margin: 5px 0; padding: 8px; background-color: #e3f2fd; border-radius: 10px; text-align: right;'>

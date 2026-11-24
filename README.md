@@ -684,6 +684,24 @@ Story continuations preserve agent autonomy while honoring explicit narrator req
 `TinyStory.continue_story(number_of_words=100)` targets 65-80 words and enforces the requested ceiling; other positive limits scale the target proportionally.
 The current requirements are repeated after the simulation history to keep requested transitions explicit.
 
+### Presentation pipelines
+
+Optional [presentation pipelines](./docs/guides/presentation.md) filter, translate,
+or shorten what the experimenter sees without changing agents' actions, memories,
+communications, or validation input. Translation is off by default:
+
+```python
+from tinytroupe.presentation import PresentationPipeline, PresentationTranslator
+
+person.presentation_pipeline = PresentationPipeline([
+    PresentationTranslator(target_language="English", show_original=False),
+])
+```
+
+Translation covers speech and thoughts, adds LLM calls, and is explicitly enabled
+for the monk in **Creating and Validating Agents**. Set `show_original=True` to
+show both versions. Raw history and extraction remain unchanged.
+
 ### Cost Tracking
 
 Simulations can incur significant API costs. TinyTroupe provides cost tracking at multiple levels:
