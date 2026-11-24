@@ -1,9 +1,86 @@
-"""Regression coverage for travel-ad sampling and canonical metadata."""
+"""Regression coverage for ad sampling, vote extraction, and canonical metadata."""
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+
+@pytest.fixture
+def tv_ad_cells():
+    path = Path(__file__).resolve().parents[2] / "examples" / "Advertisement for TV.ipynb"
+    return [
+        "".join(cell["source"])
+        for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]
+        if cell["cell_type"] == "code"
+    ]
+
+
+class RecordedAdExtractor:
+    def extract_results_from_agent(self, person, **kwargs):
+        return person.extraction
+
+
+@pytest.mark.core
+def test_tv_demo_displays_no_choice_for_null_extraction(tv_ad_cells):
+    namespace = {
+        "ResultsExtractor": RecordedAdExtractor,
+        "situation": "Shopping for a replacement TV.",
+        "lisa": SimpleNamespace(name="Lisa", extraction={"ad_number": None}),
+    }
+    exec(next(cell for cell in tv_ad_cells if "ad_titles = {" in cell), namespace)
+    exec(next(cell for cell in tv_ad_cells if cell.endswith("\nres")), namespace)
+    display = next(cell for cell in tv_ad_cells if "res['ad_title']" in cell)
+    assert eval(display, namespace) == "No valid ad choice."
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("has_votes", [True, False], ids=["mixed", "no-valid-votes"])
+def test_tv_ad_tally_counts_only_valid_choices(tv_ad_cells, has_votes, capsys):
+    extractions = [
+        {"ad_number": None, "justification": None},
+        None,
+        {},
+        {"ad_number": "2"},
+        {"ad_number": True},
+        {"ad_number": 2.0},
+        {"ad_number": 99},
+    ]
+    if has_votes:
+        extractions.extend([
+            {"ad_number": 1, "justification": "Gaming features."},
+            {"ad_number": 2, "justification": "Family viewing."},
+            {"ad_number": 2, "justification": None},
+        ])
+    namespace = {
+        "ResultsExtractor": RecordedAdExtractor,
+        "situation": "Shopping for a replacement TV.",
+        "lisa": SimpleNamespace(name="Lisa", extraction={"ad_number": 2}),
+        "people": [
+            SimpleNamespace(name=f"Respondent {i}", extraction=result)
+            for i, result in enumerate(extractions, start=1)
+        ],
+    }
+    for marker in (
+        "ad_titles = {", "for person in people:", "votes = {}", "winner =",
+    ):
+        exec(next(cell for cell in tv_ad_cells if marker in cell), namespace)
+
+    assert namespace["votes"] == ({1: 1, 2: 2} if has_votes else {})
+    assert namespace["winner"] == (2 if has_votes else None)
+    output = capsys.readouterr().out
+    assert f"Valid votes: {3 if has_votes else 0}/{len(extractions)}" in output
+    assert "Respondent 1: no public ad choice extracted." in output
+    assert "Respondent 4: invalid extracted ad number '2'." in output
+    if has_votes:
+        assert namespace["choices"][1] == {
+            "ad_number": 2,
+            "ad_title": "The Perfect Family TV - Samsung 4K & 8K TVs",
+            "justification": "Family viewing.",
+        }
+    else:
+        assert "No winner: no valid votes." in output
 
 
 @pytest.mark.core
