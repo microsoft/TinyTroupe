@@ -83,6 +83,33 @@ Set the translator's `show_original=True` to show both languages. See the
 filtering, and failure handling. Existing saved outputs are historical; rerun
 the monk cells to exercise the new view.
 
+## Maintained example versions
+
+Keep notebooks in the root of `examples/` saved with their executed outputs,
+including result tables and charts. Supporting data and caches belong under
+`outputs/`; they are not a substitute for visible results in the example itself.
+
+## Coupon study
+
+[In-Vehicle Coupon Market Research](<In-Vehicle Coupon Market Research.ipynb>)
+follows the same survey workflow with 50 synthetic people and one shared
+20%-off takeaway coupon scenario. It downloads the CC BY 4.0 UCI dataset,
+samples complete demographic-and-habit profiles without exposing acceptance
+outcomes to agents, and compares human and synthetic acceptance rates.
+This is an MTurk-cohort benchmark, not a nationally representative survey or
+an estimate of actual coupon redemption.
+
+Run from `examples/` in a fresh kernel. The study uses GPT-6 Luna with medium
+reasoning effort and quality checks; a full run incurs model costs. Raw data,
+generated personas, caches, response tables, provenance and charts are stored
+under ignored `outputs/luna/medium/coupon_market_research/` directories.
+Changing the notebook, sample, scenario or explicit model settings selects a
+different run directory. The notebook in `examples/` includes the completed
+study's outputs; additional execution records are retained with the study data.
+The study stops before analysis if an interview fails technically; saved
+participant state includes memory and cognitive state for diagnosis. Such
+failures must not be counted as ordinary survey nonresponses.
+
 ## Gazpacho
 
 The single active Gazpacho example is

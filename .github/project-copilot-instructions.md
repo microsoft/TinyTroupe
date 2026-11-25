@@ -12,4 +12,4 @@ TinyTroupe uses by default the following frameworks and libraries:
 
 When running commands in the terminal:
   - Switch to the right conda environment before trying to run commands in the terminal: `conda activate py310`.
-  - Use Powershell by default instead of Bash scripts.
+  - PowerShell, Bash, and zsh are all allowed wherever available. Default to zsh on macOS; elsewhere use an available shell appropriate to the environment. Do not install PowerShell merely to run terminal commands.
