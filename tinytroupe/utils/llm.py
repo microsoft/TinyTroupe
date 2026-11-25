@@ -235,8 +235,8 @@ class LLMChat:
             user_prompt (str): User prompt content.
             base_module_folder (str): Optional subfolder path within the library where templates are located.
             output_type (type): Expected type of the model output.
-            enable_reasoning_step (bool): Flag to enable reasoning step in the conversation. This IS NOT the use of "reasoning models" (e.g., o1, o3),
-              but rather the use of an additional reasoning step in the regular text completion.
+            enable_reasoning_step (bool): Request an explicit reasoning field in the response.
+              This output-format setting is independent of the model's reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
             **model_params: Additional parameters for the LLM model call.
@@ -1111,7 +1111,7 @@ def llm(
     The LLM response is coerced to the function's annotated return type, if present.
 
     Usage example:
-        @llm(model="gpt-4-0613", temperature=0.5, max_completion_tokens=100)
+        @llm(max_completion_tokens=4096)
         def joke():
             return "Tell me a joke."
 

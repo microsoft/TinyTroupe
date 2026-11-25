@@ -27,6 +27,7 @@
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">import copy
+import hashlib
 import json
 import os
 import textwrap  # to dedent strings
@@ -34,6 +35,7 @@ import threading
 from typing import Any
 
 import chevron  # to parse Mustache templates
+import tiktoken
 from rich import print
 
 import tinytroupe.utils as utils
@@ -47,6 +49,7 @@ from tinytroupe.utils import JsonSerializableRegistry, name_or_empty, repeat_on_
 
 # to protect from race conditions when running agents in parallel
 concurrent_agent_action_lock = threading.Lock()
+
 
 #######################################################################################################################
 # TinyPerson itself
@@ -70,6 +73,13 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;max_episode_length&#34;, 15
     )  # The maximum number of messages in an episode before it is considered valid.
 
+    # Maximum number of recent image-bearing stimuli to re-inject as user
+    # messages each turn, enabling agents to re-examine previously seen images.
+    # The most recent stimuli are kept (recency bias — Murdock, 1962).
+    MAX_IMAGE_STIMULI_TO_RECALL = config_manager.get(
+        &#34;max_image_stimuli_to_recall&#34;, 3
+    )
+
     PP_TEXT_WIDTH = 100
 
     serializable_attributes = [
@@ -79,6 +89,9 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;_current_episode_event_count&#34;,
         &#34;episodic_memory&#34;,
         &#34;semantic_memory&#34;,
+        &#34;_image_registry&#34;,
+        &#34;_image_id_counter&#34;,
+        &#34;action_generator&#34;,
     ]
     serializable_attributes_renaming = {
         &#34;_mental_faculties&#34;: &#34;mental_faculties&#34;,
@@ -123,6 +136,7 @@ class TinyPerson(JsonSerializableRegistry):
 
         if episodic_memory is not None:
             self.episodic_memory = episodic_memory
+
         if semantic_memory is not None:
             self.semantic_memory = semantic_memory
 
@@ -140,6 +154,20 @@ class TinyPerson(JsonSerializableRegistry):
 
         # @post_init makes sure that _post_init is called after __init__
 
+    def _post_deserialization_init(self, **kwargs):
+        &#34;&#34;&#34;Only restore an active choice together with its remembered context and state.&#34;&#34;&#34;
+        if (
+            hasattr(self, &#34;action_generator&#34;)
+            and self.action_generator._pending_selection is not None
+            and (not hasattr(self, &#34;episodic_memory&#34;) or not hasattr(self, &#34;_mental_state&#34;))
+        ):
+            logger.warning(
+                &#34;Discarding an uncommitted sampled choice because the specification &#34;
+                &#34;omits episodic memory or cognitive state.&#34;
+            )
+            self.action_generator._pending_selection = None
+        self._post_init(**kwargs)
+
     def _post_init(self, **kwargs):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
@@ -149,12 +177,14 @@ class TinyPerson(JsonSerializableRegistry):
         from tinytroupe.agent.action_generator import (
             ActionGenerator,
         )  # import here to avoid circular import issues
+        from tinytroupe.agent.action_sampler import ActionSampler
 
         ############################################################
         # Default values
         ############################################################
 
         self.current_messages = []
+
         # the current environment in which the agent is acting
         self.environment = None
 
@@ -172,42 +202,6 @@ class TinyPerson(JsonSerializableRegistry):
 
         if not hasattr(self, &#34;_current_episode_event_count&#34;):
             self._current_episode_event_count = 0  # the number of events in the current episode, used to limit the episode length
-
-        if not hasattr(self, &#34;action_generator&#34;):
-            # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
-            self.action_generator = ActionGenerator(
-                max_attempts=config_manager.get(&#34;action_generator_max_attempts&#34;),
-                enable_quality_checks=config_manager.get(
-                    &#34;action_generator_enable_quality_checks&#34;
-                ),
-                enable_regeneration=config_manager.get(
-                    &#34;action_generator_enable_regeneration&#34;
-                ),
-                enable_direct_correction=config_manager.get(
-                    &#34;action_generator_enable_direct_correction&#34;
-                ),
-                enable_quality_check_for_persona_adherence=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_persona_adherence&#34;
-                ),
-                enable_quality_check_for_selfconsistency=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_selfconsistency&#34;
-                ),
-                enable_quality_check_for_fluency=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_fluency&#34;
-                ),
-                enable_quality_check_for_suitability=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_suitability&#34;
-                ),
-                enable_quality_check_for_similarity=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_similarity&#34;
-                ),
-                continue_on_failure=config_manager.get(
-                    &#34;action_generator_continue_on_failure&#34;
-                ),
-                quality_threshold=config_manager.get(
-                    &#34;action_generator_quality_threshold&#34;
-                ),
-            )
 
         if not hasattr(self, &#34;episodic_memory&#34;):
             # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
@@ -266,8 +260,20 @@ class TinyPerson(JsonSerializableRegistry):
         if not hasattr(self, &#34;stimuli_count&#34;):
             self.stimuli_count = 0
 
+        # Image registry for the vision modality: maps image IDs (e.g. &#34;img_1&#34;) to
+        # their original references (file paths or URLs).  Persisted across serialization.
+        if not hasattr(self, &#34;_image_registry&#34;):
+            self._image_registry: dict[str, str] = {}
+        if not hasattr(self, &#34;_image_id_counter&#34;):
+            self._image_id_counter: int = 0
+
+        # Class-level cache for LLM-generated image descriptions, keyed by content hash.
+        # Shared across all agents to avoid redundant vision API calls for the same image.
+        if not hasattr(TinyPerson, &#34;_image_description_cache&#34;):
+            TinyPerson._image_description_cache: dict[str, str] = {}
+
         self._prompt_template_path = os.path.join(
-            os.path.dirname(__file__), &#34;prompts/tiny_person.v2.mustache&#34;
+            os.path.dirname(__file__), &#34;prompts/tiny_person.v3.mustache&#34;
         )
         self._init_system_message = None  # initialized later
 
@@ -297,6 +303,54 @@ class TinyPerson(JsonSerializableRegistry):
             # register the agent in the global list of agents
             TinyPerson.add_agent(self)
 
+        if not hasattr(self, &#34;action_generator&#34;):
+            # Deserialization and renaming must finish before assigning a named RNG stream.
+            self.action_generator = ActionGenerator(
+                max_attempts=config_manager.get(&#34;action_generator_max_attempts&#34;),
+                enable_quality_checks=config_manager.get(
+                    &#34;action_generator_enable_quality_checks&#34;
+                ),
+                enable_grounding_checks=config_manager.get(
+                    &#34;action_generator_enable_grounding_checks&#34;
+                ),
+                enable_action_sampling=config_manager.get(
+                    &#34;action_generator_enable_action_sampling&#34;
+                ),
+                enable_distribution_checks=config_manager.get(
+                    &#34;action_generator_enable_distribution_checks&#34;
+                ),
+                action_sampler=ActionSampler(
+                    seed=config_manager.get(&#34;action_generator_sampling_seed&#34;), stream_id=self.name,
+                ),
+                enable_regeneration=config_manager.get(
+                    &#34;action_generator_enable_regeneration&#34;
+                ),
+                enable_direct_correction=config_manager.get(
+                    &#34;action_generator_enable_direct_correction&#34;
+                ),
+                enable_quality_check_for_persona_adherence=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_persona_adherence&#34;
+                ),
+                enable_quality_check_for_selfconsistency=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_selfconsistency&#34;
+                ),
+                enable_quality_check_for_fluency=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_fluency&#34;
+                ),
+                enable_quality_check_for_suitability=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_suitability&#34;
+                ),
+                enable_quality_check_for_similarity=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_similarity&#34;
+                ),
+                continue_on_failure=config_manager.get(
+                    &#34;action_generator_continue_on_failure&#34;
+                ),
+                quality_threshold=config_manager.get(
+                    &#34;action_generator_quality_threshold&#34;
+                ),
+            )
+
         # start with a clean slate
         self.reset_prompt()
 
@@ -312,6 +366,7 @@ class TinyPerson(JsonSerializableRegistry):
         self._persona[&#34;name&#34;] = self.name
 
     def generate_agent_system_prompt(self):
+        &#34;&#34;&#34;Render the persona and current cognitive state in the configured template.&#34;&#34;&#34;
         with open(
             self._prompt_template_path, &#34;r&#34;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;
         ) as f:
@@ -319,10 +374,12 @@ class TinyPerson(JsonSerializableRegistry):
 
         # let&#39;s operate on top of a copy of the configuration, because we&#39;ll need to add more variables, etc.
         template_variables = self._persona.copy()
+        template_variables.update(self._mental_state)
         template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
         # add mental state to the template variables
         template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
+        template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
         # Prepare additional action definitions and constraints
         actions_definitions_prompt = &#34;&#34;
@@ -346,12 +403,9 @@ class TinyPerson(JsonSerializableRegistry):
         )
 
         # include recent episodic memory as part of the system prompt
-        try:
-            working_episodic_memory_text = (
-                self._render_recent_episodic_memories_for_prompt()
-            )
-        except Exception:
-            working_episodic_memory_text = &#34;(No recent episodic memories available)&#34;
+        working_episodic_memory_text = (
+            self._render_recent_episodic_memories_for_prompt()
+        )
         template_variables[&#34;working_episodic_memory&#34;] = textwrap.indent(
             working_episodic_memory_text.strip(), &#34;  &#34;
         )
@@ -360,16 +414,18 @@ class TinyPerson(JsonSerializableRegistry):
 
     def _render_recent_episodic_memories_for_prompt(self) -&gt; str:
         &#34;&#34;&#34;
-        Builds a concise text block describing recent episodic events (oldest to newest),
-        suitable to be embedded inside the system prompt.
+        Render the selected episodic events, oldest to newest, for the system prompt.
+        Preserve their content independently of console-display limits.
         &#34;&#34;&#34;
-        max_len = config_manager.get(&#34;max_content_display_length&#34;)
-        episodes = self.retrieve_recent_memories(max_content_length=max_len)
+        episodes = self.retrieve_recent_memories()
         if not episodes:
             return &#34;(No recent episodic memories available)&#34;
 
         lines = []
         for msg in episodes:
+            if msg == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                lines.append(f&#34;- [MEMORY GAP]: {msg[&#39;content&#39;]}&#34;)
+                continue
             try:
                 role = msg.get(&#34;role&#34;)
                 timestamp = msg.get(&#34;simulation_timestamp&#34;, None)
@@ -378,24 +434,25 @@ class TinyPerson(JsonSerializableRegistry):
                     for s in msg.get(&#34;content&#34;, {}).get(&#34;stimuli&#34;, []):
                         src = s.get(&#34;source&#34;) or &#34;ENV&#34;
                         typ = s.get(&#34;type&#34;, &#34;?&#34;)
-                        cnt = utils.break_text_at_length(
-                            s.get(&#34;content&#34;, &#34;&#34;), max_length=max_len
-                        )
+                        cnt = utils.break_text_at_length(s.get(&#34;content&#34;, &#34;&#34;))
+                        # Note image IDs without re-injecting actual image data
+                        image_ids = s.get(&#34;images&#34;)
+                        img_note = f&#34; [images: {&#39;, &#39;.join(image_ids)}]&#34; if image_ids else &#34;&#34;
                         lines.append(
-                            f&#34;- [STIMULUS:{typ}] from {src}{timestamp_str}: {cnt}&#34;
+                            f&#34;- [STIMULUS:{typ}] from {src}{timestamp_str}: {cnt}{img_note}&#34;
                         )
                 elif role == &#34;assistant&#34;:
                     action = msg.get(&#34;content&#34;, {}).get(&#34;action&#34;, {}) or {}
                     typ = action.get(&#34;type&#34;, &#34;?&#34;)
                     tgt = action.get(&#34;target&#34;) or &#34;&#34;
-                    cnt = utils.break_text_at_length(
-                        action.get(&#34;content&#34;, &#34;&#34;) or &#34;&#34;, max_length=max_len
-                    )
+                    cnt = utils.break_text_at_length(action.get(&#34;content&#34;, &#34;&#34;) or &#34;&#34;)
                     target_str = f&#34; to {tgt}&#34; if tgt else &#34;&#34;
                     lines.append(f&#34;- [ACTION:{typ}]{target_str}{timestamp_str}: {cnt}&#34;)
                 # system messages are ignored in the episodic memory prompt
-            except Exception:
-                continue
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f&#34;The episodic memory is malformed while rendering {self.name}&#39;s prompt.&#34;
+                ) from error
 
         return &#34;\n&#34;.join(lines) if lines else &#34;(No recent episodic memories available)&#34;
 
@@ -471,6 +528,7 @@ class TinyPerson(JsonSerializableRegistry):
             else:
                 return None  # If the path is invalid, return None
         return value
+
     @transactional()
     def import_fragment(self, path):
         &#34;&#34;&#34;
@@ -507,6 +565,7 @@ class TinyPerson(JsonSerializableRegistry):
 
         # must reset prompt after adding to configuration
         self.reset_prompt()
+
     @transactional()
     def define(self, key, value, merge=False, overwrite_scalars=True):
         &#34;&#34;&#34;
@@ -623,6 +682,7 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         for faculty in mental_faculties:
             self.add_mental_faculty(faculty)
+
         return self
 
     def add_mental_faculty(self, faculty):
@@ -674,11 +734,16 @@ class TinyPerson(JsonSerializableRegistry):
             pass
 
         # Helper to persist a single action and its side-effects
+        preserve_turn = self.action_generator.enable_action_sampling or (
+            self.action_generator.enable_quality_checks and self.action_generator.enable_grounding_checks
+        )
+
         def _commit_action(action, role, content):
             # check similarity quickly and replace by DONE if excessively repetitive
             next_action_similarity = utils.next_action_jaccard_similarity(self, action)
             if (
                 self.enable_basic_action_repetition_prevention
+                and not preserve_turn
                 and (TinyPerson.MAX_ACTION_SIMILARITY is not None)
                 and (next_action_similarity &gt; TinyPerson.MAX_ACTION_SIMILARITY)
             ):
@@ -703,7 +768,7 @@ class TinyPerson(JsonSerializableRegistry):
                                         - aggregate similar actions into a single, larger, action and produce it all at once.
                                         - as a **last resort only**, you may simply not acting at all by issuing a DONE.
 
-                                        
+
                                         &#34;&#34;&#34;,
                         &#34;type&#34;: &#34;feedback&#34;,
                         &#34;simulation_timestamp&#34;: self.iso_datetime(),
@@ -735,7 +800,7 @@ class TinyPerson(JsonSerializableRegistry):
                 self._update_cognitive_state(
                     goals=cognitive_state.get(&#34;goals&#34;, None),
                     context=cognitive_state.get(&#34;context&#34;, None),
-                    attention=cognitive_state.get(&#34;emotions&#34;, None),
+                    attention=cognitive_state.get(&#34;attention&#34;, None),
                     emotions=cognitive_state.get(&#34;emotions&#34;, None),
                 )
 
@@ -768,31 +833,90 @@ class TinyPerson(JsonSerializableRegistry):
 
             # count
             self.actions_count += 1
+            self.action_generator.on_action_committed(action)
 
         @repeat_on_error(retries=5, exceptions=[KeyError, TypeError])
         def aux_act_once_sequence():
             # ensure we have the latest prompt
             self.reset_prompt()
 
-            # Provide latest perceived stimuli explicitly in a user JSON message
-            def _latest_stimuli_payload():
-                try:
-                    # Walk recent episodic memory from newest to oldest to find the last stimulus block
-                    recent = self.episodic_memory.retrieve_recent()
-                    for msg in reversed(recent):
-                        if msg.get(&#34;role&#34;) == &#34;user&#34; and msg.get(&#34;type&#34;) == &#34;stimulus&#34;:
-                            # Content already has {&#34;stimuli&#34;: [...]} as stored by _observe
-                            return msg.get(&#34;content&#34;)
-                except Exception:
-                    return None
-                return None
+            # ----------------------------------------------------------------
+            # Build the list of stimulus payloads to send as user messages.
+            #
+            # Cognitive motivation (recency bias — Murdock, 1962):
+            #   The most recent image-bearing stimuli are re-injected so that
+            #   the agent can re-examine previously seen images even after
+            #   intervening non-visual stimuli.  Only the *most recent*
+            #   ``MAX_IMAGE_STIMULI_TO_RECALL`` image-bearing stimuli are
+            #   kept, reflecting the primacy of recent experience in
+            #   short-term visual memory.
+            #
+            # The returned list is in chronological order so that the LLM
+            # sees recalled images first and any new stimulus last.
+            # ----------------------------------------------------------------
+            def _stimuli_payloads_for_current_turn():
+                &#34;&#34;&#34;Return a chronologically ordered list of stimulus payloads.
 
-            stimuli_payload = _latest_stimuli_payload()
-            if stimuli_payload:
+                The list ends with the latest stimulus received since the last
+                completed turn, if any. Previously handled text is history, not
+                a new delivery. Recent image-bearing stimuli remain available
+                for visual recall, without duplicating a new latest stimulus.
+                &#34;&#34;&#34;
+                recent = self.episodic_memory.retrieve_recent()
+
+                if not recent:
+                    return []
+
+                # --- locate the latest stimulus ---
+                latest_payload = None
+                latest_idx = None
+                for i, msg in enumerate(reversed(recent)):
+                    if (
+                        msg.get(&#34;role&#34;) == &#34;assistant&#34;
+                        and msg.get(&#34;type&#34;) == &#34;action&#34;
+                        and msg[&#34;content&#34;][&#34;action&#34;][&#34;type&#34;] == &#34;DONE&#34;
+                    ):
+                        break
+                    if msg.get(&#34;role&#34;) == &#34;user&#34; and msg.get(&#34;type&#34;) == &#34;stimulus&#34;:
+                        latest_payload = msg.get(&#34;content&#34;)
+                        latest_idx = len(recent) - 1 - i
+                        break
+
+                # --- collect image-bearing stimuli (chronological order) ---
+                max_recall = TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL
+                image_payloads = []   # list of (idx, payload)
+                for idx, msg in enumerate(recent):
+                    if msg.get(&#34;role&#34;) != &#34;user&#34; or msg.get(&#34;type&#34;) != &#34;stimulus&#34;:
+                        continue
+                    content = msg.get(&#34;content&#34;)
+                    if not isinstance(content, dict):
+                        continue
+                    # Check if any stimulus in this message carries images
+                    for stim in content.get(&#34;stimuli&#34;, []):
+                        if stim.get(&#34;images&#34;):
+                            image_payloads.append((idx, content))
+                            break
+
+                # Keep only the most recent N (recency bias)
+                if len(image_payloads) &gt; max_recall:
+                    image_payloads = image_payloads[-max_recall:]
+
+                # --- merge into chronological list, avoiding duplicates ---
+                payloads = []
+                seen_indices = set()
+                for idx, payload in image_payloads:
+                    if idx != latest_idx and idx not in seen_indices:
+                        payloads.append(payload)
+                        seen_indices.add(idx)
+                if latest_payload is not None:
+                    payloads.append(latest_payload)
+                return payloads
+
+            for payload in _stimuli_payloads_for_current_turn():
                 self.current_messages.append(
                     {
                         &#34;role&#34;: &#34;user&#34;,
-                        &#34;content&#34;: stimuli_payload,  # dict will be JSON-serialized by the generator
+                        &#34;content&#34;: payload,  # dict will be JSON-serialized by the generator
                     }
                 )
 
@@ -807,8 +931,32 @@ class TinyPerson(JsonSerializableRegistry):
                 else [actions_or_action]
             )
 
+            if (
+                preserve_turn
+                and self.enable_basic_action_repetition_prevention
+                and TinyPerson.MAX_ACTION_SIMILARITY is not None
+            ):
+                from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                similarities = utils.action_sequence_jaccard_similarities(self, actions)
+                if any(
+                    action[&#34;type&#34;] != &#34;DONE&#34; and similarity &gt; TinyPerson.MAX_ACTION_SIMILARITY
+                    for action, similarity in zip(actions, similarities)
+                ):
+                    raise TurnGroundingError(
+                        &#34;A grounded turn violates repetition prevention; refusing partial commitment.&#34;,
+                        content, {&#34;action_similarities&#34;: similarities},
+                    )
+
             # Enforce a reasonable cap per turn
             if len(actions) &gt; 0 and len(actions) &gt; TinyPerson.MAX_ACTIONS_BEFORE_DONE:
+                if preserve_turn:
+                    from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                    raise TurnGroundingError(
+                        &#34;A grounded turn exceeds MAX_ACTIONS_BEFORE_DONE; refusing partial commitment.&#34;,
+                        content, {&#34;action_limit&#34;: TinyPerson.MAX_ACTIONS_BEFORE_DONE},
+                    )
                 actions = actions[: TinyPerson.MAX_ACTIONS_BEFORE_DONE]
                 if actions[-1] is not None and isinstance(actions[-1], dict) and actions[-1].get(&#34;type&#34;) != &#34;DONE&#34;:
                     actions[-1] = {&#34;type&#34;: &#34;DONE&#34;, &#34;content&#34;: &#34;&#34;, &#34;target&#34;: &#34;&#34;}
@@ -904,25 +1052,186 @@ class TinyPerson(JsonSerializableRegistry):
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def see(
         self,
-        visual_description,
+        images=None,
+        description: str = None,
         source: AgentOrWorld = None,
         max_content_length=None,
     ):
         &#34;&#34;&#34;
-        Perceives a visual stimulus through a description and updates its internal cognitive state.
+        Perceives a visual stimulus — optionally including actual images — and updates
+        the agent&#39;s internal cognitive state.
+
+        This is the sole entry point for visual stimuli.  When ``images`` are provided,
+        the agent will:
+
+        1. Register each image in its internal ``_image_registry`` (assigning short IDs
+           such as ``img_1``, ``img_2``, …).
+        2. Generate a text description of the images via the vision model (cached by
+           content hash to avoid redundant API calls).
+        3. Combine the user-supplied ``description`` and the LLM-generated description
+           into the stimulus ``content``.
+        4. Include ``image_description`` and ``image_refs`` (mapping IDs to file
+           paths / URLs) in the stimulus dict so that they are persisted in
+           episodic memory and available for later consolidation into semantic
+           memory.
+
+        When no ``images`` are provided the method behaves exactly like the previous
+        text-only ``see()``.
 
         Args:
-            visual_description (str): The description of the visual stimulus.
-            source (AgentOrWorld, optional): The source of the visual stimulus. Defaults to None.
+            images: ``None``, a single image reference (file path / URL / data URI),
+                or a list of image references.
+            description (str, optional): A textual description of what the agent is looking at.
+            source (AgentOrWorld, optional): The source of the visual stimulus.
+            max_content_length (int, optional): Maximum content length for display.
+
+        Returns:
+            TinyPerson: ``self``, to allow method chaining.
         &#34;&#34;&#34;
+        from tinytroupe.utils.media import normalize_image_refs
+
+        image_refs = normalize_image_refs(images)
+
+        # ----- text-only path (backward-compatible) -----
+        if not image_refs:
+            return self._observe(
+                stimulus={
+                    &#34;type&#34;: &#34;VISUAL&#34;,
+                    &#34;content&#34;: description or &#34;&#34;,
+                    &#34;source&#34;: name_or_empty(source),
+                },
+                max_content_length=max_content_length,
+            )
+
+        # ----- vision path -----
+        image_ids = self._register_images(image_refs)
+        llm_description = self._describe_images(image_refs, user_context=description)
+
+        # Combine user description + LLM description
+        parts = []
+        if description:
+            parts.append(description)
+        if llm_description:
+            parts.append(llm_description)
+        content = &#34;\n\n&#34;.join(parts) if parts else &#34;&#34;
+
+        # NOTE: image descriptions are NOT stored eagerly in semantic memory.
+        # Instead, they are carried inside the stimulus dict and extracted during
+        # consolidation (see ``_extract_and_store_image_descriptions_from_episode``).
+        # This keeps the semantic-memory formation path uniform across all
+        # stimulus types — consistent with the consolidation pattern used by
+        # every other memory kind.
+
+        # Include image IDs in the stimulus so prompts can reference them
+        ids_note = &#34;, &#34;.join(f&#34;[{iid}]&#34; for iid in image_ids)
+        content_with_ids = f&#34;{content}\n\nImage reference IDs: {ids_note}&#34; if content else f&#34;Image reference IDs: {ids_note}&#34;
+
+        # Build a mapping from short IDs to actual file paths / URLs so that
+        # image references are fully preserved in episodic memory and can be
+        # used for later re-examination or consolidation.
+        image_refs_map = {iid: ref for iid, ref in zip(image_ids, image_refs)}
+
         return self._observe(
             stimulus={
                 &#34;type&#34;: &#34;VISUAL&#34;,
-                &#34;content&#34;: visual_description,
+                &#34;content&#34;: content_with_ids,
                 &#34;source&#34;: name_or_empty(source),
+                &#34;images&#34;: image_ids,
+                &#34;image_description&#34;: llm_description or &#34;&#34;,
+                &#34;image_refs&#34;: image_refs_map,
             },
             max_content_length=max_content_length,
         )
+
+    # ------------------------------------------------------------------
+    # Image registry helpers
+    # ------------------------------------------------------------------
+
+    def _register_images(self, image_refs: list[str]) -&gt; list[str]:
+        &#34;&#34;&#34;
+        Assign short IDs to a list of image references and store them in the
+        agent&#39;s ``_image_registry``.
+
+        Args:
+            image_refs: A list of image file paths, URLs, or data URIs.
+
+        Returns:
+            A list of the assigned image IDs (e.g. ``[&#34;img_1&#34;, &#34;img_2&#34;]``).
+        &#34;&#34;&#34;
+        ids: list[str] = []
+        for ref in image_refs:
+            self._image_id_counter += 1
+            img_id = f&#34;img_{self._image_id_counter}&#34;
+            self._image_registry[img_id] = ref
+            ids.append(img_id)
+        return ids
+
+    def _describe_images(
+        self,
+        image_refs: list[str],
+        user_context: str = None,
+    ) -&gt; str:
+        &#34;&#34;&#34;
+        Generate a concise text description of one or more images using the vision
+        model.  Results are cached by image content hash to avoid redundant API calls.
+
+        Args:
+            image_refs: A list of image file paths, URLs, or data URIs.
+            user_context: Optional user-supplied context to help the model.
+
+        Returns:
+            A string containing the LLM-generated description.
+        &#34;&#34;&#34;
+        from tinytroupe.utils.media import build_multimodal_content_array, hash_image
+        from tinytroupe.clients import client
+
+        # Build a combined cache key from all image hashes
+        hashes = sorted(hash_image(ref) for ref in image_refs)
+        cache_key = hashlib.sha256(&#34;|&#34;.join(hashes).encode()).hexdigest()
+
+        if cache_key in TinyPerson._image_description_cache:
+            logger.debug(f&#34;[{self.name}] Image description cache hit for {cache_key[:12]}…&#34;)
+            return TinyPerson._image_description_cache[cache_key]
+
+        # Build the vision prompt
+        prompt_text = (
+            &#34;Describe the image(s) below concisely and factually in a few sentences. &#34;
+            &#34;Focus on the most salient visual content.&#34;
+        )
+        if user_context:
+            prompt_text += f&#34;\n\nAdditional context from the viewer: {user_context}&#34;
+
+        vision_detail = config_manager.get(&#34;vision_detail&#34;, &#34;auto&#34;)
+        content_array = build_multimodal_content_array(
+            text=prompt_text,
+            image_refs=image_refs,
+            detail=vision_detail,
+        )
+
+        vision_model = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
+
+        messages = [
+            {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content_array},
+        ]
+
+        logger.debug(f&#34;[{self.name}] Requesting image description via model {vision_model}&#34;)
+        response = client().send_message(
+            messages,
+            model=vision_model,
+            dedent_messages=False,  # content is a list, not a string
+        )
+
+        description_text = &#34;&#34;
+        if response and isinstance(response, dict):
+            description_text = response.get(&#34;content&#34;, &#34;&#34;)
+        elif response and isinstance(response, str):
+            description_text = response
+
+        # Cache the result
+        TinyPerson._image_description_cache[cache_key] = description_text
+        logger.debug(f&#34;[{self.name}] Cached image description ({cache_key[:12]}…): {description_text[:100]}…&#34;)
+
+        return description_text
 
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def think(self, thought, max_content_length=None):
@@ -1027,7 +1336,8 @@ class TinyPerson(JsonSerializableRegistry):
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def see_and_act(
         self,
-        visual_description,
+        images=None,
+        description=None,
         return_actions=False,
         max_content_length=None,
     ):
@@ -1035,7 +1345,7 @@ class TinyPerson(JsonSerializableRegistry):
         Convenience method that combines the `see` and `act` methods.
         &#34;&#34;&#34;
 
-        self.see(visual_description, max_content_length=max_content_length)
+        self.see(images=images, description=description, max_content_length=max_content_length)
         return self.act(
             return_actions=return_actions, max_content_length=max_content_length
         )
@@ -1090,6 +1400,7 @@ class TinyPerson(JsonSerializableRegistry):
         logger.info(f&#34;Reading document from web URL: {web_url}&#34;)
 
         self.semantic_memory.add_web_url(web_url)
+
     @transactional()
     def move_to(self, location, context=[]):
         &#34;&#34;&#34;
@@ -1147,6 +1458,11 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         if agent in self._accessible_agents:
             self._accessible_agents.remove(agent)
+            self._mental_state[&#34;accessible_agents&#34;] = [
+                contact
+                for contact in self._mental_state[&#34;accessible_agents&#34;]
+                if contact[&#34;name&#34;] != agent.name
+            ]
         else:
             logger.warning(
                 f&#34;[{self.name}] Agent {agent.name} is already inaccessible to {self.name}.&#34;
@@ -1256,6 +1572,16 @@ class TinyPerson(JsonSerializableRegistry):
             # Consolidate latest episodic memories into semantic memory
             if config_manager.get(&#34;enable_memory_consolidation&#34;):
 
+                # Extract and store any image descriptions found in the episode
+                # as ``image_description`` engrams in semantic memory. This is
+                # the deferred counterpart of what used to be an eager store in
+                # see(); doing it here keeps the semantic-memory formation path
+                # uniform across all stimulus types.
+                episode_for_images = self.episodic_memory.get_current_episode(
+                    item_types=[&#34;stimulus&#34;],
+                )
+                self._extract_and_store_image_descriptions_from_episode(episode_for_images)
+
                 episodic_consolidator = EpisodicConsolidator()
                 episode = self.episodic_memory.get_current_episode(
                     item_types=[&#34;action&#34;, &#34;stimulus&#34;],
@@ -1293,6 +1619,49 @@ class TinyPerson(JsonSerializableRegistry):
             )
 
             # TODO reflections, optimizations, etc.
+
+    def _extract_and_store_image_descriptions_from_episode(self, episode: list) -&gt; None:
+        &#34;&#34;&#34;
+        Scan an episode for stimulus messages that carry an ``image_description``
+        field and store each as an ``image_description`` engram in semantic memory.
+
+        This is the deferred path for image semantic memory formation: ``see()``
+        attaches the LLM-generated description to the stimulus dict, and this
+        method harvests those descriptions during consolidation so that the
+        semantic-memory formation pipeline remains uniform across all stimulus
+        types (cf. levels-of-processing framework — Craik &amp; Lockhart, 1972).
+
+        If ``image_refs`` are present they are included in the engram content so
+        that the original file paths / URLs remain discoverable.
+
+        Args:
+            episode: A list of episodic memory items (as returned by
+                ``episodic_memory.get_current_episode``).
+        &#34;&#34;&#34;
+        for mem in episode:
+            content = mem.get(&#34;content&#34;)
+            if not isinstance(content, dict):
+                continue
+            for stim in content.get(&#34;stimuli&#34;, []):
+                desc = stim.get(&#34;image_description&#34;)
+                if not desc:
+                    continue
+
+                # Build a combined content string that includes the image refs
+                refs = stim.get(&#34;image_refs&#34;, {})
+                if refs:
+                    refs_note = &#34;, &#34;.join(
+                        f&#34;{iid}: {path}&#34; for iid, path in refs.items()
+                    )
+                    combined = f&#34;{desc}\n\nImage sources: {refs_note}&#34;
+                else:
+                    combined = desc
+
+                self.semantic_memory.store({
+                    &#34;content&#34;: combined,
+                    &#34;type&#34;: &#34;image_description&#34;,
+                    &#34;simulation_timestamp&#34;: mem.get(&#34;simulation_timestamp&#34;, self.iso_datetime()),
+                })
 
     def optimize_memory(self):
         pass  # TODO
@@ -1362,9 +1731,16 @@ class TinyPerson(JsonSerializableRegistry):
         recent_memories_list = self.retrieve_memories(
             first_n=10, last_n=20, max_content_length=500
         )
-        recent_memories = &#34;\n&#34;.join(
-            [f&#34;  - {m.get(&#39;content&#39;, &#39;&#39;)}&#34; for m in recent_memories_list]
-        )
+        memory_previews = []
+        for memory in recent_memories_list:
+            content = memory.get(&#34;content&#34;, &#34;&#34;)
+            if isinstance(content, dict):
+                content = {
+                    key: value for key, value in content.items()
+                    if key != &#34;cognitive_state&#34;
+                }
+            memory_previews.append(f&#34;  - {content}&#34;)
+        recent_memories = &#34;\n&#34;.join(memory_previews)
 
         # Build contextual target for memory retrieval using textwrap.dedent for cleaner formatting
         target = textwrap.dedent(
@@ -1377,6 +1753,22 @@ class TinyPerson(JsonSerializableRegistry):
         {recent_memories}
         &#34;&#34;&#34;
         ).strip()
+
+        # OpenAI embedding models use cl100k_base and accept at most 8192 input tokens.
+        encoding = tiktoken.get_encoding(&#34;cl100k_base&#34;)
+        tokens = encoding.encode(target, disallowed_special=())
+        if len(tokens) &gt; 8000:
+            logger.warning(
+                &#34;[%s] Contextual retrieval cue has %s tokens; shortening only the &#34;
+                &#34;embedding query, not stored or model-visible episodic memories.&#34;,
+                self.name, len(tokens),
+            )
+            # Reserve room for the marker; retain current state and the latest event previews.
+            target = (
+                encoding.decode(tokens[:2000])
+                + &#34;\n[Middle of retrieval cue omitted.]\n&#34;
+                + encoding.decode(tokens[-6000:])
+            )
 
         logger.debug(
             f&#34;[{self.name}] Retrieving relevant memories for contextual target: {target}&#34;
@@ -1456,6 +1848,7 @@ class TinyPerson(JsonSerializableRegistry):
                 )
                 source = content[&#34;stimuli&#34;][0].get(&#34;source&#34;, None)
                 target = self.name
+
             elif kind == &#34;action&#34;:
                 rendering = self._pretty_action(
                     role=role,
@@ -1684,6 +2077,9 @@ class TinyPerson(JsonSerializableRegistry):
             )
         ):
             try:
+                if message == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                    lines.append(f&#34;[MEMORY GAP] {message[&#39;content&#39;]}&#34;)
+                    continue
                 if not (skip_system and message[&#34;role&#34;] == &#34;system&#34;):
                     msg_simplified_type = &#34;&#34;
                     msg_simplified_content = &#34;&#34;
@@ -1693,7 +2089,7 @@ class TinyPerson(JsonSerializableRegistry):
                     lines.append(f&#34;Agent simulation trajectory event #{i}:&#34;)
                     lines.append(
                         self._pretty_timestamp(
-                            message[&#34;role&#34;], message[&#34;simulation_timestamp&#34;]
+                            message[&#34;role&#34;], message.get(&#34;simulation_timestamp&#34;)
                         )
                     )
 
@@ -1727,9 +2123,10 @@ class TinyPerson(JsonSerializableRegistry):
                         )
                     else:
                         lines.append(f&#34;{message[&#39;role&#39;]}: {message[&#39;content&#39;]}&#34;)
-            except:
-                # print(f&#34;ERROR: {message}&#34;)
-                continue
+            except (KeyError, TypeError, AttributeError) as error:
+                raise ValueError(
+                    f&#34;Cannot render memory event {i} for {self.name}; history is malformed.&#34;
+                ) from error
 
         lines.append(
             f&#34;The last agent simulation trajectory event number was {last_step}, thus the current number of the NEXT POTENTIAL TRAJECTORY EVENT is {last_step + 1}.&#34;
@@ -1748,6 +2145,8 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         Pretty prints stimuli.
         &#34;&#34;&#34;
+        if not simplified:
+            return f&#34;{role}: {content}&#34;
 
         lines = []
         msg_simplified_actor = &#34;USER&#34;
@@ -1763,6 +2162,12 @@ class TinyPerson(JsonSerializableRegistry):
                 msg_simplified_content = utils.break_text_at_length(
                     stimus[&#34;content&#34;], max_length=max_content_length
                 )
+
+                # Append image ID note if present
+                image_ids = stimus.get(&#34;images&#34;)
+                if image_ids:
+                    ids_str = &#34;, &#34;.join(image_ids)
+                    msg_simplified_content += f&#34;\n[+ {len(image_ids)} image(s): {ids_str}]&#34;
 
                 indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
                 msg_simplified_content = textwrap.fill(
@@ -1782,9 +2187,6 @@ class TinyPerson(JsonSerializableRegistry):
                 lines.append(
                     f&#34;[{rich_style}][underline]{msg_simplified_actor}[/] --&gt; [{rich_style}][underline]{self.name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]&#34;
                 )
-            else:
-                lines.append(f&#34;{role}: {content}&#34;)
-
         return &#34;\n&#34;.join(lines)
 
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
@@ -1804,6 +2206,12 @@ class TinyPerson(JsonSerializableRegistry):
             msg_simplified_content = utils.break_text_at_length(
                 content[&#34;action&#34;].get(&#34;content&#34;, &#34;&#34;), max_length=max_content_length
             )
+
+            # Append image ID note for SHOW actions
+            action_images = content[&#34;action&#34;].get(&#34;images&#34;)
+            if action_images:
+                ids_str = &#34;, &#34;.join(action_images)
+                msg_simplified_content += f&#34;\n[images: {ids_str}]&#34;
 
             indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
             msg_simplified_content = textwrap.fill(
@@ -1917,6 +2325,7 @@ class TinyPerson(JsonSerializableRegistry):
         if suppress_memory:
             suppress_attributes.append(&#34;episodic_memory&#34;)
             suppress_attributes.append(&#34;semantic_memory&#34;)
+
         # should we suppress the mental state?
         if suppress_mental_state:
             suppress_attributes.append(&#34;_mental_state&#34;)
@@ -1976,11 +2385,12 @@ class TinyPerson(JsonSerializableRegistry):
         This is meant for serialization and caching purposes, not for exporting the state to the user.
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop(&#34;_prompt_template_path&#34;, None)
 
         # delete the logger and other attributes that cannot be serialized
         del to_copy[&#34;environment&#34;]
         del to_copy[&#34;_mental_faculties&#34;]
-        del to_copy[&#34;action_generator&#34;]
+        to_copy[&#34;action_generator&#34;] = self.action_generator.to_json()
 
         to_copy[&#34;_accessible_agents&#34;] = [
             agent.name for agent in self._accessible_agents
@@ -2001,6 +2411,15 @@ class TinyPerson(JsonSerializableRegistry):
         and produces a new TinyPerson instance.
         &#34;&#34;&#34;
         state = copy.deepcopy(state)
+        state.pop(&#34;_prompt_template_path&#34;, None)
+        from tinytroupe.agent.action_generator import ActionGenerator
+
+        if &#34;action_generator&#34; not in state:
+            raise ValueError(
+                &#34;This checkpoint predates serialized action-generator state. &#34;
+                &#34;Use a fresh simulation cache to enable reproducible action sampling.&#34;
+            )
+        state[&#34;action_generator&#34;] = ActionGenerator.from_json(state[&#34;action_generator&#34;])
 
         self._accessible_agents = [
             TinyPerson.get_agent_by_name(name) for name in state[&#34;_accessible_agents&#34;]
@@ -2076,6 +2495,7 @@ class TinyPerson(JsonSerializableRegistry):
             return TinyPerson.all_agents[name]
         else:
             return None
+
     @staticmethod
     def all_agents_names():
         &#34;&#34;&#34;
@@ -2198,6 +2618,13 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;max_episode_length&#34;, 15
     )  # The maximum number of messages in an episode before it is considered valid.
 
+    # Maximum number of recent image-bearing stimuli to re-inject as user
+    # messages each turn, enabling agents to re-examine previously seen images.
+    # The most recent stimuli are kept (recency bias — Murdock, 1962).
+    MAX_IMAGE_STIMULI_TO_RECALL = config_manager.get(
+        &#34;max_image_stimuli_to_recall&#34;, 3
+    )
+
     PP_TEXT_WIDTH = 100
 
     serializable_attributes = [
@@ -2207,6 +2634,9 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;_current_episode_event_count&#34;,
         &#34;episodic_memory&#34;,
         &#34;semantic_memory&#34;,
+        &#34;_image_registry&#34;,
+        &#34;_image_id_counter&#34;,
+        &#34;action_generator&#34;,
     ]
     serializable_attributes_renaming = {
         &#34;_mental_faculties&#34;: &#34;mental_faculties&#34;,
@@ -2251,6 +2681,7 @@ class TinyPerson(JsonSerializableRegistry):
 
         if episodic_memory is not None:
             self.episodic_memory = episodic_memory
+
         if semantic_memory is not None:
             self.semantic_memory = semantic_memory
 
@@ -2268,6 +2699,20 @@ class TinyPerson(JsonSerializableRegistry):
 
         # @post_init makes sure that _post_init is called after __init__
 
+    def _post_deserialization_init(self, **kwargs):
+        &#34;&#34;&#34;Only restore an active choice together with its remembered context and state.&#34;&#34;&#34;
+        if (
+            hasattr(self, &#34;action_generator&#34;)
+            and self.action_generator._pending_selection is not None
+            and (not hasattr(self, &#34;episodic_memory&#34;) or not hasattr(self, &#34;_mental_state&#34;))
+        ):
+            logger.warning(
+                &#34;Discarding an uncommitted sampled choice because the specification &#34;
+                &#34;omits episodic memory or cognitive state.&#34;
+            )
+            self.action_generator._pending_selection = None
+        self._post_init(**kwargs)
+
     def _post_init(self, **kwargs):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
@@ -2277,12 +2722,14 @@ class TinyPerson(JsonSerializableRegistry):
         from tinytroupe.agent.action_generator import (
             ActionGenerator,
         )  # import here to avoid circular import issues
+        from tinytroupe.agent.action_sampler import ActionSampler
 
         ############################################################
         # Default values
         ############################################################
 
         self.current_messages = []
+
         # the current environment in which the agent is acting
         self.environment = None
 
@@ -2300,42 +2747,6 @@ class TinyPerson(JsonSerializableRegistry):
 
         if not hasattr(self, &#34;_current_episode_event_count&#34;):
             self._current_episode_event_count = 0  # the number of events in the current episode, used to limit the episode length
-
-        if not hasattr(self, &#34;action_generator&#34;):
-            # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
-            self.action_generator = ActionGenerator(
-                max_attempts=config_manager.get(&#34;action_generator_max_attempts&#34;),
-                enable_quality_checks=config_manager.get(
-                    &#34;action_generator_enable_quality_checks&#34;
-                ),
-                enable_regeneration=config_manager.get(
-                    &#34;action_generator_enable_regeneration&#34;
-                ),
-                enable_direct_correction=config_manager.get(
-                    &#34;action_generator_enable_direct_correction&#34;
-                ),
-                enable_quality_check_for_persona_adherence=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_persona_adherence&#34;
-                ),
-                enable_quality_check_for_selfconsistency=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_selfconsistency&#34;
-                ),
-                enable_quality_check_for_fluency=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_fluency&#34;
-                ),
-                enable_quality_check_for_suitability=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_suitability&#34;
-                ),
-                enable_quality_check_for_similarity=config_manager.get(
-                    &#34;action_generator_enable_quality_check_for_similarity&#34;
-                ),
-                continue_on_failure=config_manager.get(
-                    &#34;action_generator_continue_on_failure&#34;
-                ),
-                quality_threshold=config_manager.get(
-                    &#34;action_generator_quality_threshold&#34;
-                ),
-            )
 
         if not hasattr(self, &#34;episodic_memory&#34;):
             # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
@@ -2394,8 +2805,20 @@ class TinyPerson(JsonSerializableRegistry):
         if not hasattr(self, &#34;stimuli_count&#34;):
             self.stimuli_count = 0
 
+        # Image registry for the vision modality: maps image IDs (e.g. &#34;img_1&#34;) to
+        # their original references (file paths or URLs).  Persisted across serialization.
+        if not hasattr(self, &#34;_image_registry&#34;):
+            self._image_registry: dict[str, str] = {}
+        if not hasattr(self, &#34;_image_id_counter&#34;):
+            self._image_id_counter: int = 0
+
+        # Class-level cache for LLM-generated image descriptions, keyed by content hash.
+        # Shared across all agents to avoid redundant vision API calls for the same image.
+        if not hasattr(TinyPerson, &#34;_image_description_cache&#34;):
+            TinyPerson._image_description_cache: dict[str, str] = {}
+
         self._prompt_template_path = os.path.join(
-            os.path.dirname(__file__), &#34;prompts/tiny_person.v2.mustache&#34;
+            os.path.dirname(__file__), &#34;prompts/tiny_person.v3.mustache&#34;
         )
         self._init_system_message = None  # initialized later
 
@@ -2425,6 +2848,54 @@ class TinyPerson(JsonSerializableRegistry):
             # register the agent in the global list of agents
             TinyPerson.add_agent(self)
 
+        if not hasattr(self, &#34;action_generator&#34;):
+            # Deserialization and renaming must finish before assigning a named RNG stream.
+            self.action_generator = ActionGenerator(
+                max_attempts=config_manager.get(&#34;action_generator_max_attempts&#34;),
+                enable_quality_checks=config_manager.get(
+                    &#34;action_generator_enable_quality_checks&#34;
+                ),
+                enable_grounding_checks=config_manager.get(
+                    &#34;action_generator_enable_grounding_checks&#34;
+                ),
+                enable_action_sampling=config_manager.get(
+                    &#34;action_generator_enable_action_sampling&#34;
+                ),
+                enable_distribution_checks=config_manager.get(
+                    &#34;action_generator_enable_distribution_checks&#34;
+                ),
+                action_sampler=ActionSampler(
+                    seed=config_manager.get(&#34;action_generator_sampling_seed&#34;), stream_id=self.name,
+                ),
+                enable_regeneration=config_manager.get(
+                    &#34;action_generator_enable_regeneration&#34;
+                ),
+                enable_direct_correction=config_manager.get(
+                    &#34;action_generator_enable_direct_correction&#34;
+                ),
+                enable_quality_check_for_persona_adherence=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_persona_adherence&#34;
+                ),
+                enable_quality_check_for_selfconsistency=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_selfconsistency&#34;
+                ),
+                enable_quality_check_for_fluency=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_fluency&#34;
+                ),
+                enable_quality_check_for_suitability=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_suitability&#34;
+                ),
+                enable_quality_check_for_similarity=config_manager.get(
+                    &#34;action_generator_enable_quality_check_for_similarity&#34;
+                ),
+                continue_on_failure=config_manager.get(
+                    &#34;action_generator_continue_on_failure&#34;
+                ),
+                quality_threshold=config_manager.get(
+                    &#34;action_generator_quality_threshold&#34;
+                ),
+            )
+
         # start with a clean slate
         self.reset_prompt()
 
@@ -2440,6 +2911,7 @@ class TinyPerson(JsonSerializableRegistry):
         self._persona[&#34;name&#34;] = self.name
 
     def generate_agent_system_prompt(self):
+        &#34;&#34;&#34;Render the persona and current cognitive state in the configured template.&#34;&#34;&#34;
         with open(
             self._prompt_template_path, &#34;r&#34;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;
         ) as f:
@@ -2447,10 +2919,12 @@ class TinyPerson(JsonSerializableRegistry):
 
         # let&#39;s operate on top of a copy of the configuration, because we&#39;ll need to add more variables, etc.
         template_variables = self._persona.copy()
+        template_variables.update(self._mental_state)
         template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
         # add mental state to the template variables
         template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
+        template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
         # Prepare additional action definitions and constraints
         actions_definitions_prompt = &#34;&#34;
@@ -2474,12 +2948,9 @@ class TinyPerson(JsonSerializableRegistry):
         )
 
         # include recent episodic memory as part of the system prompt
-        try:
-            working_episodic_memory_text = (
-                self._render_recent_episodic_memories_for_prompt()
-            )
-        except Exception:
-            working_episodic_memory_text = &#34;(No recent episodic memories available)&#34;
+        working_episodic_memory_text = (
+            self._render_recent_episodic_memories_for_prompt()
+        )
         template_variables[&#34;working_episodic_memory&#34;] = textwrap.indent(
             working_episodic_memory_text.strip(), &#34;  &#34;
         )
@@ -2488,16 +2959,18 @@ class TinyPerson(JsonSerializableRegistry):
 
     def _render_recent_episodic_memories_for_prompt(self) -&gt; str:
         &#34;&#34;&#34;
-        Builds a concise text block describing recent episodic events (oldest to newest),
-        suitable to be embedded inside the system prompt.
+        Render the selected episodic events, oldest to newest, for the system prompt.
+        Preserve their content independently of console-display limits.
         &#34;&#34;&#34;
-        max_len = config_manager.get(&#34;max_content_display_length&#34;)
-        episodes = self.retrieve_recent_memories(max_content_length=max_len)
+        episodes = self.retrieve_recent_memories()
         if not episodes:
             return &#34;(No recent episodic memories available)&#34;
 
         lines = []
         for msg in episodes:
+            if msg == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                lines.append(f&#34;- [MEMORY GAP]: {msg[&#39;content&#39;]}&#34;)
+                continue
             try:
                 role = msg.get(&#34;role&#34;)
                 timestamp = msg.get(&#34;simulation_timestamp&#34;, None)
@@ -2506,24 +2979,25 @@ class TinyPerson(JsonSerializableRegistry):
                     for s in msg.get(&#34;content&#34;, {}).get(&#34;stimuli&#34;, []):
                         src = s.get(&#34;source&#34;) or &#34;ENV&#34;
                         typ = s.get(&#34;type&#34;, &#34;?&#34;)
-                        cnt = utils.break_text_at_length(
-                            s.get(&#34;content&#34;, &#34;&#34;), max_length=max_len
-                        )
+                        cnt = utils.break_text_at_length(s.get(&#34;content&#34;, &#34;&#34;))
+                        # Note image IDs without re-injecting actual image data
+                        image_ids = s.get(&#34;images&#34;)
+                        img_note = f&#34; [images: {&#39;, &#39;.join(image_ids)}]&#34; if image_ids else &#34;&#34;
                         lines.append(
-                            f&#34;- [STIMULUS:{typ}] from {src}{timestamp_str}: {cnt}&#34;
+                            f&#34;- [STIMULUS:{typ}] from {src}{timestamp_str}: {cnt}{img_note}&#34;
                         )
                 elif role == &#34;assistant&#34;:
                     action = msg.get(&#34;content&#34;, {}).get(&#34;action&#34;, {}) or {}
                     typ = action.get(&#34;type&#34;, &#34;?&#34;)
                     tgt = action.get(&#34;target&#34;) or &#34;&#34;
-                    cnt = utils.break_text_at_length(
-                        action.get(&#34;content&#34;, &#34;&#34;) or &#34;&#34;, max_length=max_len
-                    )
+                    cnt = utils.break_text_at_length(action.get(&#34;content&#34;, &#34;&#34;) or &#34;&#34;)
                     target_str = f&#34; to {tgt}&#34; if tgt else &#34;&#34;
                     lines.append(f&#34;- [ACTION:{typ}]{target_str}{timestamp_str}: {cnt}&#34;)
                 # system messages are ignored in the episodic memory prompt
-            except Exception:
-                continue
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f&#34;The episodic memory is malformed while rendering {self.name}&#39;s prompt.&#34;
+                ) from error
 
         return &#34;\n&#34;.join(lines) if lines else &#34;(No recent episodic memories available)&#34;
 
@@ -2599,6 +3073,7 @@ class TinyPerson(JsonSerializableRegistry):
             else:
                 return None  # If the path is invalid, return None
         return value
+
     @transactional()
     def import_fragment(self, path):
         &#34;&#34;&#34;
@@ -2635,6 +3110,7 @@ class TinyPerson(JsonSerializableRegistry):
 
         # must reset prompt after adding to configuration
         self.reset_prompt()
+
     @transactional()
     def define(self, key, value, merge=False, overwrite_scalars=True):
         &#34;&#34;&#34;
@@ -2751,6 +3227,7 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         for faculty in mental_faculties:
             self.add_mental_faculty(faculty)
+
         return self
 
     def add_mental_faculty(self, faculty):
@@ -2802,11 +3279,16 @@ class TinyPerson(JsonSerializableRegistry):
             pass
 
         # Helper to persist a single action and its side-effects
+        preserve_turn = self.action_generator.enable_action_sampling or (
+            self.action_generator.enable_quality_checks and self.action_generator.enable_grounding_checks
+        )
+
         def _commit_action(action, role, content):
             # check similarity quickly and replace by DONE if excessively repetitive
             next_action_similarity = utils.next_action_jaccard_similarity(self, action)
             if (
                 self.enable_basic_action_repetition_prevention
+                and not preserve_turn
                 and (TinyPerson.MAX_ACTION_SIMILARITY is not None)
                 and (next_action_similarity &gt; TinyPerson.MAX_ACTION_SIMILARITY)
             ):
@@ -2831,7 +3313,7 @@ class TinyPerson(JsonSerializableRegistry):
                                         - aggregate similar actions into a single, larger, action and produce it all at once.
                                         - as a **last resort only**, you may simply not acting at all by issuing a DONE.
 
-                                        
+
                                         &#34;&#34;&#34;,
                         &#34;type&#34;: &#34;feedback&#34;,
                         &#34;simulation_timestamp&#34;: self.iso_datetime(),
@@ -2863,7 +3345,7 @@ class TinyPerson(JsonSerializableRegistry):
                 self._update_cognitive_state(
                     goals=cognitive_state.get(&#34;goals&#34;, None),
                     context=cognitive_state.get(&#34;context&#34;, None),
-                    attention=cognitive_state.get(&#34;emotions&#34;, None),
+                    attention=cognitive_state.get(&#34;attention&#34;, None),
                     emotions=cognitive_state.get(&#34;emotions&#34;, None),
                 )
 
@@ -2896,31 +3378,90 @@ class TinyPerson(JsonSerializableRegistry):
 
             # count
             self.actions_count += 1
+            self.action_generator.on_action_committed(action)
 
         @repeat_on_error(retries=5, exceptions=[KeyError, TypeError])
         def aux_act_once_sequence():
             # ensure we have the latest prompt
             self.reset_prompt()
 
-            # Provide latest perceived stimuli explicitly in a user JSON message
-            def _latest_stimuli_payload():
-                try:
-                    # Walk recent episodic memory from newest to oldest to find the last stimulus block
-                    recent = self.episodic_memory.retrieve_recent()
-                    for msg in reversed(recent):
-                        if msg.get(&#34;role&#34;) == &#34;user&#34; and msg.get(&#34;type&#34;) == &#34;stimulus&#34;:
-                            # Content already has {&#34;stimuli&#34;: [...]} as stored by _observe
-                            return msg.get(&#34;content&#34;)
-                except Exception:
-                    return None
-                return None
+            # ----------------------------------------------------------------
+            # Build the list of stimulus payloads to send as user messages.
+            #
+            # Cognitive motivation (recency bias — Murdock, 1962):
+            #   The most recent image-bearing stimuli are re-injected so that
+            #   the agent can re-examine previously seen images even after
+            #   intervening non-visual stimuli.  Only the *most recent*
+            #   ``MAX_IMAGE_STIMULI_TO_RECALL`` image-bearing stimuli are
+            #   kept, reflecting the primacy of recent experience in
+            #   short-term visual memory.
+            #
+            # The returned list is in chronological order so that the LLM
+            # sees recalled images first and any new stimulus last.
+            # ----------------------------------------------------------------
+            def _stimuli_payloads_for_current_turn():
+                &#34;&#34;&#34;Return a chronologically ordered list of stimulus payloads.
 
-            stimuli_payload = _latest_stimuli_payload()
-            if stimuli_payload:
+                The list ends with the latest stimulus received since the last
+                completed turn, if any. Previously handled text is history, not
+                a new delivery. Recent image-bearing stimuli remain available
+                for visual recall, without duplicating a new latest stimulus.
+                &#34;&#34;&#34;
+                recent = self.episodic_memory.retrieve_recent()
+
+                if not recent:
+                    return []
+
+                # --- locate the latest stimulus ---
+                latest_payload = None
+                latest_idx = None
+                for i, msg in enumerate(reversed(recent)):
+                    if (
+                        msg.get(&#34;role&#34;) == &#34;assistant&#34;
+                        and msg.get(&#34;type&#34;) == &#34;action&#34;
+                        and msg[&#34;content&#34;][&#34;action&#34;][&#34;type&#34;] == &#34;DONE&#34;
+                    ):
+                        break
+                    if msg.get(&#34;role&#34;) == &#34;user&#34; and msg.get(&#34;type&#34;) == &#34;stimulus&#34;:
+                        latest_payload = msg.get(&#34;content&#34;)
+                        latest_idx = len(recent) - 1 - i
+                        break
+
+                # --- collect image-bearing stimuli (chronological order) ---
+                max_recall = TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL
+                image_payloads = []   # list of (idx, payload)
+                for idx, msg in enumerate(recent):
+                    if msg.get(&#34;role&#34;) != &#34;user&#34; or msg.get(&#34;type&#34;) != &#34;stimulus&#34;:
+                        continue
+                    content = msg.get(&#34;content&#34;)
+                    if not isinstance(content, dict):
+                        continue
+                    # Check if any stimulus in this message carries images
+                    for stim in content.get(&#34;stimuli&#34;, []):
+                        if stim.get(&#34;images&#34;):
+                            image_payloads.append((idx, content))
+                            break
+
+                # Keep only the most recent N (recency bias)
+                if len(image_payloads) &gt; max_recall:
+                    image_payloads = image_payloads[-max_recall:]
+
+                # --- merge into chronological list, avoiding duplicates ---
+                payloads = []
+                seen_indices = set()
+                for idx, payload in image_payloads:
+                    if idx != latest_idx and idx not in seen_indices:
+                        payloads.append(payload)
+                        seen_indices.add(idx)
+                if latest_payload is not None:
+                    payloads.append(latest_payload)
+                return payloads
+
+            for payload in _stimuli_payloads_for_current_turn():
                 self.current_messages.append(
                     {
                         &#34;role&#34;: &#34;user&#34;,
-                        &#34;content&#34;: stimuli_payload,  # dict will be JSON-serialized by the generator
+                        &#34;content&#34;: payload,  # dict will be JSON-serialized by the generator
                     }
                 )
 
@@ -2935,8 +3476,32 @@ class TinyPerson(JsonSerializableRegistry):
                 else [actions_or_action]
             )
 
+            if (
+                preserve_turn
+                and self.enable_basic_action_repetition_prevention
+                and TinyPerson.MAX_ACTION_SIMILARITY is not None
+            ):
+                from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                similarities = utils.action_sequence_jaccard_similarities(self, actions)
+                if any(
+                    action[&#34;type&#34;] != &#34;DONE&#34; and similarity &gt; TinyPerson.MAX_ACTION_SIMILARITY
+                    for action, similarity in zip(actions, similarities)
+                ):
+                    raise TurnGroundingError(
+                        &#34;A grounded turn violates repetition prevention; refusing partial commitment.&#34;,
+                        content, {&#34;action_similarities&#34;: similarities},
+                    )
+
             # Enforce a reasonable cap per turn
             if len(actions) &gt; 0 and len(actions) &gt; TinyPerson.MAX_ACTIONS_BEFORE_DONE:
+                if preserve_turn:
+                    from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                    raise TurnGroundingError(
+                        &#34;A grounded turn exceeds MAX_ACTIONS_BEFORE_DONE; refusing partial commitment.&#34;,
+                        content, {&#34;action_limit&#34;: TinyPerson.MAX_ACTIONS_BEFORE_DONE},
+                    )
                 actions = actions[: TinyPerson.MAX_ACTIONS_BEFORE_DONE]
                 if actions[-1] is not None and isinstance(actions[-1], dict) and actions[-1].get(&#34;type&#34;) != &#34;DONE&#34;:
                     actions[-1] = {&#34;type&#34;: &#34;DONE&#34;, &#34;content&#34;: &#34;&#34;, &#34;target&#34;: &#34;&#34;}
@@ -3032,25 +3597,186 @@ class TinyPerson(JsonSerializableRegistry):
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def see(
         self,
-        visual_description,
+        images=None,
+        description: str = None,
         source: AgentOrWorld = None,
         max_content_length=None,
     ):
         &#34;&#34;&#34;
-        Perceives a visual stimulus through a description and updates its internal cognitive state.
+        Perceives a visual stimulus — optionally including actual images — and updates
+        the agent&#39;s internal cognitive state.
+
+        This is the sole entry point for visual stimuli.  When ``images`` are provided,
+        the agent will:
+
+        1. Register each image in its internal ``_image_registry`` (assigning short IDs
+           such as ``img_1``, ``img_2``, …).
+        2. Generate a text description of the images via the vision model (cached by
+           content hash to avoid redundant API calls).
+        3. Combine the user-supplied ``description`` and the LLM-generated description
+           into the stimulus ``content``.
+        4. Include ``image_description`` and ``image_refs`` (mapping IDs to file
+           paths / URLs) in the stimulus dict so that they are persisted in
+           episodic memory and available for later consolidation into semantic
+           memory.
+
+        When no ``images`` are provided the method behaves exactly like the previous
+        text-only ``see()``.
 
         Args:
-            visual_description (str): The description of the visual stimulus.
-            source (AgentOrWorld, optional): The source of the visual stimulus. Defaults to None.
+            images: ``None``, a single image reference (file path / URL / data URI),
+                or a list of image references.
+            description (str, optional): A textual description of what the agent is looking at.
+            source (AgentOrWorld, optional): The source of the visual stimulus.
+            max_content_length (int, optional): Maximum content length for display.
+
+        Returns:
+            TinyPerson: ``self``, to allow method chaining.
         &#34;&#34;&#34;
+        from tinytroupe.utils.media import normalize_image_refs
+
+        image_refs = normalize_image_refs(images)
+
+        # ----- text-only path (backward-compatible) -----
+        if not image_refs:
+            return self._observe(
+                stimulus={
+                    &#34;type&#34;: &#34;VISUAL&#34;,
+                    &#34;content&#34;: description or &#34;&#34;,
+                    &#34;source&#34;: name_or_empty(source),
+                },
+                max_content_length=max_content_length,
+            )
+
+        # ----- vision path -----
+        image_ids = self._register_images(image_refs)
+        llm_description = self._describe_images(image_refs, user_context=description)
+
+        # Combine user description + LLM description
+        parts = []
+        if description:
+            parts.append(description)
+        if llm_description:
+            parts.append(llm_description)
+        content = &#34;\n\n&#34;.join(parts) if parts else &#34;&#34;
+
+        # NOTE: image descriptions are NOT stored eagerly in semantic memory.
+        # Instead, they are carried inside the stimulus dict and extracted during
+        # consolidation (see ``_extract_and_store_image_descriptions_from_episode``).
+        # This keeps the semantic-memory formation path uniform across all
+        # stimulus types — consistent with the consolidation pattern used by
+        # every other memory kind.
+
+        # Include image IDs in the stimulus so prompts can reference them
+        ids_note = &#34;, &#34;.join(f&#34;[{iid}]&#34; for iid in image_ids)
+        content_with_ids = f&#34;{content}\n\nImage reference IDs: {ids_note}&#34; if content else f&#34;Image reference IDs: {ids_note}&#34;
+
+        # Build a mapping from short IDs to actual file paths / URLs so that
+        # image references are fully preserved in episodic memory and can be
+        # used for later re-examination or consolidation.
+        image_refs_map = {iid: ref for iid, ref in zip(image_ids, image_refs)}
+
         return self._observe(
             stimulus={
                 &#34;type&#34;: &#34;VISUAL&#34;,
-                &#34;content&#34;: visual_description,
+                &#34;content&#34;: content_with_ids,
                 &#34;source&#34;: name_or_empty(source),
+                &#34;images&#34;: image_ids,
+                &#34;image_description&#34;: llm_description or &#34;&#34;,
+                &#34;image_refs&#34;: image_refs_map,
             },
             max_content_length=max_content_length,
         )
+
+    # ------------------------------------------------------------------
+    # Image registry helpers
+    # ------------------------------------------------------------------
+
+    def _register_images(self, image_refs: list[str]) -&gt; list[str]:
+        &#34;&#34;&#34;
+        Assign short IDs to a list of image references and store them in the
+        agent&#39;s ``_image_registry``.
+
+        Args:
+            image_refs: A list of image file paths, URLs, or data URIs.
+
+        Returns:
+            A list of the assigned image IDs (e.g. ``[&#34;img_1&#34;, &#34;img_2&#34;]``).
+        &#34;&#34;&#34;
+        ids: list[str] = []
+        for ref in image_refs:
+            self._image_id_counter += 1
+            img_id = f&#34;img_{self._image_id_counter}&#34;
+            self._image_registry[img_id] = ref
+            ids.append(img_id)
+        return ids
+
+    def _describe_images(
+        self,
+        image_refs: list[str],
+        user_context: str = None,
+    ) -&gt; str:
+        &#34;&#34;&#34;
+        Generate a concise text description of one or more images using the vision
+        model.  Results are cached by image content hash to avoid redundant API calls.
+
+        Args:
+            image_refs: A list of image file paths, URLs, or data URIs.
+            user_context: Optional user-supplied context to help the model.
+
+        Returns:
+            A string containing the LLM-generated description.
+        &#34;&#34;&#34;
+        from tinytroupe.utils.media import build_multimodal_content_array, hash_image
+        from tinytroupe.clients import client
+
+        # Build a combined cache key from all image hashes
+        hashes = sorted(hash_image(ref) for ref in image_refs)
+        cache_key = hashlib.sha256(&#34;|&#34;.join(hashes).encode()).hexdigest()
+
+        if cache_key in TinyPerson._image_description_cache:
+            logger.debug(f&#34;[{self.name}] Image description cache hit for {cache_key[:12]}…&#34;)
+            return TinyPerson._image_description_cache[cache_key]
+
+        # Build the vision prompt
+        prompt_text = (
+            &#34;Describe the image(s) below concisely and factually in a few sentences. &#34;
+            &#34;Focus on the most salient visual content.&#34;
+        )
+        if user_context:
+            prompt_text += f&#34;\n\nAdditional context from the viewer: {user_context}&#34;
+
+        vision_detail = config_manager.get(&#34;vision_detail&#34;, &#34;auto&#34;)
+        content_array = build_multimodal_content_array(
+            text=prompt_text,
+            image_refs=image_refs,
+            detail=vision_detail,
+        )
+
+        vision_model = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
+
+        messages = [
+            {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content_array},
+        ]
+
+        logger.debug(f&#34;[{self.name}] Requesting image description via model {vision_model}&#34;)
+        response = client().send_message(
+            messages,
+            model=vision_model,
+            dedent_messages=False,  # content is a list, not a string
+        )
+
+        description_text = &#34;&#34;
+        if response and isinstance(response, dict):
+            description_text = response.get(&#34;content&#34;, &#34;&#34;)
+        elif response and isinstance(response, str):
+            description_text = response
+
+        # Cache the result
+        TinyPerson._image_description_cache[cache_key] = description_text
+        logger.debug(f&#34;[{self.name}] Cached image description ({cache_key[:12]}…): {description_text[:100]}…&#34;)
+
+        return description_text
 
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def think(self, thought, max_content_length=None):
@@ -3155,7 +3881,8 @@ class TinyPerson(JsonSerializableRegistry):
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def see_and_act(
         self,
-        visual_description,
+        images=None,
+        description=None,
         return_actions=False,
         max_content_length=None,
     ):
@@ -3163,7 +3890,7 @@ class TinyPerson(JsonSerializableRegistry):
         Convenience method that combines the `see` and `act` methods.
         &#34;&#34;&#34;
 
-        self.see(visual_description, max_content_length=max_content_length)
+        self.see(images=images, description=description, max_content_length=max_content_length)
         return self.act(
             return_actions=return_actions, max_content_length=max_content_length
         )
@@ -3218,6 +3945,7 @@ class TinyPerson(JsonSerializableRegistry):
         logger.info(f&#34;Reading document from web URL: {web_url}&#34;)
 
         self.semantic_memory.add_web_url(web_url)
+
     @transactional()
     def move_to(self, location, context=[]):
         &#34;&#34;&#34;
@@ -3275,6 +4003,11 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         if agent in self._accessible_agents:
             self._accessible_agents.remove(agent)
+            self._mental_state[&#34;accessible_agents&#34;] = [
+                contact
+                for contact in self._mental_state[&#34;accessible_agents&#34;]
+                if contact[&#34;name&#34;] != agent.name
+            ]
         else:
             logger.warning(
                 f&#34;[{self.name}] Agent {agent.name} is already inaccessible to {self.name}.&#34;
@@ -3384,6 +4117,16 @@ class TinyPerson(JsonSerializableRegistry):
             # Consolidate latest episodic memories into semantic memory
             if config_manager.get(&#34;enable_memory_consolidation&#34;):
 
+                # Extract and store any image descriptions found in the episode
+                # as ``image_description`` engrams in semantic memory. This is
+                # the deferred counterpart of what used to be an eager store in
+                # see(); doing it here keeps the semantic-memory formation path
+                # uniform across all stimulus types.
+                episode_for_images = self.episodic_memory.get_current_episode(
+                    item_types=[&#34;stimulus&#34;],
+                )
+                self._extract_and_store_image_descriptions_from_episode(episode_for_images)
+
                 episodic_consolidator = EpisodicConsolidator()
                 episode = self.episodic_memory.get_current_episode(
                     item_types=[&#34;action&#34;, &#34;stimulus&#34;],
@@ -3421,6 +4164,49 @@ class TinyPerson(JsonSerializableRegistry):
             )
 
             # TODO reflections, optimizations, etc.
+
+    def _extract_and_store_image_descriptions_from_episode(self, episode: list) -&gt; None:
+        &#34;&#34;&#34;
+        Scan an episode for stimulus messages that carry an ``image_description``
+        field and store each as an ``image_description`` engram in semantic memory.
+
+        This is the deferred path for image semantic memory formation: ``see()``
+        attaches the LLM-generated description to the stimulus dict, and this
+        method harvests those descriptions during consolidation so that the
+        semantic-memory formation pipeline remains uniform across all stimulus
+        types (cf. levels-of-processing framework — Craik &amp; Lockhart, 1972).
+
+        If ``image_refs`` are present they are included in the engram content so
+        that the original file paths / URLs remain discoverable.
+
+        Args:
+            episode: A list of episodic memory items (as returned by
+                ``episodic_memory.get_current_episode``).
+        &#34;&#34;&#34;
+        for mem in episode:
+            content = mem.get(&#34;content&#34;)
+            if not isinstance(content, dict):
+                continue
+            for stim in content.get(&#34;stimuli&#34;, []):
+                desc = stim.get(&#34;image_description&#34;)
+                if not desc:
+                    continue
+
+                # Build a combined content string that includes the image refs
+                refs = stim.get(&#34;image_refs&#34;, {})
+                if refs:
+                    refs_note = &#34;, &#34;.join(
+                        f&#34;{iid}: {path}&#34; for iid, path in refs.items()
+                    )
+                    combined = f&#34;{desc}\n\nImage sources: {refs_note}&#34;
+                else:
+                    combined = desc
+
+                self.semantic_memory.store({
+                    &#34;content&#34;: combined,
+                    &#34;type&#34;: &#34;image_description&#34;,
+                    &#34;simulation_timestamp&#34;: mem.get(&#34;simulation_timestamp&#34;, self.iso_datetime()),
+                })
 
     def optimize_memory(self):
         pass  # TODO
@@ -3490,9 +4276,16 @@ class TinyPerson(JsonSerializableRegistry):
         recent_memories_list = self.retrieve_memories(
             first_n=10, last_n=20, max_content_length=500
         )
-        recent_memories = &#34;\n&#34;.join(
-            [f&#34;  - {m.get(&#39;content&#39;, &#39;&#39;)}&#34; for m in recent_memories_list]
-        )
+        memory_previews = []
+        for memory in recent_memories_list:
+            content = memory.get(&#34;content&#34;, &#34;&#34;)
+            if isinstance(content, dict):
+                content = {
+                    key: value for key, value in content.items()
+                    if key != &#34;cognitive_state&#34;
+                }
+            memory_previews.append(f&#34;  - {content}&#34;)
+        recent_memories = &#34;\n&#34;.join(memory_previews)
 
         # Build contextual target for memory retrieval using textwrap.dedent for cleaner formatting
         target = textwrap.dedent(
@@ -3505,6 +4298,22 @@ class TinyPerson(JsonSerializableRegistry):
         {recent_memories}
         &#34;&#34;&#34;
         ).strip()
+
+        # OpenAI embedding models use cl100k_base and accept at most 8192 input tokens.
+        encoding = tiktoken.get_encoding(&#34;cl100k_base&#34;)
+        tokens = encoding.encode(target, disallowed_special=())
+        if len(tokens) &gt; 8000:
+            logger.warning(
+                &#34;[%s] Contextual retrieval cue has %s tokens; shortening only the &#34;
+                &#34;embedding query, not stored or model-visible episodic memories.&#34;,
+                self.name, len(tokens),
+            )
+            # Reserve room for the marker; retain current state and the latest event previews.
+            target = (
+                encoding.decode(tokens[:2000])
+                + &#34;\n[Middle of retrieval cue omitted.]\n&#34;
+                + encoding.decode(tokens[-6000:])
+            )
 
         logger.debug(
             f&#34;[{self.name}] Retrieving relevant memories for contextual target: {target}&#34;
@@ -3584,6 +4393,7 @@ class TinyPerson(JsonSerializableRegistry):
                 )
                 source = content[&#34;stimuli&#34;][0].get(&#34;source&#34;, None)
                 target = self.name
+
             elif kind == &#34;action&#34;:
                 rendering = self._pretty_action(
                     role=role,
@@ -3812,6 +4622,9 @@ class TinyPerson(JsonSerializableRegistry):
             )
         ):
             try:
+                if message == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                    lines.append(f&#34;[MEMORY GAP] {message[&#39;content&#39;]}&#34;)
+                    continue
                 if not (skip_system and message[&#34;role&#34;] == &#34;system&#34;):
                     msg_simplified_type = &#34;&#34;
                     msg_simplified_content = &#34;&#34;
@@ -3821,7 +4634,7 @@ class TinyPerson(JsonSerializableRegistry):
                     lines.append(f&#34;Agent simulation trajectory event #{i}:&#34;)
                     lines.append(
                         self._pretty_timestamp(
-                            message[&#34;role&#34;], message[&#34;simulation_timestamp&#34;]
+                            message[&#34;role&#34;], message.get(&#34;simulation_timestamp&#34;)
                         )
                     )
 
@@ -3855,9 +4668,10 @@ class TinyPerson(JsonSerializableRegistry):
                         )
                     else:
                         lines.append(f&#34;{message[&#39;role&#39;]}: {message[&#39;content&#39;]}&#34;)
-            except:
-                # print(f&#34;ERROR: {message}&#34;)
-                continue
+            except (KeyError, TypeError, AttributeError) as error:
+                raise ValueError(
+                    f&#34;Cannot render memory event {i} for {self.name}; history is malformed.&#34;
+                ) from error
 
         lines.append(
             f&#34;The last agent simulation trajectory event number was {last_step}, thus the current number of the NEXT POTENTIAL TRAJECTORY EVENT is {last_step + 1}.&#34;
@@ -3876,6 +4690,8 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         Pretty prints stimuli.
         &#34;&#34;&#34;
+        if not simplified:
+            return f&#34;{role}: {content}&#34;
 
         lines = []
         msg_simplified_actor = &#34;USER&#34;
@@ -3891,6 +4707,12 @@ class TinyPerson(JsonSerializableRegistry):
                 msg_simplified_content = utils.break_text_at_length(
                     stimus[&#34;content&#34;], max_length=max_content_length
                 )
+
+                # Append image ID note if present
+                image_ids = stimus.get(&#34;images&#34;)
+                if image_ids:
+                    ids_str = &#34;, &#34;.join(image_ids)
+                    msg_simplified_content += f&#34;\n[+ {len(image_ids)} image(s): {ids_str}]&#34;
 
                 indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
                 msg_simplified_content = textwrap.fill(
@@ -3910,9 +4732,6 @@ class TinyPerson(JsonSerializableRegistry):
                 lines.append(
                     f&#34;[{rich_style}][underline]{msg_simplified_actor}[/] --&gt; [{rich_style}][underline]{self.name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]&#34;
                 )
-            else:
-                lines.append(f&#34;{role}: {content}&#34;)
-
         return &#34;\n&#34;.join(lines)
 
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
@@ -3932,6 +4751,12 @@ class TinyPerson(JsonSerializableRegistry):
             msg_simplified_content = utils.break_text_at_length(
                 content[&#34;action&#34;].get(&#34;content&#34;, &#34;&#34;), max_length=max_content_length
             )
+
+            # Append image ID note for SHOW actions
+            action_images = content[&#34;action&#34;].get(&#34;images&#34;)
+            if action_images:
+                ids_str = &#34;, &#34;.join(action_images)
+                msg_simplified_content += f&#34;\n[images: {ids_str}]&#34;
 
             indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
             msg_simplified_content = textwrap.fill(
@@ -4045,6 +4870,7 @@ class TinyPerson(JsonSerializableRegistry):
         if suppress_memory:
             suppress_attributes.append(&#34;episodic_memory&#34;)
             suppress_attributes.append(&#34;semantic_memory&#34;)
+
         # should we suppress the mental state?
         if suppress_mental_state:
             suppress_attributes.append(&#34;_mental_state&#34;)
@@ -4104,11 +4930,12 @@ class TinyPerson(JsonSerializableRegistry):
         This is meant for serialization and caching purposes, not for exporting the state to the user.
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop(&#34;_prompt_template_path&#34;, None)
 
         # delete the logger and other attributes that cannot be serialized
         del to_copy[&#34;environment&#34;]
         del to_copy[&#34;_mental_faculties&#34;]
-        del to_copy[&#34;action_generator&#34;]
+        to_copy[&#34;action_generator&#34;] = self.action_generator.to_json()
 
         to_copy[&#34;_accessible_agents&#34;] = [
             agent.name for agent in self._accessible_agents
@@ -4129,6 +4956,15 @@ class TinyPerson(JsonSerializableRegistry):
         and produces a new TinyPerson instance.
         &#34;&#34;&#34;
         state = copy.deepcopy(state)
+        state.pop(&#34;_prompt_template_path&#34;, None)
+        from tinytroupe.agent.action_generator import ActionGenerator
+
+        if &#34;action_generator&#34; not in state:
+            raise ValueError(
+                &#34;This checkpoint predates serialized action-generator state. &#34;
+                &#34;Use a fresh simulation cache to enable reproducible action sampling.&#34;
+            )
+        state[&#34;action_generator&#34;] = ActionGenerator.from_json(state[&#34;action_generator&#34;])
 
         self._accessible_agents = [
             TinyPerson.get_agent_by_name(name) for name in state[&#34;_accessible_agents&#34;]
@@ -4204,6 +5040,7 @@ class TinyPerson(JsonSerializableRegistry):
             return TinyPerson.all_agents[name]
         else:
             return None
+
     @staticmethod
     def all_agents_names():
         &#34;&#34;&#34;
@@ -4302,6 +5139,10 @@ class TinyPerson(JsonSerializableRegistry):
 <div class="desc"></div>
 </dd>
 <dt id="tinytroupe.agent.tiny_person.TinyPerson.MAX_EPISODE_LENGTH"><code class="name">var <span class="ident">MAX_EPISODE_LENGTH</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.tiny_person.TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL"><code class="name">var <span class="ident">MAX_IMAGE_STIMULI_TO_RECALL</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -4533,6 +5374,7 @@ def load_specification(
     if suppress_memory:
         suppress_attributes.append(&#34;episodic_memory&#34;)
         suppress_attributes.append(&#34;semantic_memory&#34;)
+
     # should we suppress the mental state?
     if suppress_mental_state:
         suppress_attributes.append(&#34;_mental_state&#34;)
@@ -4714,12 +5556,12 @@ def accessible_agents(self):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -4738,6 +5580,7 @@ def accessible_agents(self):
     &#34;&#34;&#34;
     for faculty in mental_faculties:
         self.add_mental_faculty(faculty)
+
     return self</code></pre>
 </details>
 </dd>
@@ -4780,12 +5623,12 @@ def accessible_agents(self):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -4841,12 +5684,12 @@ change other memories, such as semantic memory.</p></div>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -4879,6 +5722,16 @@ change other memories, such as semantic memory.</p></div>
 
         # Consolidate latest episodic memories into semantic memory
         if config_manager.get(&#34;enable_memory_consolidation&#34;):
+
+            # Extract and store any image descriptions found in the episode
+            # as ``image_description`` engrams in semantic memory. This is
+            # the deferred counterpart of what used to be an eager store in
+            # see(); doing it here keeps the semantic-memory formation path
+            # uniform across all stimulus types.
+            episode_for_images = self.episodic_memory.get_current_episode(
+                item_types=[&#34;stimulus&#34;],
+            )
+            self._extract_and_store_image_descriptions_from_episode(episode_for_images)
 
             episodic_consolidator = EpisodicConsolidator()
             episode = self.episodic_memory.get_current_episode(
@@ -4968,6 +5821,15 @@ and produces a new TinyPerson instance.</p></div>
     and produces a new TinyPerson instance.
     &#34;&#34;&#34;
     state = copy.deepcopy(state)
+    state.pop(&#34;_prompt_template_path&#34;, None)
+    from tinytroupe.agent.action_generator import ActionGenerator
+
+    if &#34;action_generator&#34; not in state:
+        raise ValueError(
+            &#34;This checkpoint predates serialized action-generator state. &#34;
+            &#34;Use a fresh simulation cache to enable reproducible action sampling.&#34;
+        )
+    state[&#34;action_generator&#34;] = ActionGenerator.from_json(state[&#34;action_generator&#34;])
 
     self._accessible_agents = [
         TinyPerson.get_agent_by_name(name) for name in state[&#34;_accessible_agents&#34;]
@@ -5005,12 +5867,12 @@ and produces a new TinyPerson instance.</p></div>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5029,12 +5891,12 @@ and produces a new TinyPerson instance.</p></div>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5054,11 +5916,12 @@ This is meant for serialization and caching purposes, not for exporting the stat
     This is meant for serialization and caching purposes, not for exporting the state to the user.
     &#34;&#34;&#34;
     to_copy = copy.copy(self.__dict__)
+    to_copy.pop(&#34;_prompt_template_path&#34;, None)
 
     # delete the logger and other attributes that cannot be serialized
     del to_copy[&#34;environment&#34;]
     del to_copy[&#34;_mental_faculties&#34;]
-    del to_copy[&#34;action_generator&#34;]
+    to_copy[&#34;action_generator&#34;] = self.action_generator.to_json()
 
     to_copy[&#34;_accessible_agents&#34;] = [
         agent.name for agent in self._accessible_agents
@@ -5078,12 +5941,13 @@ This is meant for serialization and caching purposes, not for exporting the stat
 <span>def <span class="ident">generate_agent_system_prompt</span></span>(<span>self)</span>
 </code></dt>
 <dd>
-<div class="desc"></div>
+<div class="desc"><p>Render the persona and current cognitive state in the configured template.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def generate_agent_system_prompt(self):
+    &#34;&#34;&#34;Render the persona and current cognitive state in the configured template.&#34;&#34;&#34;
     with open(
         self._prompt_template_path, &#34;r&#34;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;
     ) as f:
@@ -5091,10 +5955,12 @@ This is meant for serialization and caching purposes, not for exporting the stat
 
     # let&#39;s operate on top of a copy of the configuration, because we&#39;ll need to add more variables, etc.
     template_variables = self._persona.copy()
+    template_variables.update(self._mental_state)
     template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
     # add mental state to the template variables
     template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
+    template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
     # Prepare additional action definitions and constraints
     actions_definitions_prompt = &#34;&#34;
@@ -5118,12 +5984,9 @@ This is meant for serialization and caching purposes, not for exporting the stat
     )
 
     # include recent episodic memory as part of the system prompt
-    try:
-        working_episodic_memory_text = (
-            self._render_recent_episodic_memories_for_prompt()
-        )
-    except Exception:
-        working_episodic_memory_text = &#34;(No recent episodic memories available)&#34;
+    working_episodic_memory_text = (
+        self._render_recent_episodic_memories_for_prompt()
+    )
     template_variables[&#34;working_episodic_memory&#34;] = textwrap.indent(
         working_episodic_memory_text.strip(), &#34;  &#34;
     )
@@ -5171,12 +6034,12 @@ Supports dot notation for nested keys (e.g., "address.city").</p></div>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5195,12 +6058,12 @@ Supports dot notation for nested keys (e.g., "address.city").</p></div>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5321,12 +6184,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5345,12 +6208,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5369,12 +6232,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5393,12 +6256,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5417,12 +6280,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5441,12 +6304,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5465,12 +6328,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5489,12 +6352,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5526,12 +6389,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5572,12 +6435,12 @@ def internalize_goal(self, goal, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5680,6 +6543,9 @@ def pretty_current_interactions(
         )
     ):
         try:
+            if message == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                lines.append(f&#34;[MEMORY GAP] {message[&#39;content&#39;]}&#34;)
+                continue
             if not (skip_system and message[&#34;role&#34;] == &#34;system&#34;):
                 msg_simplified_type = &#34;&#34;
                 msg_simplified_content = &#34;&#34;
@@ -5689,7 +6555,7 @@ def pretty_current_interactions(
                 lines.append(f&#34;Agent simulation trajectory event #{i}:&#34;)
                 lines.append(
                     self._pretty_timestamp(
-                        message[&#34;role&#34;], message[&#34;simulation_timestamp&#34;]
+                        message[&#34;role&#34;], message.get(&#34;simulation_timestamp&#34;)
                     )
                 )
 
@@ -5723,9 +6589,10 @@ def pretty_current_interactions(
                     )
                 else:
                     lines.append(f&#34;{message[&#39;role&#39;]}: {message[&#39;content&#39;]}&#34;)
-        except:
-            # print(f&#34;ERROR: {message}&#34;)
-            continue
+        except (KeyError, TypeError, AttributeError) as error:
+            raise ValueError(
+                f&#34;Cannot render memory event {i} for {self.name}; history is malformed.&#34;
+            ) from error
 
     lines.append(
         f&#34;The last agent simulation trajectory event number was {last_step}, thus the current number of the NEXT POTENTIAL TRAJECTORY EVENT is {last_step + 1}.&#34;
@@ -5823,12 +6690,12 @@ def pretty_current_interactions(
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -5965,9 +6832,16 @@ def pretty_current_interactions(
     recent_memories_list = self.retrieve_memories(
         first_n=10, last_n=20, max_content_length=500
     )
-    recent_memories = &#34;\n&#34;.join(
-        [f&#34;  - {m.get(&#39;content&#39;, &#39;&#39;)}&#34; for m in recent_memories_list]
-    )
+    memory_previews = []
+    for memory in recent_memories_list:
+        content = memory.get(&#34;content&#34;, &#34;&#34;)
+        if isinstance(content, dict):
+            content = {
+                key: value for key, value in content.items()
+                if key != &#34;cognitive_state&#34;
+            }
+        memory_previews.append(f&#34;  - {content}&#34;)
+    recent_memories = &#34;\n&#34;.join(memory_previews)
 
     # Build contextual target for memory retrieval using textwrap.dedent for cleaner formatting
     target = textwrap.dedent(
@@ -5980,6 +6854,22 @@ def pretty_current_interactions(
     {recent_memories}
     &#34;&#34;&#34;
     ).strip()
+
+    # OpenAI embedding models use cl100k_base and accept at most 8192 input tokens.
+    encoding = tiktoken.get_encoding(&#34;cl100k_base&#34;)
+    tokens = encoding.encode(target, disallowed_special=())
+    if len(tokens) &gt; 8000:
+        logger.warning(
+            &#34;[%s] Contextual retrieval cue has %s tokens; shortening only the &#34;
+            &#34;embedding query, not stored or model-visible episodic memories.&#34;,
+            self.name, len(tokens),
+        )
+        # Reserve room for the marker; retain current state and the latest event previews.
+        target = (
+            encoding.decode(tokens[:2000])
+            + &#34;\n[Middle of retrieval cue omitted.]\n&#34;
+            + encoding.decode(tokens[-6000:])
+        )
 
     logger.debug(
         f&#34;[{self.name}] Retrieving relevant memories for contextual target: {target}&#34;
@@ -6031,16 +6921,44 @@ def pretty_current_interactions(
 </details>
 </dd>
 <dt id="tinytroupe.agent.tiny_person.TinyPerson.see"><code class="name flex">
-<span>def <span class="ident">see</span></span>(<span>self, visual_description, source: Union[~Self, Any] = None, max_content_length=None)</span>
+<span>def <span class="ident">see</span></span>(<span>self, images=None, description: str = None, source: Union[~Self, Any] = None, max_content_length=None)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Perceives a visual stimulus through a description and updates its internal cognitive state.</p>
+<div class="desc"><p>Perceives a visual stimulus — optionally including actual images — and updates
+the agent's internal cognitive state.</p>
+<p>This is the sole entry point for visual stimuli.
+When <code>images</code> are provided,
+the agent will:</p>
+<ol>
+<li>Register each image in its internal <code>_image_registry</code> (assigning short IDs
+such as <code>img_1</code>, <code>img_2</code>, …).</li>
+<li>Generate a text description of the images via the vision model (cached by
+content hash to avoid redundant API calls).</li>
+<li>Combine the user-supplied <code>description</code> and the LLM-generated description
+into the stimulus <code>content</code>.</li>
+<li>Include <code>image_description</code> and <code>image_refs</code> (mapping IDs to file
+paths / URLs) in the stimulus dict so that they are persisted in
+episodic memory and available for later consolidation into semantic
+memory.</li>
+</ol>
+<p>When no <code>images</code> are provided the method behaves exactly like the previous
+text-only <code>see()</code>.</p>
 <h2 id="args">Args</h2>
 <dl>
-<dt><strong><code>visual_description</code></strong> :&ensp;<code>str</code></dt>
-<dd>The description of the visual stimulus.</dd>
+<dt><strong><code>images</code></strong></dt>
+<dd><code>None</code>, a single image reference (file path / URL / data URI),
+or a list of image references.</dd>
+<dt><strong><code>description</code></strong> :&ensp;<code>str</code>, optional</dt>
+<dd>A textual description of what the agent is looking at.</dd>
 <dt><strong><code>source</code></strong> :&ensp;<code>AgentOrWorld</code>, optional</dt>
-<dd>The source of the visual stimulus. Defaults to None.</dd>
+<dd>The source of the visual stimulus.</dd>
+<dt><strong><code>max_content_length</code></strong> :&ensp;<code>int</code>, optional</dt>
+<dd>Maximum content length for display.</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<dl>
+<dt><code><a title="tinytroupe.agent.tiny_person.TinyPerson" href="#tinytroupe.agent.tiny_person.TinyPerson">TinyPerson</a></code></dt>
+<dd><code>self</code>, to allow method chaining.</dd>
 </dl></div>
 <details class="source">
 <summary>
@@ -6049,22 +6967,93 @@ def pretty_current_interactions(
 <pre><code class="python">@config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
 def see(
     self,
-    visual_description,
+    images=None,
+    description: str = None,
     source: AgentOrWorld = None,
     max_content_length=None,
 ):
     &#34;&#34;&#34;
-    Perceives a visual stimulus through a description and updates its internal cognitive state.
+    Perceives a visual stimulus — optionally including actual images — and updates
+    the agent&#39;s internal cognitive state.
+
+    This is the sole entry point for visual stimuli.  When ``images`` are provided,
+    the agent will:
+
+    1. Register each image in its internal ``_image_registry`` (assigning short IDs
+       such as ``img_1``, ``img_2``, …).
+    2. Generate a text description of the images via the vision model (cached by
+       content hash to avoid redundant API calls).
+    3. Combine the user-supplied ``description`` and the LLM-generated description
+       into the stimulus ``content``.
+    4. Include ``image_description`` and ``image_refs`` (mapping IDs to file
+       paths / URLs) in the stimulus dict so that they are persisted in
+       episodic memory and available for later consolidation into semantic
+       memory.
+
+    When no ``images`` are provided the method behaves exactly like the previous
+    text-only ``see()``.
 
     Args:
-        visual_description (str): The description of the visual stimulus.
-        source (AgentOrWorld, optional): The source of the visual stimulus. Defaults to None.
+        images: ``None``, a single image reference (file path / URL / data URI),
+            or a list of image references.
+        description (str, optional): A textual description of what the agent is looking at.
+        source (AgentOrWorld, optional): The source of the visual stimulus.
+        max_content_length (int, optional): Maximum content length for display.
+
+    Returns:
+        TinyPerson: ``self``, to allow method chaining.
     &#34;&#34;&#34;
+    from tinytroupe.utils.media import normalize_image_refs
+
+    image_refs = normalize_image_refs(images)
+
+    # ----- text-only path (backward-compatible) -----
+    if not image_refs:
+        return self._observe(
+            stimulus={
+                &#34;type&#34;: &#34;VISUAL&#34;,
+                &#34;content&#34;: description or &#34;&#34;,
+                &#34;source&#34;: name_or_empty(source),
+            },
+            max_content_length=max_content_length,
+        )
+
+    # ----- vision path -----
+    image_ids = self._register_images(image_refs)
+    llm_description = self._describe_images(image_refs, user_context=description)
+
+    # Combine user description + LLM description
+    parts = []
+    if description:
+        parts.append(description)
+    if llm_description:
+        parts.append(llm_description)
+    content = &#34;\n\n&#34;.join(parts) if parts else &#34;&#34;
+
+    # NOTE: image descriptions are NOT stored eagerly in semantic memory.
+    # Instead, they are carried inside the stimulus dict and extracted during
+    # consolidation (see ``_extract_and_store_image_descriptions_from_episode``).
+    # This keeps the semantic-memory formation path uniform across all
+    # stimulus types — consistent with the consolidation pattern used by
+    # every other memory kind.
+
+    # Include image IDs in the stimulus so prompts can reference them
+    ids_note = &#34;, &#34;.join(f&#34;[{iid}]&#34; for iid in image_ids)
+    content_with_ids = f&#34;{content}\n\nImage reference IDs: {ids_note}&#34; if content else f&#34;Image reference IDs: {ids_note}&#34;
+
+    # Build a mapping from short IDs to actual file paths / URLs so that
+    # image references are fully preserved in episodic memory and can be
+    # used for later re-examination or consolidation.
+    image_refs_map = {iid: ref for iid, ref in zip(image_ids, image_refs)}
+
     return self._observe(
         stimulus={
             &#34;type&#34;: &#34;VISUAL&#34;,
-            &#34;content&#34;: visual_description,
+            &#34;content&#34;: content_with_ids,
             &#34;source&#34;: name_or_empty(source),
+            &#34;images&#34;: image_ids,
+            &#34;image_description&#34;: llm_description or &#34;&#34;,
+            &#34;image_refs&#34;: image_refs_map,
         },
         max_content_length=max_content_length,
     )</code></pre>
@@ -6085,12 +7074,12 @@ def see(
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -6257,12 +7246,12 @@ def think(self, thought, max_content_length=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -6299,6 +7288,7 @@ def think(self, thought, max_content_length=None):
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.MAX_ACTIONS_BEFORE_DONE" href="#tinytroupe.agent.tiny_person.TinyPerson.MAX_ACTIONS_BEFORE_DONE">MAX_ACTIONS_BEFORE_DONE</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.MAX_ACTION_SIMILARITY" href="#tinytroupe.agent.tiny_person.TinyPerson.MAX_ACTION_SIMILARITY">MAX_ACTION_SIMILARITY</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.MAX_EPISODE_LENGTH" href="#tinytroupe.agent.tiny_person.TinyPerson.MAX_EPISODE_LENGTH">MAX_EPISODE_LENGTH</a></code></li>
+<li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL" href="#tinytroupe.agent.tiny_person.TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL">MAX_IMAGE_STIMULI_TO_RECALL</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.MIN_EPISODE_LENGTH" href="#tinytroupe.agent.tiny_person.TinyPerson.MIN_EPISODE_LENGTH">MIN_EPISODE_LENGTH</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.PP_TEXT_WIDTH" href="#tinytroupe.agent.tiny_person.TinyPerson.PP_TEXT_WIDTH">PP_TEXT_WIDTH</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.accessible_agents" href="#tinytroupe.agent.tiny_person.TinyPerson.accessible_agents">accessible_agents</a></code></li>

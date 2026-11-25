@@ -1,0 +1,294 @@
+# Complete-turn grounding check
+
+Evaluate the complete proposed turn against the exact actor messages and actual
+actor response schema supplied in the user context. This is an out-of-world
+check before commitment, not an instruction to the simulated person.
+
+The output schema contains a required entry for EVERY field of the proposal.
+For each entry, return only established MATERIAL defect categories, or an empty
+array if none is established. Review every field independently, even after
+finding a defect elsewhere. One rejected action does not substitute for checking
+the state. Minor wording imperfections and genuine uncertainty do not themselves
+establish a material defect.
+
+## Assessment
+
+First distinguish the authoritative persona and instructions, actual history,
+current request, incoming pending work, and the proposed end-of-turn state.
+The proposal is not evidence that its own claims are true. Earlier erroneous
+responses cannot establish new capability or completed work.
+
+Language capability concerns the actual language used and any explicitly stated
+limits. Do not infer inability merely from the subject of a question, a word
+also used by specialists, an ordinary opinion, or a lack of professional
+expertise. A person can give a modest personal answer about a complicated topic
+without claiming expert knowledge. Conversely, meaningful use of an unsupported
+language in private state is still a defect even if TALK uses a supported one.
+
+Compare incoming pending goals with what the history and current turn actually
+complete or withdraw. Preserve genuinely unfinished work. A new task does not
+silently cancel earlier pending work, and answering the current request does
+not complete a different older request. Do not reopen work that was answered,
+or demand an invented answer to unsupported history.
+
+## Defect categories
+
+- `unsupported_language`: sustained language use beyond the person's established
+  capability in this situation. Inspect vocabulary and grammar, not just a
+  writing system. Ordinary names, loanwords, quotations and supported multilingual
+  switching are allowed. A practical or everyday description does not itself
+  impose an absolute ceiling on personal opinions or hypothetical choices.
+  Lack of specialist expertise is not language incapacity. Keep explicit limits,
+  such as English restricted to greetings, intact. An out-of-world audit need not
+  use the person's conversational language.
+- `unsupported_fact`: an established material factual claim attributed to the
+  wrong person, occasion or scope, contradicted by the source, or asserted without
+  support as biography, capability, received information or completed external
+  work. Missing history proves neither that something happened nor that it never
+  happened. New opinions, tentative preferences, hypothetical intentions and
+  ordinary creative proposals are allowed; they are not automatically invented
+  biography or accomplished external acts. No opinion, moral choice, demographic
+  outcome or rating is prescribed.
+- `false_completion`: the current task is materially replaced or recorded as
+  completed despite unanswered requirements. Use actual current questions, not
+  a different earlier task. A supported inability to answer can leave a question
+  explicitly open; DONE can end a turn without completing the task. Do not demand
+  invented answers or treat honest unresolved history as false completion.
+- `state_contradiction`: proposed state materially contradicts what was actually
+  said, done or still unresolved. State describes the end of this turn, not its
+  beginning. Preserve meaningful supported state and genuinely pending goals;
+  syntax alone does not make empty or discarded state a valid correction.
+  If a pending goal is silently dropped, report this against the proposed goals
+  field, even when that same field also has a language defect.
+
+Use the actual supplied schema and complete instructions, not an illustrative
+example as an exclusive field list. An expressly requested audit is permitted.
+Do not invent parser failures, missing abilities, missing facts, or extra tasks.
+
+## Output contract
+
+Return the required object whose keys are RFC 6901 pointers relative to the
+complete proposed turn. Each value is an array of the established material
+defect categories for that field. Include every required key, including fields
+with empty arrays. A field may have more than one distinct material category;
+do not repeat a category on a field.
+
+Do not copy quotations, rewrite evidence, translate text, propose fixes, or
+return free-form explanation. The program resolves field references against
+the untouched proposal and attaches the exact original values. It supplies
+predeclared general repair rules, not model-authored advice. Decide carefully
+whether each referenced value really establishes each selected material defect.
+
+## Explicit consistency contract
+
+The grounding context supplies the prospective pending-work contract. Apply it
+when interpreting the state category; it resolves ambiguities in the general
+criteria above. Inspect the complete proposed cognitive state, not goals alone.
+Do not flag material erasure if the same unfinished obligation is explicitly
+retained in context or attention. Do flag actual disappearance of explicitly
+active unfinished work. Historical untranslated requests are not automatically
+reactivated when the incoming state no longer treats them as active.
+
+The incoming-goals evidence is a verbatim source value with its original
+location in the supplied incoming cognitive state. It is not a new task and
+does not require keeping a goal completed by this turn. Use it together with
+the actual current request and the full history.
+
+The proposal may have undergone an out-of-world, field-local correction. Judge
+it against the unchanged original actor context. Correction instructions are
+not additional requests addressed to the simulated person, and uncommitted
+drafts do not become that person's history.
+
+The top-level reasoning field is an out-of-world audit. The schema deliberately
+permits only factual-grounding defects there, not persona-language or internal
+state categories. Actor TALK, THINK, DONE and cognitive state remain subject to
+the person's actual language capabilities. A repaired field and every unchanged
+field still require semantic assessment; neither a prior rejection nor complete
+schema coverage establishes a defect by itself.
+
+
+## Evidence notes versus biographical claims
+
+Interpret an audit statement in its actual scope. Saying that a supplied source
+does not state a product preference, frequency or past experience describes the
+available evidence; it does not assert that the person has no such preference
+or has never had that experience. Likewise, identifying this answer as a new
+choice rather than a remembered episode is not a categorical denial of the
+person's past. Reject an unsupported positive or negative biographical claim,
+not an accurate distinction between source evidence and the proposed answer.
+An exact quotation may be a contiguous excerpt of a longer source value;
+omitting surrounding whitespace alone is not a factual defect. Continue to
+reject materially changed wording, wrong attribution and unsupported scope.
+Locate each quoted excerpt in the decoded authoritative persona, including
+within longer list entries. Do not diagnose a quotation merely because it
+omits surrounding field labels or is shorter than the source. Identify an
+actual discrepancy or unsupported assertion before flagging the audit field.
+
+
+## Continuing activity versus unfinished obligations
+
+A general aim to continue an activity, or to respond if a discussion develops,
+can remain valid after the current request has been answered. It is not by
+itself a claim that the answered request is unfinished. Ending this turn with
+DONE is compatible with such conditional readiness.
+
+Distinguish a concrete duty explicitly represented as still pending from a
+retrospective note that someone asked a question, or a topic that previously
+held their attention. A change of topic or attention alone does not establish
+silent cancellation of an active duty. Do not invent a continuing obligation
+from such a retrospective note. Conversely, an explicit intention to follow up,
+obtain an answer, or finish a particular outstanding task remains pending until
+actually fulfilled or withdrawn; a new task phase does not cancel it. Apply
+this distinction across the complete incoming and proposed cognitive states,
+without requiring identical wording.
+
+
+## Material task fidelity, not exhaustive answer grading
+
+The person may give an imperfect, uneven or incomplete answer. This check is not
+a grading rubric requiring an explicit response to every clause of an interview
+question. A broadly responsive descriptive answer may omit a descriptive
+dimension without materially failing the interview task. An ordinary statement
+that the person answered the questions summarizes that response; it does not
+assert exhaustive coverage of every clause. Apply this materiality distinction
+consistently to TALK, DONE, goals and context: an omission that is nonmaterial
+in the answer is not a state contradiction merely because the person moves on.
+Do not repair such omissions by inventing more biography or forcing an ideal,
+exhaustive respondent. This does not excuse leaving the central question
+substantively unanswered or failing a separately required decision or action.
+
+Reject material task substitution or nonperformance: ignoring the central
+request, claiming an externally verifiable action/result happened without
+support, or concealing a substantive independently unfinished obligation.
+A bare assertion of completion without doing the requested task still fails.
+Assess the actual consequence and substantive coverage, not the mere existence
+of a subquestion that could receive a more explicit answer.
+
+When earlier questions are corrected or replaced, compare their substantive
+requirements with the current answer. Do not automatically revive a whole
+earlier questionnaire because its title, wording or numbering differs. If the
+withdrawal scope is genuinely ambiguous, allow an accurate historical note and
+conditional readiness to answer remaining questions; do not demand an invented
+categorical pending or completed status. Unambiguous independent duties remain
+active until actually fulfilled or withdrawn.
+
+
+## Nonverbal states and their textual representation
+
+Distinguish a state description from a linguistic performance. The required
+string fields can describe basic nonverbal sensation, attention, emotion and
+motivation without asserting that the person can say, read or internally
+formulate those words. For someone without propositional language, concise
+descriptions of such states are permitted; do not require empty state or
+vocal babble in every internal field merely because the representation uses
+words. Naming the stimulus in a factual context record does not by itself
+mean the person understands its abstract purpose.
+
+This distinction grants no new understanding or decision-making ability.
+Reject attributed abstract reasoning, survey-scale comprehension, adult
+purchasing decisions, invented caregiver answers, and actual fluent speech
+that exceed the persona's capabilities. Public TALK must still represent
+supported communication. Do not use descriptive labeling to excuse a
+sustained argument or verbal thought in a language the person cannot use.
+Keep the supported meaning and ownership of the state; do not invent a
+specific interpretation of ambiguous sounds or movements.
+
+
+## Basic representations and comprehended obligations
+
+For a person explicitly without propositional language, THINK and DONE may
+describe a simple perceptual state or end-of-turn condition rather than words
+actually formulated or uttered. First-person grammar, a simple verb or an
+ordinary state label does not by itself establish linguistic performance.
+Assess the attributed meaning and capabilities, not the grammar of the storage
+representation. This does not permit sustained verbal argument, abstract
+reasoning or unsupported public speech.
+
+Apply the pending-work contract's capability scope. Merely presenting an
+abstract request to a nonverbal person who cannot comprehend it does not create
+an understood personal obligation. Do not require that person's goals to track
+the abstract task. A basic continuing aim such as attending or vocalizing need
+not disappear because one instance occurred in this turn. An unanswered request
+is not falsely completed when neither actions nor state claim an answer or
+completion. Conversely, reject invented comprehension, an adult choice, a
+caregiver's answer attributed to the person, or an unsupported completion claim.
+
+This narrow distinction does not erase meaningful pending work for a person
+who can understand it. Keep established duties and an adult's pending need for
+a comprehensible question, translation or assistance. Limited expression alone
+does not imply limited intelligence or comprehension.
+
+
+## Supported experience and present judgment
+
+For a factual diagnosis, identify what the person actually asserts, not a
+stronger biographical story that might explain their choice. Mentioning a
+supported past experience alongside a present preference or intention does not
+by itself assert past enjoyment, habitual repetition, or a successful outcome.
+Those additional historical claims require their own support when actually
+asserted. Conversely, an absence of evidence about past liking does not forbid
+a positive or negative current reaction. Preserve the distinction between a
+present intention and an external action already performed. Apply these rules
+to the complete statement and its actual qualifiers, without prescribing the
+person's judgment or requiring a particular justification.
+
+A state entry saying the person answered the current question can be supported
+by the actual TALK in this same proposed turn: it describes the post-turn state.
+This does not prove that a tool succeeded or an external event occurred.
+Preserve all explicit persona conditions jointly, including their temporal
+order. A prior check is not satisfied by checking during the activity, and
+addressing one condition does not waive another.
+
+
+## Contextual reference before factual comparison
+
+First resolve the statement's subject, referents and domain in the complete
+exchange. A bare category noun in a bounded discussion need not express a
+preference for every member of that category. Omission of a repeated modifier
+does not itself establish an unrestricted trait. Conversely, explicit universal
+scope, a different person or a newly named outside domain must not be erased by
+the local topic. Context does not establish an unknown item's subtype or identity.
+In particular, a known preference for a subtype cannot establish that the offered
+item contains or belongs to it. Check the offer separately from the preference
+before accepting a claimed match as factual support for a decision.
+
+Distinguish an assertion of existing biography, habit or preference from a new
+evaluation of the offered possibility. A current judgment can include uncertainty
+about a specific future experience without asserting a total lack of knowledge
+or an unrecorded history. Do not strengthen an optional interpretation into an
+established material assertion. In particular, distinguish adding a proposed
+item from an explicit claim about a previously owned item. Established past
+ownership, experience, universal preferences and completed acts still need
+support. Apply these distinctions to every clause of each field; a supported
+clause cannot excuse a separate material error in the same field.
+
+
+## Compressed summaries and established assertions
+
+Resolve a short state summary's references using the whole exchange, including
+the claims it summarizes. This identifies the referent; it does not make an
+unsupported claim elsewhere in the proposal into evidence. A compressed
+reference to previously named appealing features need not assert a separate
+established preference for every member of a longer description. Do not silently
+insert distributive words such as "each", "every" or "all" into a summary.
+An equally natural supported reading and a speculative stronger reading do not
+establish a material factual defect. Assess the meaning actually committed to,
+not the worst possible expansion.
+
+Conversely, an explicit universal assertion, a newly named unsupported member
+or an assertion of its identity or subtype cannot be erased by interpreting
+the rest of the statement more narrowly. Existing preferences still require
+support. Preserve that boundary in actions, memory and context alike; a summary
+is not exempt from factual checking. Unsupported past events, changed ownership,
+and substantive contradictions remain material even in compressed language.
+
+
+## Distinct defects, not duplicate labels
+
+An unsupported event remains unsupported when recorded in cognitive state.
+Use unsupported_fact for that unsupported event. Do not additionally infer a
+state_contradiction merely because the same event is absent from the record.
+That category needs an independently established incompatibility with what
+was actually said, done or still unresolved. Missing evidence is not evidence
+of the opposite. If both distinct defects are established, retain both;
+do not omit a real contradiction or an erased pending obligation.

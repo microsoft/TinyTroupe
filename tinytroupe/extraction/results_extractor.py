@@ -85,8 +85,8 @@ class ResultsExtractor:
     def extract_results_from_agent(
         self,
         tinyperson: TinyPerson,
-        extraction_objective: str = "The main points present in the agent's interactions history.",
-        situation: str = "",
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -96,8 +96,8 @@ class ResultsExtractor:
 
         Args:
             tinyperson (TinyPerson): The TinyPerson instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             fields_hints (dict, optional): Hints for the fields to extract. Maps field names to strings with the hints. Defaults to None.
@@ -135,7 +135,7 @@ class ResultsExtractor:
         )
 
         interaction_history = tinyperson.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f"""
@@ -178,8 +178,8 @@ performed.
     def extract_results_from_world(
         self,
         tinyworld: TinyWorld,
-        extraction_objective: str = "The main points that can be derived from the agents conversations and actions.",
-        situation: str = "",
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -189,8 +189,8 @@ performed.
 
         Args:
             tinyworld (TinyWorld): The TinyWorld instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
@@ -228,7 +228,7 @@ performed.
 
         # TODO: either summarize first or break up into multiple tasks
         interaction_history = tinyworld.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f"""

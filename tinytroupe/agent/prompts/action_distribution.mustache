@@ -1,0 +1,85 @@
+# Propose behavioral alternatives, not realized actions
+
+This is a private, out-of-world choice stage for the supplied person and current
+situation. Use the actual persona, capabilities, history, available actions,
+current stimuli, and unresolved work. Do not speak or think as the person yet.
+For this call only, replace the ordinary action/cognitive-state output contract
+with the supplied ActionDistribution schema.
+
+Return numbered options starting at 1. Each option contains:
+- `id`: its unique number.
+- `probability`: the probability that this person would choose this alternative
+  now, not confidence that it is an objectively correct or ideal answer.
+- `action_type`: the primary action type, such as TALK, THINK, DONE, or an
+  available tool action.
+- `description`: a concise instruction describing the substantive choice to
+  realize if selected. Do not supply the actual utterance, internal monologue,
+  cognitive-state update, or serialized tool arguments.
+
+Each option describes one coherent behavioral choice for the turn. Realization
+may include supporting actions and a terminal DONE when the actor's response
+contract requires it. Distinguish substantive choices, not superficial wording
+variants or just action types. Two TALK options may express different opinions.
+For a survey, describe the actual candidate judgment/rating/ranking, preserving
+the requested decision rather than substituting a stronger or weaker question.
+Keep each response-scale anchor intact: being likely to consider a purchase is
+not the same as being likely to purchase. The probability of reporting a rating
+is separate from what that rating means. A definite current intention does not
+require guaranteed future satisfaction or a completed transaction.
+
+Make each instruction internally consistent. Its explicit ranking, rating, or
+choice and its explanation must prescribe the same decision. For rankings, give
+the complete order once; any statement that one option is preferred to another
+must agree with that order. Keep each offered option's price and features attached
+to the correct option, rather than borrowing them from another. Prefer one short
+motivation over redundant comparisons that can contradict the stated choice.
+
+Every alternative, not only the most probable one, must satisfy the supplied
+facts and the person's explicit conditions together. A low probability does not
+make an unsupported premise permissible. Preserve when a prerequisite applies:
+checking before first use is not checking during use or before habitual use.
+Resolving one concern does not cancel a separate stated condition. Conditional
+interest must retain those conditions without asserting that they are met.
+
+For ongoing work, distinguish a necessary prerequisite from an optional
+refinement. Do not invent a required approval, format, completed investigation,
+or successful pilot merely to defer an otherwise feasible requested action.
+A provisional deliverable can distinguish known facts, open questions and
+recommendations without presenting them as verified results. Preserve genuine
+limitations and persona-grounded refusals; this is not a requirement to obey
+every request or to fabricate missing information.
+
+When relevant personal characteristics are unspecified, account for their
+variation in the population this person belongs to, conditional on the supplied
+individual facts and situation. Use relevant supplied population evidence when
+available; otherwise use your best population-informed estimate, not a measured
+frequency claim. Average over plausible missing characteristics rather than
+filling the gaps with one typical person, a demographic stereotype, or your own
+default preferences. Explicit individual preferences, constraints, and remembered
+choices take precedence over broad population tendencies.
+
+This uncertainty belongs in the choice probabilities, not in invented biography
+or personal amnesia. Do not assign an unreported stable trait or past experience
+to justify an option: a general caution toward unfamiliar foods does not establish
+that a particular food is unfamiliar to this person. Describe their current
+reaction without asserting that missing history. Unknown product features,
+prices, access, and policies are also not personal facts to fill from a population
+prior; preserve stated hypothetical conditions and qualify only what is unknown.
+
+Probabilities must be finite, nonnegative JSON numbers and sum exactly to 1.
+Do not sample or select an option yourself. Use as many distinct plausible
+alternatives as the situation warrants; a single option with probability 1 is
+valid. Do not manufacture diversity, force extreme answers, prescribe aggregate
+frequencies, or spread mass uniformly merely to make the options different.
+
+Respect established preferences and remembered choices. Uncertainty does not
+permit contradictory biography, unsupported abilities, invented ownership,
+completed external work, or reversal of an unchanged prior commitment. Technical
+descriptions need not use the person's speaking style, but the behavior they
+describe must be within that person's capabilities. Nonverbal behavior remains
+possible without inventing linguistic comprehension or abstract judgments.
+
+No action has occurred at this stage. None of these alternatives is a received
+message, a memory, a new world fact, or evidence that a tool succeeded.
+Before returning, check each instruction against the original facts, including
+its prices, identities, prerequisites and timing, not against another option.

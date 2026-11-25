@@ -28,17 +28,17 @@
 </summary>
 <pre><code class="python">import logging
 import os
-import pickle
 import time
 
 import requests
 
 from tinytroupe import config_manager, utils
+from tinytroupe.clients.openai_client import LLMCacheBase
 
 logger = logging.getLogger(&#34;tinytroupe&#34;)
 
 
-class OllamaClient:
+class OllamaClient(LLMCacheBase):
     &#34;&#34;&#34;
     A client for interacting with the Ollama API using direct HTTP requests.
     &#34;&#34;&#34;
@@ -51,24 +51,8 @@ class OllamaClient:
         self.base_url = config_manager.get(&#34;base_url&#34;, &#34;http://localhost:11434/v1&#34;)
         logger.debug(f&#34;base_url set to {self.base_url}&#34;)
 
-        # Set up caching
-        self.cache_api_calls = cache_api_calls
-        self.cache_file_name = cache_file_name
-        if self.cache_api_calls:
-            self.api_cache = self._load_cache()
-
-    def set_api_cache(self, cache_api_calls, cache_file_name=None):
-        &#34;&#34;&#34;
-        Enables or disables the caching of API calls.
-
-        Args:
-        cache_file_name (str): The name of the file to use for caching API calls.
-        &#34;&#34;&#34;
-        self.cache_api_calls = cache_api_calls
-        self.cache_file_name = cache_file_name
-        if self.cache_api_calls:
-            # load the cache, if any
-            self.api_cache = self._load_cache()
+        # Set up caching via the base class method
+        self.set_api_cache(cache_api_calls, cache_file_name)
 
     @config_manager.config_defaults(
         model=&#34;model&#34;,
@@ -224,22 +208,6 @@ class OllamaClient:
             logger.error(f&#34;Error extracting response: {e}&#34;)
             logger.error(f&#34;Response structure: {response}&#34;)
             raise ValueError(&#34;Invalid response format from Ollama&#34;)
-
-    def _save_cache(self):
-        &#34;&#34;&#34;
-        Saves the API cache to disk using pickle.
-        &#34;&#34;&#34;
-        with open(self.cache_file_name, &#34;wb&#34;) as f:
-            pickle.dump(self.api_cache, f)
-
-    def _load_cache(self):
-        &#34;&#34;&#34;
-        Loads the API cache from disk.
-        &#34;&#34;&#34;
-        if os.path.exists(self.cache_file_name):
-            with open(self.cache_file_name, &#34;rb&#34;) as f:
-                return pickle.load(f)
-        return {}
 
     def get_models(self):
         &#34;&#34;&#34;
@@ -325,7 +293,7 @@ class OllamaClient:
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">class OllamaClient:
+<pre><code class="python">class OllamaClient(LLMCacheBase):
     &#34;&#34;&#34;
     A client for interacting with the Ollama API using direct HTTP requests.
     &#34;&#34;&#34;
@@ -338,24 +306,8 @@ class OllamaClient:
         self.base_url = config_manager.get(&#34;base_url&#34;, &#34;http://localhost:11434/v1&#34;)
         logger.debug(f&#34;base_url set to {self.base_url}&#34;)
 
-        # Set up caching
-        self.cache_api_calls = cache_api_calls
-        self.cache_file_name = cache_file_name
-        if self.cache_api_calls:
-            self.api_cache = self._load_cache()
-
-    def set_api_cache(self, cache_api_calls, cache_file_name=None):
-        &#34;&#34;&#34;
-        Enables or disables the caching of API calls.
-
-        Args:
-        cache_file_name (str): The name of the file to use for caching API calls.
-        &#34;&#34;&#34;
-        self.cache_api_calls = cache_api_calls
-        self.cache_file_name = cache_file_name
-        if self.cache_api_calls:
-            # load the cache, if any
-            self.api_cache = self._load_cache()
+        # Set up caching via the base class method
+        self.set_api_cache(cache_api_calls, cache_file_name)
 
     @config_manager.config_defaults(
         model=&#34;model&#34;,
@@ -512,22 +464,6 @@ class OllamaClient:
             logger.error(f&#34;Response structure: {response}&#34;)
             raise ValueError(&#34;Invalid response format from Ollama&#34;)
 
-    def _save_cache(self):
-        &#34;&#34;&#34;
-        Saves the API cache to disk using pickle.
-        &#34;&#34;&#34;
-        with open(self.cache_file_name, &#34;wb&#34;) as f:
-            pickle.dump(self.api_cache, f)
-
-    def _load_cache(self):
-        &#34;&#34;&#34;
-        Loads the API cache from disk.
-        &#34;&#34;&#34;
-        if os.path.exists(self.cache_file_name):
-            with open(self.cache_file_name, &#34;rb&#34;) as f:
-                return pickle.load(f)
-        return {}
-
     def get_models(self):
         &#34;&#34;&#34;
         Gets the list of available models from Ollama.
@@ -592,6 +528,10 @@ class OllamaClient:
             logger.error(f&#34;Error counting tokens: {e}&#34;)
             return None</code></pre>
 </details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></li>
+</ul>
 <h3>Methods</h3>
 <dl>
 <dt id="tinytroupe.clients.ollama_client.OllamaClient.get_models"><code class="name flex">
@@ -752,32 +692,15 @@ def send_message(
     return None</code></pre>
 </details>
 </dd>
-<dt id="tinytroupe.clients.ollama_client.OllamaClient.set_api_cache"><code class="name flex">
-<span>def <span class="ident">set_api_cache</span></span>(<span>self, cache_api_calls, cache_file_name=None)</span>
-</code></dt>
-<dd>
-<div class="desc"><p>Enables or disables the caching of API calls.</p>
-<p>Args:
-cache_file_name (str): The name of the file to use for caching API calls.</p></div>
-<details class="source">
-<summary>
-<span>Expand source code</span>
-</summary>
-<pre><code class="python">def set_api_cache(self, cache_api_calls, cache_file_name=None):
-    &#34;&#34;&#34;
-    Enables or disables the caching of API calls.
-
-    Args:
-    cache_file_name (str): The name of the file to use for caching API calls.
-    &#34;&#34;&#34;
-    self.cache_api_calls = cache_api_calls
-    self.cache_file_name = cache_file_name
-    if self.cache_api_calls:
-        # load the cache, if any
-        self.api_cache = self._load_cache()</code></pre>
-</details>
-</dd>
 </dl>
+<h3>Inherited members</h3>
+<ul class="hlist">
+<li><code><b><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></b></code>:
+<ul class="hlist">
+<li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache">set_api_cache</a></code></li>
+</ul>
+</li>
+</ul>
 </dd>
 </dl>
 </section>
@@ -800,7 +723,6 @@ cache_file_name (str): The name of the file to use for caching API calls.</p></d
 <ul class="">
 <li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.get_models" href="#tinytroupe.clients.ollama_client.OllamaClient.get_models">get_models</a></code></li>
 <li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.send_message" href="#tinytroupe.clients.ollama_client.OllamaClient.send_message">send_message</a></code></li>
-<li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.set_api_cache" href="#tinytroupe.clients.ollama_client.OllamaClient.set_api_cache">set_api_cache</a></code></li>
 </ul>
 </li>
 </ul>

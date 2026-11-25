@@ -80,6 +80,7 @@ class ResultsReporter:
             include_agent_summaries: Whether to include agent mini-bios in the report.
             consolidate_responses: Whether to consolidate all responses into a single report.
             requirements: Formatting or content requirements for the report.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -132,6 +133,7 @@ class ResultsReporter:
             last_n: Number of last interactions to include.
             max_content_length: Maximum content length for interactions.
             requirements: Formatting or content requirements for the report.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -173,6 +175,7 @@ class ResultsReporter:
             data: Raw text, dictionary, or list of dictionaries to format.
             report_title: Title for the generated report.
             requirements: Formatting or content requirements for the report. If None, uses simple formatting.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -243,12 +246,13 @@ class ResultsReporter:
         &#34;&#34;&#34;Interview a single agent about the reporting task.&#34;&#34;&#34;
         if self.verbose:
             logger.debug(f&#34;Interviewing agent {agent.name} about: {reporting_task}&#34;)
+
         # Following TinyTroupe patterns - directly interact with the agent
         prompt = f&#34;&#34;&#34;
         I need you to provide a comprehensive report based on your experiences and observations.
-        
+
         Reporting task: {reporting_task}
-        
+
         Please provide detailed insights, specific examples, and key findings from your perspective.
         Focus on what you&#39;ve learned, observed, and experienced during the simulation.
         &#34;&#34;&#34;
@@ -317,6 +321,7 @@ class ResultsReporter:
             if include_summaries:
                 agent_info[&#34;bio&#34;] = data[&#34;agent&#34;].minibio(extended=False)
             agents_data.append(agent_info)
+
         # Generate report using LLM
         return self._generate_report_with_llm(
             title=title,
@@ -350,20 +355,20 @@ class ResultsReporter:
             system_prompt += &#34; You specialize in synthesizing interview responses from multiple agents.&#34;
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a comprehensive report based on agent interviews such that it fulfills the 
+            Create a comprehensive report based on agent interviews such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Report Details
             - **Reporting Task:** {data[&#39;reporting_task&#39;]}
             - **Number of Agents Interviewed:** {len(data[&#39;agents_data&#39;])}
             - **Generated on:** {self._get_timestamp()}
-            
+
             ## Agent Responses
             {json.dumps(data[&#39;agents_data&#39;], indent=2)}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
@@ -372,27 +377,28 @@ class ResultsReporter:
             - For each agent, include their bio if provided
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements}
             &#34;&#34;&#34;
+
         elif report_type == &#34;interactions&#34;:
             system_prompt += &#34; You specialize in analyzing and presenting agent interaction histories.&#34;
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a report analyzing agent interactions from a simulation such that it fulfills the 
+            Create a report analyzing agent interactions from a simulation such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Report Details
             - **Number of Agents Analyzed:** {len(data[&#39;agents_data&#39;])}
             - **Generated on:** {self._get_timestamp()}
-            
+
             ## Agent Interaction Data
             {json.dumps(data[&#39;agents_data&#39;], indent=2)}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
@@ -401,10 +407,11 @@ class ResultsReporter:
             - For each agent, include their bio if provided
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements}
             &#34;&#34;&#34;
+
         elif report_type == &#34;custom_data&#34;:
             # Handle arbitrary data without assuming any structure
             if isinstance(data, str):
@@ -412,27 +419,28 @@ class ResultsReporter:
             else:
                 # For any other type, convert to JSON for a clean representation
                 data_representation = json.dumps(data, indent=2)
+
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a well-structured Markdown report based on the provided data such that it fulfills the 
+            Create a well-structured Markdown report based on the provided data such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Generated on
             {self._get_timestamp()}
-            
+
             ## Data to Format
             {data_representation}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
             - Make sure all important details are included. This is not a summary, but a detailed report, so you never remove information, you just make it more readable
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements if requirements else &#34;Use your best judgment to create a clear, informative report that presents the data in an organized and readable manner.&#34;}
             &#34;&#34;&#34;
@@ -524,6 +532,7 @@ class ResultsReporter:
             include_agent_summaries: Whether to include agent mini-bios in the report.
             consolidate_responses: Whether to consolidate all responses into a single report.
             requirements: Formatting or content requirements for the report.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -576,6 +585,7 @@ class ResultsReporter:
             last_n: Number of last interactions to include.
             max_content_length: Maximum content length for interactions.
             requirements: Formatting or content requirements for the report.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -617,6 +627,7 @@ class ResultsReporter:
             data: Raw text, dictionary, or list of dictionaries to format.
             report_title: Title for the generated report.
             requirements: Formatting or content requirements for the report. If None, uses simple formatting.
+
         Returns:
             str: The generated Markdown report.
         &#34;&#34;&#34;
@@ -687,12 +698,13 @@ class ResultsReporter:
         &#34;&#34;&#34;Interview a single agent about the reporting task.&#34;&#34;&#34;
         if self.verbose:
             logger.debug(f&#34;Interviewing agent {agent.name} about: {reporting_task}&#34;)
+
         # Following TinyTroupe patterns - directly interact with the agent
         prompt = f&#34;&#34;&#34;
         I need you to provide a comprehensive report based on your experiences and observations.
-        
+
         Reporting task: {reporting_task}
-        
+
         Please provide detailed insights, specific examples, and key findings from your perspective.
         Focus on what you&#39;ve learned, observed, and experienced during the simulation.
         &#34;&#34;&#34;
@@ -761,6 +773,7 @@ class ResultsReporter:
             if include_summaries:
                 agent_info[&#34;bio&#34;] = data[&#34;agent&#34;].minibio(extended=False)
             agents_data.append(agent_info)
+
         # Generate report using LLM
         return self._generate_report_with_llm(
             title=title,
@@ -794,20 +807,20 @@ class ResultsReporter:
             system_prompt += &#34; You specialize in synthesizing interview responses from multiple agents.&#34;
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a comprehensive report based on agent interviews such that it fulfills the 
+            Create a comprehensive report based on agent interviews such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Report Details
             - **Reporting Task:** {data[&#39;reporting_task&#39;]}
             - **Number of Agents Interviewed:** {len(data[&#39;agents_data&#39;])}
             - **Generated on:** {self._get_timestamp()}
-            
+
             ## Agent Responses
             {json.dumps(data[&#39;agents_data&#39;], indent=2)}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
@@ -816,27 +829,28 @@ class ResultsReporter:
             - For each agent, include their bio if provided
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements}
             &#34;&#34;&#34;
+
         elif report_type == &#34;interactions&#34;:
             system_prompt += &#34; You specialize in analyzing and presenting agent interaction histories.&#34;
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a report analyzing agent interactions from a simulation such that it fulfills the 
+            Create a report analyzing agent interactions from a simulation such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Report Details
             - **Number of Agents Analyzed:** {len(data[&#39;agents_data&#39;])}
             - **Generated on:** {self._get_timestamp()}
-            
+
             ## Agent Interaction Data
             {json.dumps(data[&#39;agents_data&#39;], indent=2)}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
@@ -845,10 +859,11 @@ class ResultsReporter:
             - For each agent, include their bio if provided
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements}
             &#34;&#34;&#34;
+
         elif report_type == &#34;custom_data&#34;:
             # Handle arbitrary data without assuming any structure
             if isinstance(data, str):
@@ -856,27 +871,28 @@ class ResultsReporter:
             else:
                 # For any other type, convert to JSON for a clean representation
                 data_representation = json.dumps(data, indent=2)
+
             user_prompt = f&#34;&#34;&#34;
             ## Task
-            Create a well-structured Markdown report based on the provided data such that it fulfills the 
+            Create a well-structured Markdown report based on the provided data such that it fulfills the
             specified requirements below.
-            
+
             ## Report Title
             {title}
-            
+
             ## Generated on
             {self._get_timestamp()}
-            
+
             ## Data to Format
             {data_representation}
-            
+
             ## Instructions
             - Start with the title as a level-1 header
             - Write a direct, clear report, but do not simplify or summarize the information
             - Make sure all important details are included. This is not a summary, but a detailed report, so you never remove information, you just make it more readable
             - Use proper Markdown formatting throughout
             - Follow the requirements given next, which can also override any of these rules
-            
+
             ## Requirements
             {requirements if requirements else &#34;Use your best judgment to create a clear, informative report that presents the data in an organized and readable manner.&#34;}
             &#34;&#34;&#34;
@@ -920,6 +936,7 @@ class ResultsReporter:
 <pre><code class="python">def display_report(self, report: str = None):
     &#34;&#34;&#34;
     Display a report on the console with rich formatting.
+
     Args:
         report: The report to display. If None, uses the last generated report.
     &#34;&#34;&#34;
@@ -982,6 +999,7 @@ class ResultsReporter:
         include_agent_summaries: Whether to include agent mini-bios in the report.
         consolidate_responses: Whether to consolidate all responses into a single report.
         requirements: Formatting or content requirements for the report.
+
     Returns:
         str: The generated Markdown report.
     &#34;&#34;&#34;
@@ -1050,6 +1068,7 @@ class ResultsReporter:
         data: Raw text, dictionary, or list of dictionaries to format.
         report_title: Title for the generated report.
         requirements: Formatting or content requirements for the report. If None, uses simple formatting.
+
     Returns:
         str: The generated Markdown report.
     &#34;&#34;&#34;
@@ -1115,6 +1134,7 @@ class ResultsReporter:
         last_n: Number of last interactions to include.
         max_content_length: Maximum content length for interactions.
         requirements: Formatting or content requirements for the report.
+
     Returns:
         str: The generated Markdown report.
     &#34;&#34;&#34;

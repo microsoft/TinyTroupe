@@ -33,6 +33,8 @@ class TinyPersonValidator:
         This method sends a series of questions to the TinyPerson instance to validate its responses using OpenAI's LLM.
         The method returns a float value representing the confidence score of the validation process.
         If the validation process fails, the method returns None.
+        The evaluator receives the remaining ten-round interview budget privately;
+        exhaustion never substitutes a score for an incomplete assessment.
 
         Args:
             person (TinyPerson): The TinyPerson instance to be validated.
@@ -46,13 +48,21 @@ class TinyPersonValidator:
         """
         # Initiating the current messages
         current_messages = []
+        max_iterations = 10
+        cur_iteration = 0
+        prompt_values = {
+            "expectations": expectations,
+            "max_question_rounds": max_iterations,
+            "remaining_question_rounds": max_iterations,
+            "final_assessment": False,
+        }
         
         # Generating the prompt to check the person
         check_person_prompt_template_path = os.path.join(os.path.dirname(__file__), 'prompts/check_person.mustache')
         with open(check_person_prompt_template_path, 'r', encoding='utf-8', errors='replace') as f:
             check_agent_prompt_template = f.read()
         
-        system_prompt = chevron.render(check_agent_prompt_template, {"expectations": expectations})
+        system_prompt = chevron.render(check_agent_prompt_template, prompt_values)
 
         # use dedent
         import textwrap
@@ -81,8 +91,6 @@ class TinyPersonValidator:
 
         message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
-        max_iterations = 10  # Limit the number of iterations to prevent infinite loops
-        cur_iteration = 0
         while cur_iteration < max_iterations and message is not None and not message.is_complete:
             cur_iteration += 1
             
@@ -106,6 +114,13 @@ class TinyPersonValidator:
 
                 # Appending the responses to the current conversation and checking the next message
                 current_messages.append({"role": "user", "content": responses})
+                prompt_values.update(
+                    remaining_question_rounds=max_iterations - cur_iteration,
+                    final_assessment=cur_iteration == max_iterations,
+                )
+                current_messages[0]["content"] = chevron.render(
+                    check_agent_prompt_template, prompt_values,
+                )
                 message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
             else:
                 # If no questions but not complete, something went wrong

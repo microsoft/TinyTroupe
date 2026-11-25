@@ -10,6 +10,50 @@ sys.path.insert(0, '../../tinytroupe/')
 from tinytroupe.utils import name_or_empty, extract_json, repeat_on_error
 from testing_utils import *
 from tinytroupe.utils.llm import llm
+from tinytroupe.utils.json import JsonSerializableRegistry
+
+
+@pytest.mark.core
+def test_duplicate_removal_accepts_nested_json_values():
+    """Nested lists in dictionaries must not require hashing or change value identity."""
+    from tinytroupe.utils.json import remove_duplicate_items
+
+    item = {"observations": ["A", {"details": ["B"]}]}
+    values = [item, {"observations": ["A", {"details": ["B"]}]}, ["C"], ["C"], "D", "D"]
+    result = remove_duplicate_items(values)
+    assert result == [item, ["C"], "D"]
+    assert result[0] is item
+    assert len(values) == 6
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("remove_duplicates", [False, True])
+def test_nested_persona_merge_preserves_inputs_and_duplicate_policy(remove_duplicates):
+    """Fragment merging must leave inputs untouched and honor the nested merge policy."""
+    import copy
+    from tinytroupe.utils.json import merge_dicts
+
+    current = {"beliefs": [{"observations": ["A"]}], "preferences": {"likes": ["B"]}}
+    additions = {"beliefs": [{"observations": ["A"]}], "preferences": {"likes": ["B", "C"]}}
+    before_current, before_additions = copy.deepcopy(current), copy.deepcopy(additions)
+    result = merge_dicts(current, additions, remove_duplicates=remove_duplicates)
+    assert current == before_current and additions == before_additions
+    assert result["beliefs"] == ([{"observations": ["A"]}] if remove_duplicates
+                                else [{"observations": ["A"]}, {"observations": ["A"]}])
+    assert result["preferences"]["likes"] == (["B", "C"] if remove_duplicates else ["B", "B", "C"])
+
+
+@pytest.mark.core
+def test_failed_persona_merge_does_not_partially_mutate_lists():
+    """A later field conflict must not append earlier fragment values to the original."""
+    import copy
+    from tinytroupe.utils.json import merge_dicts
+
+    current = {"preferences": {"likes": ["A"]}, "beliefs": {"status": "Child"}}
+    before = copy.deepcopy(current)
+    with pytest.raises(TypeError, match="beliefs"):
+        merge_dicts(current, {"preferences": {"likes": ["B"]}, "beliefs": ["Parent"]})
+    assert current == before
 
 @pytest.mark.core
 def test_extract_json():
@@ -90,8 +134,40 @@ def test_repeat_on_error():
     assert dummy_function.call_count == 1
 
 
-# TODO
-#def test_json_serializer():
+@pytest.mark.core
+@pytest.mark.parametrize("type_field", ["type", "json_serializable_class_name"])
+@pytest.mark.parametrize("data_type", ["stimulus", "action", None, ["event"], {"kind": "event"}])
+def test_json_registry_preserves_data_type_fields(monkeypatch, type_field, data_type):
+    """Data discriminators are not registered-object tags, even inside lists."""
+    monkeypatch.setattr(JsonSerializableRegistry, "class_mapping",
+                        JsonSerializableRegistry.class_mapping.copy())
+
+    class Container(JsonSerializableRegistry):
+        pass
+
+    class Child(JsonSerializableRegistry):
+        pass
+
+    event = {type_field: data_type, "content": {"value": "Retain this fact."}}
+    child = Child()
+    child.value = "Registered nested object"
+    original = Container()
+    original.event = event
+    original.items = [event, child]
+    original.child = child
+
+    restored = Container.from_json(
+        original.to_json(serialization_type_field_name=type_field),
+        serialization_type_field_name=type_field,
+    )
+
+    assert restored.event == event
+    assert restored.items[0] == event
+    assert restored.event is not event
+    assert restored.items[0] is not event
+    assert isinstance(restored.child, Child)
+    assert isinstance(restored.items[1], Child)
+    assert restored.child.value == restored.items[1].value == child.value
 
 
 def test_llm_decorator():

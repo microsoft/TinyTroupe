@@ -41,34 +41,34 @@ class InterventionBatch:
     &#34;&#34;&#34;
     A wrapper around multiple Intervention instances that allows chaining set_* methods.
     &#34;&#34;&#34;
-    
+
     def __init__(self, interventions):
         self.interventions = interventions
-    
+
     def __iter__(self):
         &#34;&#34;&#34;Makes the batch iterable and compatible with list()&#34;&#34;&#34;
         return iter(self.interventions)
-        
+
     def set_textual_precondition(self, text):
         for intervention in self.interventions:
             intervention.set_textual_precondition(text)
         return self
-        
+
     def set_functional_precondition(self, func):
         for intervention in self.interventions:
             intervention.set_functional_precondition(func)
         return self
-        
+
     def set_effect(self, effect_func):
         for intervention in self.interventions:
             intervention.set_effect(effect_func)
         return self
-        
+
     def set_propositional_precondition(self, proposition, threshold=None):
         for intervention in self.interventions:
             intervention.set_propositional_precondition(proposition, threshold)
         return self
-        
+
     def as_list(self):
         &#34;&#34;&#34;Return the list of individual interventions.&#34;&#34;&#34;
         return self.interventions
@@ -76,7 +76,7 @@ class InterventionBatch:
 
 class Intervention:
 
-    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]], 
+    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]],
                  first_n:int=DEFAULT_FIRST_N, last_n:int=DEFAULT_LAST_N,
                  name: str = None):
         &#34;&#34;&#34;
@@ -88,9 +88,9 @@ class Intervention:
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
         &#34;&#34;&#34;
-        
+
         self.targets = targets
-        
+
         # initialize the possible preconditions
         self.text_precondition = None
         self.precondition_func = None
@@ -107,7 +107,7 @@ class Intervention:
             self.name = self.name = f&#34;Intervention {utils.fresh_id(self.__class__.__name__)}&#34;
         else:
             self.name = name
-        
+
         # the most recent precondition proposition used to check the precondition
         self._last_text_precondition_proposition = None
         self._last_functional_precondition_check = None
@@ -119,29 +119,29 @@ class Intervention:
 
     ################################################################################################
     # Intervention flow
-    ################################################################################################     
+    ################################################################################################
     @classmethod
     def create_for_each(cls, targets, first_n=DEFAULT_FIRST_N, last_n=DEFAULT_LAST_N, name=None):
         &#34;&#34;&#34;
         Create separate interventions for each target in the list.
-        
+
         Args:
             targets (list): List of targets (TinyPerson or TinyWorld instances)
             first_n (int): the number of first interactions to consider in the context
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
-            
+
         Returns:
             InterventionBatch: A wrapper that allows chaining set_* methods that will apply to all interventions
         &#34;&#34;&#34;
         if not isinstance(targets, list):
             targets = [targets]
-            
-        interventions = [cls(target, first_n=first_n, last_n=last_n, 
-                            name=f&#34;{name}_{i}&#34; if name else None) 
+
+        interventions = [cls(target, first_n=first_n, last_n=last_n,
+                            name=f&#34;{name}_{i}&#34; if name else None)
                         for i, target in enumerate(targets)]
         return InterventionBatch(interventions)
-    
+
     def __call__(self):
         &#34;&#34;&#34;
         Execute the intervention.
@@ -164,7 +164,7 @@ class Intervention:
             self.apply_effect()
             logger.debug(f&#34;Precondition was true, intervention effect was applied.&#34;)
             return True
-        
+
         logger.debug(f&#34;Precondition was false, intervention effect was not applied.&#34;)
         return False
 
@@ -180,7 +180,7 @@ class Intervention:
             llm_precondition_check = self._last_text_precondition_proposition.check()
         else:
             llm_precondition_check = True
-        
+
         #
         # Functional precondition
         #
@@ -188,7 +188,7 @@ class Intervention:
             self._last_functional_precondition_check = self.precondition_func(self.targets)
         else:
             self._last_functional_precondition_check = True # default to True if no functional precondition is set
-        
+
         #
         # Propositional precondition
         #
@@ -207,11 +207,11 @@ class Intervention:
 
     def apply_effect(self):
         &#34;&#34;&#34;
-        Apply the intervention&#39;s effects. This won&#39;t check the precondition, 
+        Apply the intervention&#39;s effects. This won&#39;t check the precondition,
         so it should be called after check_precondition.
         &#34;&#34;&#34;
         self.effect_func(self.targets)
-    
+
 
     ################################################################################################
     # Pre and post conditions
@@ -226,18 +226,18 @@ class Intervention:
         &#34;&#34;&#34;
         self.text_precondition = text
         return self # for chaining
-    
+
     def set_functional_precondition(self, func):
         &#34;&#34;&#34;
         Set a precondition as a function, to be evaluated by the code.
 
         Args:
-            func (function): the function of the precondition. 
+            func (function): the function of the precondition.
               Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a list). Must return a boolean.
         &#34;&#34;&#34;
         self.precondition_func = func
         return self # for chaining
-    
+
     def set_effect(self, effect_func):
         &#34;&#34;&#34;
         Set the effect of the intervention.
@@ -247,13 +247,13 @@ class Intervention:
         &#34;&#34;&#34;
         self.effect_func = effect_func
         return self # for chaining
-    
+
     def set_propositional_precondition(self, proposition:Proposition, threshold:int=None):
         &#34;&#34;&#34;
         Set a propositional precondition using the Proposition class,
         optionally with a score threshold.
         &#34;&#34;&#34;
-        
+
         self.propositional_precondition = proposition
         self.propositional_precondition_threshold = threshold
         return self
@@ -271,15 +271,15 @@ class Intervention:
         # text precondition justification
         if self._last_text_precondition_proposition is not None:
             justification += f&#34;{self._last_text_precondition_proposition.justification} (confidence = {self._last_text_precondition_proposition.confidence})\n\n&#34;
-        
+
         # functional precondition justification
         if self.precondition_func is not None:
             if self._last_functional_precondition_check == True:
                 justification += f&#34;Functional precondition was met.\n\n&#34;
-            
+
             else:
                 justification += &#34;Preconditions do not appear to be met.\n\n&#34;
-        
+
         # propositional precondition justification
         if self.propositional_precondition is not None:
             if self._last_propositional_precondition_check == True:
@@ -324,7 +324,7 @@ class Intervention:
 </summary>
 <pre><code class="python">class Intervention:
 
-    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]], 
+    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]],
                  first_n:int=DEFAULT_FIRST_N, last_n:int=DEFAULT_LAST_N,
                  name: str = None):
         &#34;&#34;&#34;
@@ -336,9 +336,9 @@ class Intervention:
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
         &#34;&#34;&#34;
-        
+
         self.targets = targets
-        
+
         # initialize the possible preconditions
         self.text_precondition = None
         self.precondition_func = None
@@ -355,7 +355,7 @@ class Intervention:
             self.name = self.name = f&#34;Intervention {utils.fresh_id(self.__class__.__name__)}&#34;
         else:
             self.name = name
-        
+
         # the most recent precondition proposition used to check the precondition
         self._last_text_precondition_proposition = None
         self._last_functional_precondition_check = None
@@ -367,29 +367,29 @@ class Intervention:
 
     ################################################################################################
     # Intervention flow
-    ################################################################################################     
+    ################################################################################################
     @classmethod
     def create_for_each(cls, targets, first_n=DEFAULT_FIRST_N, last_n=DEFAULT_LAST_N, name=None):
         &#34;&#34;&#34;
         Create separate interventions for each target in the list.
-        
+
         Args:
             targets (list): List of targets (TinyPerson or TinyWorld instances)
             first_n (int): the number of first interactions to consider in the context
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
-            
+
         Returns:
             InterventionBatch: A wrapper that allows chaining set_* methods that will apply to all interventions
         &#34;&#34;&#34;
         if not isinstance(targets, list):
             targets = [targets]
-            
-        interventions = [cls(target, first_n=first_n, last_n=last_n, 
-                            name=f&#34;{name}_{i}&#34; if name else None) 
+
+        interventions = [cls(target, first_n=first_n, last_n=last_n,
+                            name=f&#34;{name}_{i}&#34; if name else None)
                         for i, target in enumerate(targets)]
         return InterventionBatch(interventions)
-    
+
     def __call__(self):
         &#34;&#34;&#34;
         Execute the intervention.
@@ -412,7 +412,7 @@ class Intervention:
             self.apply_effect()
             logger.debug(f&#34;Precondition was true, intervention effect was applied.&#34;)
             return True
-        
+
         logger.debug(f&#34;Precondition was false, intervention effect was not applied.&#34;)
         return False
 
@@ -428,7 +428,7 @@ class Intervention:
             llm_precondition_check = self._last_text_precondition_proposition.check()
         else:
             llm_precondition_check = True
-        
+
         #
         # Functional precondition
         #
@@ -436,7 +436,7 @@ class Intervention:
             self._last_functional_precondition_check = self.precondition_func(self.targets)
         else:
             self._last_functional_precondition_check = True # default to True if no functional precondition is set
-        
+
         #
         # Propositional precondition
         #
@@ -455,11 +455,11 @@ class Intervention:
 
     def apply_effect(self):
         &#34;&#34;&#34;
-        Apply the intervention&#39;s effects. This won&#39;t check the precondition, 
+        Apply the intervention&#39;s effects. This won&#39;t check the precondition,
         so it should be called after check_precondition.
         &#34;&#34;&#34;
         self.effect_func(self.targets)
-    
+
 
     ################################################################################################
     # Pre and post conditions
@@ -474,18 +474,18 @@ class Intervention:
         &#34;&#34;&#34;
         self.text_precondition = text
         return self # for chaining
-    
+
     def set_functional_precondition(self, func):
         &#34;&#34;&#34;
         Set a precondition as a function, to be evaluated by the code.
 
         Args:
-            func (function): the function of the precondition. 
+            func (function): the function of the precondition.
               Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a list). Must return a boolean.
         &#34;&#34;&#34;
         self.precondition_func = func
         return self # for chaining
-    
+
     def set_effect(self, effect_func):
         &#34;&#34;&#34;
         Set the effect of the intervention.
@@ -495,13 +495,13 @@ class Intervention:
         &#34;&#34;&#34;
         self.effect_func = effect_func
         return self # for chaining
-    
+
     def set_propositional_precondition(self, proposition:Proposition, threshold:int=None):
         &#34;&#34;&#34;
         Set a propositional precondition using the Proposition class,
         optionally with a score threshold.
         &#34;&#34;&#34;
-        
+
         self.propositional_precondition = proposition
         self.propositional_precondition_threshold = threshold
         return self
@@ -519,15 +519,15 @@ class Intervention:
         # text precondition justification
         if self._last_text_precondition_proposition is not None:
             justification += f&#34;{self._last_text_precondition_proposition.justification} (confidence = {self._last_text_precondition_proposition.confidence})\n\n&#34;
-        
+
         # functional precondition justification
         if self.precondition_func is not None:
             if self._last_functional_precondition_check == True:
                 justification += f&#34;Functional precondition was met.\n\n&#34;
-            
+
             else:
                 justification += &#34;Preconditions do not appear to be met.\n\n&#34;
-        
+
         # propositional precondition justification
         if self.propositional_precondition is not None:
             if self._last_propositional_precondition_check == True:
@@ -570,21 +570,21 @@ class Intervention:
 def create_for_each(cls, targets, first_n=DEFAULT_FIRST_N, last_n=DEFAULT_LAST_N, name=None):
     &#34;&#34;&#34;
     Create separate interventions for each target in the list.
-    
+
     Args:
         targets (list): List of targets (TinyPerson or TinyWorld instances)
         first_n (int): the number of first interactions to consider in the context
         last_n (int): the number of last interactions (most recent) to consider in the context
         name (str): the name of the intervention
-        
+
     Returns:
         InterventionBatch: A wrapper that allows chaining set_* methods that will apply to all interventions
     &#34;&#34;&#34;
     if not isinstance(targets, list):
         targets = [targets]
-        
-    interventions = [cls(target, first_n=first_n, last_n=last_n, 
-                        name=f&#34;{name}_{i}&#34; if name else None) 
+
+    interventions = [cls(target, first_n=first_n, last_n=last_n,
+                        name=f&#34;{name}_{i}&#34; if name else None)
                     for i, target in enumerate(targets)]
     return InterventionBatch(interventions)</code></pre>
 </details>
@@ -604,7 +604,7 @@ so it should be called after check_precondition.</p></div>
 </summary>
 <pre><code class="python">def apply_effect(self):
     &#34;&#34;&#34;
-    Apply the intervention&#39;s effects. This won&#39;t check the precondition, 
+    Apply the intervention&#39;s effects. This won&#39;t check the precondition,
     so it should be called after check_precondition.
     &#34;&#34;&#34;
     self.effect_func(self.targets)</code></pre>
@@ -631,7 +631,7 @@ so it should be called after check_precondition.</p></div>
         llm_precondition_check = self._last_text_precondition_proposition.check()
     else:
         llm_precondition_check = True
-    
+
     #
     # Functional precondition
     #
@@ -639,7 +639,7 @@ so it should be called after check_precondition.</p></div>
         self._last_functional_precondition_check = self.precondition_func(self.targets)
     else:
         self._last_functional_precondition_check = True # default to True if no functional precondition is set
-    
+
     #
     # Propositional precondition
     #
@@ -684,7 +684,7 @@ This is the simplest method to run the intervention.</p>
         self.apply_effect()
         logger.debug(f&#34;Precondition was true, intervention effect was applied.&#34;)
         return True
-    
+
     logger.debug(f&#34;Precondition was false, intervention effect was not applied.&#34;)
     return False</code></pre>
 </details>
@@ -707,15 +707,15 @@ This is the simplest method to run the intervention.</p>
     # text precondition justification
     if self._last_text_precondition_proposition is not None:
         justification += f&#34;{self._last_text_precondition_proposition.justification} (confidence = {self._last_text_precondition_proposition.confidence})\n\n&#34;
-    
+
     # functional precondition justification
     if self.precondition_func is not None:
         if self._last_functional_precondition_check == True:
             justification += f&#34;Functional precondition was met.\n\n&#34;
-        
+
         else:
             justification += &#34;Preconditions do not appear to be met.\n\n&#34;
-    
+
     # propositional precondition justification
     if self.propositional_precondition is not None:
         if self._last_propositional_precondition_check == True:
@@ -773,7 +773,7 @@ Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a
     Set a precondition as a function, to be evaluated by the code.
 
     Args:
-        func (function): the function of the precondition. 
+        func (function): the function of the precondition.
           Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a list). Must return a boolean.
     &#34;&#34;&#34;
     self.precondition_func = func
@@ -795,7 +795,7 @@ optionally with a score threshold.</p></div>
     Set a propositional precondition using the Proposition class,
     optionally with a score threshold.
     &#34;&#34;&#34;
-    
+
     self.propositional_precondition = proposition
     self.propositional_precondition_threshold = threshold
     return self</code></pre>
@@ -842,34 +842,34 @@ optionally with a score threshold.</p></div>
     &#34;&#34;&#34;
     A wrapper around multiple Intervention instances that allows chaining set_* methods.
     &#34;&#34;&#34;
-    
+
     def __init__(self, interventions):
         self.interventions = interventions
-    
+
     def __iter__(self):
         &#34;&#34;&#34;Makes the batch iterable and compatible with list()&#34;&#34;&#34;
         return iter(self.interventions)
-        
+
     def set_textual_precondition(self, text):
         for intervention in self.interventions:
             intervention.set_textual_precondition(text)
         return self
-        
+
     def set_functional_precondition(self, func):
         for intervention in self.interventions:
             intervention.set_functional_precondition(func)
         return self
-        
+
     def set_effect(self, effect_func):
         for intervention in self.interventions:
             intervention.set_effect(effect_func)
         return self
-        
+
     def set_propositional_precondition(self, proposition, threshold=None):
         for intervention in self.interventions:
             intervention.set_propositional_precondition(proposition, threshold)
         return self
-        
+
     def as_list(self):
         &#34;&#34;&#34;Return the list of individual interventions.&#34;&#34;&#34;
         return self.interventions</code></pre>

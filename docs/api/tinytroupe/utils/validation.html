@@ -26,7 +26,7 @@
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">import json 
+<pre><code class="python">import json
 import sys
 import unicodedata
 
@@ -46,10 +46,10 @@ def check_valid_fields(obj: dict, valid_fields: list) -&gt; None:
 
 def sanitize_raw_string(value: str) -&gt; str:
     &#34;&#34;&#34;
-    Sanitizes the specified string by: 
+    Sanitizes the specified string by:
       - removing any invalid characters.
       - ensuring it is not longer than the maximum Python string length.
-    
+
     This is for an abundance of caution with security, to avoid any potential issues with the string.
     &#34;&#34;&#34;
 
@@ -161,10 +161,10 @@ def to_pydantic_or_sanitized_dict(value: dict, model: BaseModel=None) -&gt; dict
 </summary>
 <pre><code class="python">def sanitize_raw_string(value: str) -&gt; str:
     &#34;&#34;&#34;
-    Sanitizes the specified string by: 
+    Sanitizes the specified string by:
       - removing any invalid characters.
       - ensuring it is not longer than the maximum Python string length.
-    
+
     This is for an abundance of caution with security, to avoid any potential issues with the string.
     &#34;&#34;&#34;
 

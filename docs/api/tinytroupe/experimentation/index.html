@@ -143,11 +143,11 @@ returned as-is.</dd>
         if random.Random(self.random_seed).random() &lt; 0.5:
             self.choices[i] = (0, 1)
             return a, b
-            
+
         else:
             self.choices[i] = (1, 0)
             return b, a
-    
+
     def derandomize(self, i, a, b):
         &#34;&#34;&#34;
         De-randomize the choices for item i, and return the choices.
@@ -163,10 +163,10 @@ returned as-is.</dd>
             return b, a
         else:
             raise Exception(f&#34;No randomization found for item {i}&#34;)
-    
+
     def derandomize_name(self, i, blind_name):
         &#34;&#34;&#34;
-        Decode the choice made by the user, and return the choice. 
+        Decode the choice made by the user, and return the choice.
 
         Args:
             i (int): index of the item
@@ -184,7 +184,7 @@ returned as-is.</dd>
                 return blind_name
             else:
                 raise Exception(f&#34;Choice &#39;{blind_name}&#39; not recognized&#34;)
-            
+
         elif self.choices[i] == (1, 0):
             # yes, it was randomized, so return the opposite choice
             if blind_name == self.blind_name_a:
@@ -253,7 +253,7 @@ returned as-is.</dd>
 </summary>
 <pre><code class="python">def derandomize_name(self, i, blind_name):
     &#34;&#34;&#34;
-    Decode the choice made by the user, and return the choice. 
+    Decode the choice made by the user, and return the choice.
 
     Args:
         i (int): index of the item
@@ -271,7 +271,7 @@ returned as-is.</dd>
             return blind_name
         else:
             raise Exception(f&#34;Choice &#39;{blind_name}&#39; not recognized&#34;)
-        
+
     elif self.choices[i] == (1, 0):
         # yes, it was randomized, so return the opposite choice
         if blind_name == self.blind_name_a:
@@ -321,7 +321,7 @@ de-randomize later.</p>
     if random.Random(self.random_seed).random() &lt; 0.5:
         self.choices[i] = (0, 1)
         return a, b
-        
+
     else:
         self.choices[i] = (1, 0)
         return b, a</code></pre>
@@ -366,7 +366,7 @@ de-randomize later.</p>
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name] = {}
             self._save_config()
-    
+
     def activate_next_experiment(self):
         &#34;&#34;&#34;
         Activate the next experiment in the list.
@@ -375,20 +375,20 @@ de-randomize later.</p>
             experiments = list(self.experiment_config[&#34;experiments&#34;].keys())
             if not experiments:
                 raise ValueError(&#34;No experiments available to activate.&#34;)
-            
+
             # Initialize finished_experiments if it doesn&#39;t exist
             if &#34;finished_experiments&#34; not in self.experiment_config:
                 self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
             current_experiment = self.experiment_config.get(&#34;active_experiment&#34;)
             if current_experiment:
                 # Auto-finish current experiment if not already finished
                 if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
                     self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
-                
+
                 current_index = experiments.index(current_experiment)
                 next_index = current_index + 1
-                
+
                 # Find the next unfinished experiment
                 while next_index &lt; len(experiments):
                     next_experiment = experiments[next_index]
@@ -396,7 +396,7 @@ de-randomize later.</p>
                         self.experiment_config[&#34;active_experiment&#34;] = next_experiment
                         break
                     next_index += 1
-                
+
                 # If we didn&#39;t find an unfinished experiment, mark all as finished
                 if next_index &gt;= len(experiments):
                     self.experiment_config[&#34;active_experiment&#34;] = None
@@ -411,9 +411,9 @@ de-randomize later.</p>
                     # If all experiments are finished
                     self.experiment_config[&#34;active_experiment&#34;] = None
                     self.experiment_config[&#34;finished_all_experiments&#34;] = True
-            
+
             self._save_config()
-        
+
         else:
             logger.info(&#34;All experiments have been finished. No more experiments to activate.&#34;)
 
@@ -426,7 +426,7 @@ de-randomize later.</p>
         &#34;&#34;&#34;
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         self.experiment_config[&#34;active_experiment&#34;] = experiment_name
         self.experiment_config[&#34;finished_all_experiments&#34;] = False
         self._save_config()
@@ -473,20 +473,20 @@ de-randomize later.</p>
             experiment_name = self.get_active_experiment()
             if experiment_name is None:
                 raise ValueError(&#34;No active experiment exists to add results to.&#34;)
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         if &#34;results&#34; not in self.experiment_config[&#34;experiments&#34;][experiment_name]:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = {}
-        
+
         if merge:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = \
                 merge_dicts(self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;], results, remove_duplicates=False)
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;].update(results)
         self._save_config()
-    
+
     def get_experiment_results(self, experiment_name: str = None):
         &#34;&#34;&#34;
         Get the results of a specific experiment or all experiments if no name is provided.
@@ -495,24 +495,24 @@ de-randomize later.</p>
             experiment_name (str): Name of the experiment. If None, returns results for all experiments.
 
         Returns:
-            dict or list: A dictionary of all experiment results if experiment_name is None, 
+            dict or list: A dictionary of all experiment results if experiment_name is None,
                           otherwise a list of results for the specified experiment.
         &#34;&#34;&#34;
         if experiment_name is None:
             return {name: data.get(&#34;results&#34;, []) for name, data in self.experiment_config[&#34;experiments&#34;].items()}
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         return self.experiment_config[&#34;experiments&#34;][experiment_name].get(&#34;results&#34;, [])
-    
+
     def run_statistical_tests(self, control_experiment_name: str):
         &#34;&#34;&#34;
         Run statistical tests on the results of experiments, comparing one selected as control to the others,
         which are considered treatments.
-        
+
         Args:
-            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments 
+            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments
                 and compared to this one.
 
         Returns:
@@ -520,26 +520,26 @@ de-randomize later.</p>
         &#34;&#34;&#34;
         if not self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(&#34;No experiments available to run statistical tests.&#34;)
-        
+
         # pop control from cloned list of experiment results
         experiment_results = self.experiment_config[&#34;experiments&#34;].copy()
         control_experiment_results = {control_experiment_name: experiment_results.pop(control_experiment_name, None)}
 
-        tester = StatisticalTester(control_experiment_data=control_experiment_results, 
+        tester = StatisticalTester(control_experiment_data=control_experiment_results,
                                    treatments_experiment_data=experiment_results,
                                    results_key=&#34;results&#34;)
-        
+
         results = tester.run_test()
         self.experiment_config[&#34;experiments&#34;][control_experiment_name][&#34;statistical_test_results_vs_others&#34;] = results
         self._save_config()
-        
+
         return results
-       
+
     def finish_active_experiment(self):
         &#34;&#34;&#34;
         Mark the current active experiment as finished without activating the next one.
         If this was the last unfinished experiment, mark all experiments as finished.
-        
+
         Returns:
             bool: True if an experiment was marked as finished, False if no active experiment exists.
         &#34;&#34;&#34;
@@ -547,23 +547,23 @@ de-randomize later.</p>
         if not current_experiment:
             logger.info(&#34;No active experiment to finish.&#34;)
             return False
-        
+
         if &#34;finished_experiments&#34; not in self.experiment_config:
             self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
         if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
             self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
             self.experiment_config[&#34;active_experiment&#34;] = None
             logger.info(f&#34;Experiment &#39;{current_experiment}&#39; marked as finished.&#34;)
-            
+
             # Check if all experiments are now finished
             all_experiments = set(self.experiment_config[&#34;experiments&#34;].keys())
             finished_experiments = set(self.experiment_config[&#34;finished_experiments&#34;])
-            
+
             if all_experiments.issubset(finished_experiments):
                 self.experiment_config[&#34;finished_all_experiments&#34;] = True
                 logger.info(&#34;All experiments have been finished.&#34;)
-            
+
             self._save_config()
             return True
         return False
@@ -582,7 +582,7 @@ de-randomize later.</p>
             config = self._load_config(config_file_path)
             logger.warning(f&#34;Configuration file &#39;{config_file_path}&#39; exists and was loaded successfully. If you are trying to fully rerun the experiments, delete it first.&#34;)
             return config
-        
+
         except FileNotFoundError:
             return self._create_default_config(config_file_path)
 
@@ -607,7 +607,7 @@ de-randomize later.</p>
         with open(config_file_path, &#39;r&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
             config = json.load(file)
         return config
-    
+
     def _save_config(self):
         import json
         with open(self.config_file_path, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
@@ -632,20 +632,20 @@ de-randomize later.</p>
         experiments = list(self.experiment_config[&#34;experiments&#34;].keys())
         if not experiments:
             raise ValueError(&#34;No experiments available to activate.&#34;)
-        
+
         # Initialize finished_experiments if it doesn&#39;t exist
         if &#34;finished_experiments&#34; not in self.experiment_config:
             self.experiment_config[&#34;finished_experiments&#34;] = []
-        
+
         current_experiment = self.experiment_config.get(&#34;active_experiment&#34;)
         if current_experiment:
             # Auto-finish current experiment if not already finished
             if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
                 self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
-            
+
             current_index = experiments.index(current_experiment)
             next_index = current_index + 1
-            
+
             # Find the next unfinished experiment
             while next_index &lt; len(experiments):
                 next_experiment = experiments[next_index]
@@ -653,7 +653,7 @@ de-randomize later.</p>
                     self.experiment_config[&#34;active_experiment&#34;] = next_experiment
                     break
                 next_index += 1
-            
+
             # If we didn&#39;t find an unfinished experiment, mark all as finished
             if next_index &gt;= len(experiments):
                 self.experiment_config[&#34;active_experiment&#34;] = None
@@ -668,9 +668,9 @@ de-randomize later.</p>
                 # If all experiments are finished
                 self.experiment_config[&#34;active_experiment&#34;] = None
                 self.experiment_config[&#34;finished_all_experiments&#34;] = True
-        
+
         self._save_config()
-    
+
     else:
         logger.info(&#34;All experiments have been finished. No more experiments to activate.&#34;)</code></pre>
 </details>
@@ -731,13 +731,13 @@ de-randomize later.</p>
         experiment_name = self.get_active_experiment()
         if experiment_name is None:
             raise ValueError(&#34;No active experiment exists to add results to.&#34;)
-    
+
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     if &#34;results&#34; not in self.experiment_config[&#34;experiments&#34;][experiment_name]:
         self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = {}
-    
+
     if merge:
         self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = \
             merge_dicts(self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;], results, remove_duplicates=False)
@@ -765,7 +765,7 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     &#34;&#34;&#34;
     Mark the current active experiment as finished without activating the next one.
     If this was the last unfinished experiment, mark all experiments as finished.
-    
+
     Returns:
         bool: True if an experiment was marked as finished, False if no active experiment exists.
     &#34;&#34;&#34;
@@ -773,23 +773,23 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     if not current_experiment:
         logger.info(&#34;No active experiment to finish.&#34;)
         return False
-    
+
     if &#34;finished_experiments&#34; not in self.experiment_config:
         self.experiment_config[&#34;finished_experiments&#34;] = []
-        
+
     if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
         self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
         self.experiment_config[&#34;active_experiment&#34;] = None
         logger.info(f&#34;Experiment &#39;{current_experiment}&#39; marked as finished.&#34;)
-        
+
         # Check if all experiments are now finished
         all_experiments = set(self.experiment_config[&#34;experiments&#34;].keys())
         finished_experiments = set(self.experiment_config[&#34;finished_experiments&#34;])
-        
+
         if all_experiments.issubset(finished_experiments):
             self.experiment_config[&#34;finished_all_experiments&#34;] = True
             logger.info(&#34;All experiments have been finished.&#34;)
-        
+
         self._save_config()
         return True
     return False</code></pre>
@@ -818,7 +818,7 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     &#34;&#34;&#34;
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     self.experiment_config[&#34;active_experiment&#34;] = experiment_name
     self.experiment_config[&#34;finished_all_experiments&#34;] = False
     self._save_config()</code></pre>
@@ -877,15 +877,15 @@ otherwise a list of results for the specified experiment.</dd>
         experiment_name (str): Name of the experiment. If None, returns results for all experiments.
 
     Returns:
-        dict or list: A dictionary of all experiment results if experiment_name is None, 
+        dict or list: A dictionary of all experiment results if experiment_name is None,
                       otherwise a list of results for the specified experiment.
     &#34;&#34;&#34;
     if experiment_name is None:
         return {name: data.get(&#34;results&#34;, []) for name, data in self.experiment_config[&#34;experiments&#34;].items()}
-    
+
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     return self.experiment_config[&#34;experiments&#34;][experiment_name].get(&#34;results&#34;, [])</code></pre>
 </details>
 </dd>
@@ -964,9 +964,9 @@ and compared to this one.</dd>
     &#34;&#34;&#34;
     Run statistical tests on the results of experiments, comparing one selected as control to the others,
     which are considered treatments.
-    
+
     Args:
-        control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments 
+        control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments
             and compared to this one.
 
     Returns:
@@ -974,19 +974,19 @@ and compared to this one.</dd>
     &#34;&#34;&#34;
     if not self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(&#34;No experiments available to run statistical tests.&#34;)
-    
+
     # pop control from cloned list of experiment results
     experiment_results = self.experiment_config[&#34;experiments&#34;].copy()
     control_experiment_results = {control_experiment_name: experiment_results.pop(control_experiment_name, None)}
 
-    tester = StatisticalTester(control_experiment_data=control_experiment_results, 
+    tester = StatisticalTester(control_experiment_data=control_experiment_results,
                                treatments_experiment_data=experiment_results,
                                results_key=&#34;results&#34;)
-    
+
     results = tester.run_test()
     self.experiment_config[&#34;experiments&#34;][control_experiment_name][&#34;statistical_test_results_vs_others&#34;] = results
     self._save_config()
-    
+
     return results</code></pre>
 </details>
 </dd>
@@ -994,11 +994,12 @@ and compared to this one.</dd>
 </dd>
 <dt id="tinytroupe.experimentation.Proposition"><code class="flex name class">
 <span>class <span class="ident">Proposition</span></span>
-<span>(</span><span>claim: str, target=None, include_personas: bool = False, first_n: int = None, last_n: int = None, double_check: bool = False, use_reasoning_model: bool = False, precondition_function=None)</span>
+<span>(</span><span>claim: str, target=None, include_personas: bool = False, first_n: int = None, last_n: int = None, double_check: bool = False, precondition_function=None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Define a proposition as a (textual) claim about a target, which can be a TinyWorld, a TinyPerson or several of any.
-The proposition's truth value can then either be checked as a boolean or computed as an integer score denoting the degree of truth.</p>
+The proposition's truth value can then either be checked as a boolean or computed as an integer score denoting the degree of truth.
+Evaluations use the configured <code>MODEL</code>, shared with generation and analysis.</p>
 <p>Sometimes a proposition is better used in an implicative way, i.e., as a claim that is true or false depending on the context. For example, when
 considering the latest agent action, the proposition might be applicable only to certain agent action types. To allow this,
 this class allows to define a precondition function, which effectivelly turns a proposition <code>P</code> into <code>Precondition --&gt; P</code>. This is logically equivalent to
@@ -1020,8 +1021,6 @@ this class allows to define a precondition function, which effectivelly turns a 
 <dd>the number of last interactions (most recent) to consider in the context</dd>
 <dt><strong><code>double_check</code></strong> :&ensp;<code>bool</code></dt>
 <dd>whether to ask the LLM to double check its answer. This tends to give more strict answers, but is slower and more expensive.</dd>
-<dt><strong><code>use_reasoning_model</code></strong> :&ensp;<code>bool</code></dt>
-<dd>whether to use a reasoning model to evaluate the proposition</dd>
 <dt><strong><code>precondition_function</code></strong> :&ensp;<code>function</code></dt>
 <dd>a Boolean function that indicates whether the proposition can be evaluated or not. This is useful to avoid evaluating propositions that are not relevant for the current context. If the precondition fails, the proposition is always interpreted as true (or with highest score). MUST have named arguments <code>target</code>, <code>additional_context</code>, and <code>claim_variables</code> (note: you can use a lambda for this too, e.g., <code>lambda target, additional_context, claim_variables: ...</code>).</dd>
 </dl></div>
@@ -1042,12 +1041,12 @@ this class allows to define a precondition function, which effectivelly turns a 
         first_n: int = None,
         last_n: int = None,
         double_check: bool = False,
-        use_reasoning_model: bool = False,
         precondition_function=None,
     ):
         &#34;&#34;&#34;
         Define a proposition as a (textual) claim about a target, which can be a TinyWorld, a TinyPerson or several of any.
         The proposition&#39;s truth value can then either be checked as a boolean or computed as an integer score denoting the degree of truth.
+        Evaluations use the configured `MODEL`, shared with generation and analysis.
 
         Sometimes a proposition is better used in an implicative way, i.e., as a claim that is true or false depending on the context. For example, when
         considering the latest agent action, the proposition might be applicable only to certain agent action types. To allow this,
@@ -1066,7 +1065,6 @@ this class allows to define a precondition function, which effectivelly turns a 
             first_n (int): the number of first interactions to consider in the context
             last_n (int): the number of last interactions (most recent) to consider in the context
             double_check (bool): whether to ask the LLM to double check its answer. This tends to give more strict answers, but is slower and more expensive.
-            use_reasoning_model (bool): whether to use a reasoning model to evaluate the proposition
             precondition_function (function): a Boolean function that indicates whether the proposition can be evaluated or not. This is useful to avoid evaluating propositions that are not relevant for the current context. If the precondition fails, the proposition is always interpreted as true (or with highest score). MUST have named arguments `target`, `additional_context`, and `claim_variables` (note: you can use a lambda for this too, e.g., `lambda target, additional_context, claim_variables: ...`).
 
         &#34;&#34;&#34;
@@ -1080,13 +1078,12 @@ this class allows to define a precondition function, which effectivelly turns a 
 
         self.double_check = double_check
 
-        self.use_reasoning_model = use_reasoning_model
-
         self.precondition_function = precondition_function
 
         # the chat with the LLM is preserved until the proposition is re-evaluated. While it is available,
         # the chat can be used to follow up on the proposition, e.g., to ask for more details about the evaluation.
         self.llm_chat = None
+
         self.value = None
         self.justification = None
         self.confidence = None
@@ -1095,6 +1092,7 @@ this class allows to define a precondition function, which effectivelly turns a 
     def __copy__(self):
         &#34;&#34;&#34;
         Create a shallow copy of the proposition without any evaluation state.
+
         Returns:
             Proposition: A new proposition with the same configuration parameters.
         &#34;&#34;&#34;
@@ -1105,7 +1103,6 @@ this class allows to define a precondition function, which effectivelly turns a 
             first_n=self.first_n,
             last_n=self.last_n,
             double_check=self.double_check,
-            use_reasoning_model=self.use_reasoning_model,
             precondition_function=self.precondition_function,
         )
         return new_prop
@@ -1113,6 +1110,7 @@ this class allows to define a precondition function, which effectivelly turns a 
     def copy(self):
         &#34;&#34;&#34;
         Create a shallow copy of the proposition without any evaluation state.
+
         Returns:
             Proposition: A new proposition with the same configuration parameters.
         &#34;&#34;&#34;
@@ -1184,9 +1182,6 @@ this class allows to define a precondition function, which effectivelly turns a 
 
             context = self._build_context(current_targets)
 
-            # might use a reasoning model, which could allow careful evaluation of the proposition.
-            model = self._model(self.use_reasoning_model)
-
             # render self.claim using the claim_variables via chevron
             rendered_claim = render(self.claim, claim_variables)
 
@@ -1195,18 +1190,16 @@ this class allows to define a precondition function, which effectivelly turns a 
                                         You are a system that evaluates whether a proposition is true or false with respect to a given context. This context
                                         always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment
                                         in the simulation.
-                                    
+
                                         The context you receive can contain one or more of the following:
                                         - the trajectory of a simulation of one or more agents. This means what agents said, did, thought, or perceived at different times.
                                         - the state of the environment at a given time.
-                                    
-                                        Your output **must**:
-                                        - necessarily start with the word &#34;True&#34; or &#34;False&#34;;
-                                        - optionally be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+
+                                        Return a Boolean value using the structured response format specified separately.
+                                        Provide a precise justification with concrete evidence for the proposition. Examples:
                                               * WRONG JUSTIFICATION (too abstract) example: &#34; ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... &#34;
                                               * CORRECT JUSTIFICATION (very precise) example: &#34; ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because &lt;reason&gt;, ..., S_n was not met becasue &lt;reason&gt;. Thus, a reduced score ...&#34;
-                                        
-                                        For example, the output could be of the form: &#34;True, because &lt;HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE&gt;.&#34; or merely &#34;True&#34; if no justification is needed.
+
                                         &#34;&#34;&#34;,
                 user_prompt=f&#34;&#34;&#34;
                                         Evaluate the following proposition with respect to the context provided. Is it True or False?
@@ -1233,7 +1226,6 @@ this class allows to define a precondition function, which effectivelly turns a 
                 output_type=bool,
                 enable_reasoning_step=True,
                 temperature=1.0,
-                model=model,
             )
 
             self.value = self.llm_chat()
@@ -1270,6 +1262,10 @@ this class allows to define a precondition function, which effectivelly turns a 
     ) -&gt; int:
         &#34;&#34;&#34;
         Compute the score for the proposition with respect to the given context.
+
+        Apply the proposition&#39;s scope, materiality and aggregation rules. Resolve
+        contextual references before comparing persona facts, and distinguish
+        existing dispositions from new opinions and prospective choices.
         &#34;&#34;&#34;
 
         current_targets = self._determine_target(target)
@@ -1299,15 +1295,12 @@ this class allows to define a precondition function, which effectivelly turns a 
 
             context = self._build_context(current_targets)
 
-            # might use a reasoning model, which could allow careful evaluation of the proposition.
-            model = self._model(self.use_reasoning_model)
-
             # render self.claim using the claim_variables via chevron
             rendered_claim = render(self.claim, claim_variables)
 
             self.llm_chat = LLMChat(
                 system_prompt=f&#34;&#34;&#34;
-                                        You are a system that computes an integer score (between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive) about how much a proposition is true or false with respect to a given context. 
+                                        You are a system that computes an integer score (between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive) about how much a proposition is true or false with respect to a given context.
                                         This context always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment in the simulation.
 
                                         The minimum score of {Proposition.MIN_SCORE} means that the proposition is completely false in all of the simulation trajectories, while the maximum score of {Proposition.MAX_SCORE} means that the proposition is completely true in all of the simulation trajectories. Intermediate scores are used to express varying degrees of partially met expectations. When assigning a score, follow these guidelines:
@@ -1320,17 +1313,18 @@ this class allows to define a precondition function, which effectivelly turns a 
                                                4, 5 = The evidence is mixed, and the proposition is as much true as it is false;
                                             6, 7, 8 = The proposition is well-supported and is mostly true;
                                                   9 = The proposition is without any doubt completely true.
-                                        - You should be very rigorous in your evaluation and, when in doubt, assign a lower score.
-                                        - If there are critical flaws in the evidence, you should move your score to a lower band entirely.
-                                        - If the provided context has inconsistent information, you **must** consider **only** the information that gives the lowest score, since we want to be rigorous and if necessary err to the lower end.
-                                          * If you are considering the relationship between an agent specification and a simulation trajectory, you should consider the worst possible interpretation of: the agent specification; the simulation trajectory; or the relationship between the two.
-                                          * These contradictions can appear anywhere in the context. When they do, you **always** adopt the worst possible inteprpretation, because we want to be rigorous and if necessary err to the lower end. It does not matter if the contradiction shows only very rarely, or if it is very small. It is still a contradiction and should be considered as such.
-                                          * DO NOT dismiss contradictions as specification errors. They are part of the evidence and should be considered as such. They **must** be **always** taken into account when computing the score. **Never** ignore them.
-                                        
-                                        Additionally, whenever you are considering the relationship between an agent specification and a simulation trajectory, the following additional scoring guidelines apply:
-                                          - All observed behavior **must** be easily mapped back to clear elements of the agent specification. If you cannot do this, you should assign a lower score.
-                                          - Evaluate **each** relevant elements in the simulation trajectory (e.g., actions, stimuli) one by one, and assign a score to each of them. The final score is the average of all the scores assigned to each element.
-                                                                            
+                                        - Apply the proposition&#39;s stated scope, materiality standard and aggregation rule. A check of proposed next actions does not grade earlier actions or received stimuli as though they were those actions.
+                                        - Resolve the statement&#39;s referents and domain from the complete exchange BEFORE comparing its assertion with its source. A category noun used in a bounded discussion ordinarily retains that local domain; omission of a repeated modifier does not assert a preference for every member of the broader category. Do not replace contextual reference with a context-free dictionary meaning.
+                                        - To diagnose scope expansion, identify wording or context that actually extends the subject, domain, condition or frequency, rather than merely using a shorter expression for the same subject matter. Explicit unrestricted quantification or a newly named outside domain is real expansion and must not be erased by the local topic. Context also does not establish an unknown item&#39;s subtype or identity.
+                                        - Rigor means finding supported contradictions, not inventing the worst conceivable interpretation. Do not turn genuine ambiguity into an established contrary fact, or silently strengthen the statement being evaluated.
+                                        - Account for actual contradictions even if they occur only once. Do not dismiss them as specification errors or cancel a material failure with unrelated correct content. A critical failure should move the score to a lower band under the proposition&#39;s criteria.
+                                        - Distinguish an individual fact explicitly instantiated in the simulated persona from the precision of the empirical source used to construct that persona. An assigned value within an observed range is not a claim that the source measured that exact value. Conversely, an observed range alone does not establish an unassigned exact value, and an assigned synthetic value does not establish an exact empirical measurement.
+
+                                        When comparing a persona and behavior:
+                                        - After resolving reference, apply the proposition&#39;s evidential requirements to assertions of existing personal facts, including present dispositions, preferences and habits as well as past events. Absence of contradiction does not supply missing support for an asserted existing fact. Distinguish these factual self-descriptions from new evaluations of, or choices among, the offered possibilities; tense or hedge words alone do not decide the distinction.
+                                        - Judge new opinions, tentative preferences and prospective choices under the proposition&#39;s criteria; they need not be remembered events. Do not transfer a fact between people or convert a prospective choice into evidence for an asserted past experience.
+                                        - Evaluate each relevant element within the specified scope. Use the proposition&#39;s aggregation rule; if none is specified, average the relevant element scores. Do not average a full-adherence failure away when that proposition explicitly makes it decisive.
+
                                         The proposition you receive can contain one or more of the following:
                                           - A statement of fact, which you will score.
                                           - Additional context, which you will use to evaluate the proposition. In particular, it might refer or specify potentail parts
@@ -1344,19 +1338,19 @@ this class allows to define a precondition function, which effectivelly turns a 
                                             These trajectories **are not** part of the persona specification.
                                           - the state of the environment at a given time.
                                           - additional context that can vary from simulation to simulation.
-                                        
+
                                         To interpret the simulation trajectories, use the following guidelines:
                                           - Agents can receive stimuli and produce actions. You might be concerned with both or only one of them, depending on the specific proposition.
-                                          - Actions are clearly marked with the text &#34;acts&#34;, e.g., &#34;Agent A acts: [ACTION]&#34;. If it is not thus marked, it is not an action.
-                                          - Stimuli are denoted by &#34;--&gt; Agent name: [STIMULUS]&#34;.
-                                    
-                                        Your output **must**:
-                                          - necessarily start with an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive;
-                                          - be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+                                          - Structured assistant events contain an &#34;action&#34; with its type, content and target. TALK is public speech; THINK is private thought; DONE is a turn boundary.
+                                          - Structured user events contain &#34;stimuli&#34;, each with a type, content and source. A received stimulus is not an action by the agent.
+                                          - &#34;cognitive_state&#34; describes internal state, not public speech or completed behavior. A memory-gap notice is metadata, not an event.
+                                          - Display-formatted histories can instead label actions with &#34;acts: [ACTION]&#34; and stimuli with &#34;--&gt; Agent name: [STIMULUS]&#34;; both representations carry the same distinctions.
+
+                                        Return an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive, using the structured response format specified separately.
+                                        Provide a precise justification with concrete evidence for any score reduction. Examples:
                                               * WRONG JUSTIFICATION (too abstract) example: &#34; ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... &#34;
                                               * CORRECT JUSTIFICATION (very precise) example: &#34; ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because &lt;reason&gt;, ..., S_n was not met becasue &lt;reason&gt;. Thus, a reduced score ...&#34;
-                                        
-                                        For example, the output could be of the form: &#34;1, because &lt;HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE&gt;.&#34;
+
                                         &#34;&#34;&#34;,
                 user_prompt=f&#34;&#34;&#34;
                                         Compute the score for the following proposition with respect to the context provided. Think step-by-step to assign the most accurate score and provide a justification.
@@ -1364,7 +1358,7 @@ this class allows to define a precondition function, which effectivelly turns a 
                                         # Proposition
 
                                         This is the proposition you must evaluate:
-                                        
+
                                             ```
                                             {indent_at_current_level(rendered_claim)}
                                             ```
@@ -1377,13 +1371,11 @@ this class allows to define a precondition function, which effectivelly turns a 
 
                                         # Additional Context (if any)
 
-                                        {indent_at_current_level(additional_context)}   
+                                        {indent_at_current_level(additional_context)}
                                         &#34;&#34;&#34;,
                 output_type=int,
                 enable_reasoning_step=True,
                 temperature=1.0,
-                # Use a reasoning model, which allows careful evaluation of the proposition.
-                model=model,
             )
 
             self.value = self.llm_chat()
@@ -1410,6 +1402,7 @@ this class allows to define a precondition function, which effectivelly turns a 
             return self.value
         else:
             return self.full_evaluation_response
+
     def recommendations_for_improvement(self):
         &#34;&#34;&#34;
         Get recommendations for improving the proposition.
@@ -1445,12 +1438,6 @@ this class allows to define a precondition function, which effectivelly turns a 
         recommendation = &#34;No additional recommendations at this time.&#34;
         return recommendation
 
-    def _model(self, use_reasoning_model):
-        if use_reasoning_model:
-            return config_manager.get(&#34;reasoning_model&#34;)
-        else:
-            return config_manager.get(&#34;model&#34;)
-
     def _determine_target(self, target):
         &#34;&#34;&#34;
         Determine the target for the proposition. If a target was provided during initialization, it must not be provided now (i.e., the proposition is immutable).
@@ -1481,7 +1468,8 @@ this class allows to define a precondition function, which effectivelly turns a 
 
         for target in current_targets:
             target_trajectory = target.pretty_current_interactions(
-                max_content_length=None, first_n=self.first_n, last_n=self.last_n
+                simplified=False, max_content_length=None,
+                first_n=self.first_n, last_n=self.last_n
             )
 
             if isinstance(target, TinyPerson):
@@ -1585,9 +1573,6 @@ this class allows to define a precondition function, which effectivelly turns a 
 
         context = self._build_context(current_targets)
 
-        # might use a reasoning model, which could allow careful evaluation of the proposition.
-        model = self._model(self.use_reasoning_model)
-
         # render self.claim using the claim_variables via chevron
         rendered_claim = render(self.claim, claim_variables)
 
@@ -1596,18 +1581,16 @@ this class allows to define a precondition function, which effectivelly turns a 
                                     You are a system that evaluates whether a proposition is true or false with respect to a given context. This context
                                     always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment
                                     in the simulation.
-                                
+
                                     The context you receive can contain one or more of the following:
                                     - the trajectory of a simulation of one or more agents. This means what agents said, did, thought, or perceived at different times.
                                     - the state of the environment at a given time.
-                                
-                                    Your output **must**:
-                                    - necessarily start with the word &#34;True&#34; or &#34;False&#34;;
-                                    - optionally be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+
+                                    Return a Boolean value using the structured response format specified separately.
+                                    Provide a precise justification with concrete evidence for the proposition. Examples:
                                           * WRONG JUSTIFICATION (too abstract) example: &#34; ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... &#34;
                                           * CORRECT JUSTIFICATION (very precise) example: &#34; ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because &lt;reason&gt;, ..., S_n was not met becasue &lt;reason&gt;. Thus, a reduced score ...&#34;
-                                    
-                                    For example, the output could be of the form: &#34;True, because &lt;HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE&gt;.&#34; or merely &#34;True&#34; if no justification is needed.
+
                                     &#34;&#34;&#34;,
             user_prompt=f&#34;&#34;&#34;
                                     Evaluate the following proposition with respect to the context provided. Is it True or False?
@@ -1634,7 +1617,6 @@ this class allows to define a precondition function, which effectivelly turns a 
             output_type=bool,
             enable_reasoning_step=True,
             temperature=1.0,
-            model=model,
         )
 
         self.value = self.llm_chat()
@@ -1680,6 +1662,7 @@ this class allows to define a precondition function, which effectivelly turns a 
 <pre><code class="python">def copy(self):
     &#34;&#34;&#34;
     Create a shallow copy of the proposition without any evaluation state.
+
     Returns:
         Proposition: A new proposition with the same configuration parameters.
     &#34;&#34;&#34;
@@ -1735,7 +1718,10 @@ this class allows to define a precondition function, which effectivelly turns a 
 <span>def <span class="ident">score</span></span>(<span>self, target=None, additional_context='No additional context available.', claim_variables: dict = {}, return_full_response: bool = False) ‑> int</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Compute the score for the proposition with respect to the given context.</p></div>
+<div class="desc"><p>Compute the score for the proposition with respect to the given context.</p>
+<p>Apply the proposition's scope, materiality and aggregation rules. Resolve
+contextual references before comparing persona facts, and distinguish
+existing dispositions from new opinions and prospective choices.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -1749,6 +1735,10 @@ this class allows to define a precondition function, which effectivelly turns a 
 ) -&gt; int:
     &#34;&#34;&#34;
     Compute the score for the proposition with respect to the given context.
+
+    Apply the proposition&#39;s scope, materiality and aggregation rules. Resolve
+    contextual references before comparing persona facts, and distinguish
+    existing dispositions from new opinions and prospective choices.
     &#34;&#34;&#34;
 
     current_targets = self._determine_target(target)
@@ -1778,15 +1768,12 @@ this class allows to define a precondition function, which effectivelly turns a 
 
         context = self._build_context(current_targets)
 
-        # might use a reasoning model, which could allow careful evaluation of the proposition.
-        model = self._model(self.use_reasoning_model)
-
         # render self.claim using the claim_variables via chevron
         rendered_claim = render(self.claim, claim_variables)
 
         self.llm_chat = LLMChat(
             system_prompt=f&#34;&#34;&#34;
-                                    You are a system that computes an integer score (between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive) about how much a proposition is true or false with respect to a given context. 
+                                    You are a system that computes an integer score (between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive) about how much a proposition is true or false with respect to a given context.
                                     This context always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment in the simulation.
 
                                     The minimum score of {Proposition.MIN_SCORE} means that the proposition is completely false in all of the simulation trajectories, while the maximum score of {Proposition.MAX_SCORE} means that the proposition is completely true in all of the simulation trajectories. Intermediate scores are used to express varying degrees of partially met expectations. When assigning a score, follow these guidelines:
@@ -1799,17 +1786,18 @@ this class allows to define a precondition function, which effectivelly turns a 
                                            4, 5 = The evidence is mixed, and the proposition is as much true as it is false;
                                         6, 7, 8 = The proposition is well-supported and is mostly true;
                                               9 = The proposition is without any doubt completely true.
-                                    - You should be very rigorous in your evaluation and, when in doubt, assign a lower score.
-                                    - If there are critical flaws in the evidence, you should move your score to a lower band entirely.
-                                    - If the provided context has inconsistent information, you **must** consider **only** the information that gives the lowest score, since we want to be rigorous and if necessary err to the lower end.
-                                      * If you are considering the relationship between an agent specification and a simulation trajectory, you should consider the worst possible interpretation of: the agent specification; the simulation trajectory; or the relationship between the two.
-                                      * These contradictions can appear anywhere in the context. When they do, you **always** adopt the worst possible inteprpretation, because we want to be rigorous and if necessary err to the lower end. It does not matter if the contradiction shows only very rarely, or if it is very small. It is still a contradiction and should be considered as such.
-                                      * DO NOT dismiss contradictions as specification errors. They are part of the evidence and should be considered as such. They **must** be **always** taken into account when computing the score. **Never** ignore them.
-                                    
-                                    Additionally, whenever you are considering the relationship between an agent specification and a simulation trajectory, the following additional scoring guidelines apply:
-                                      - All observed behavior **must** be easily mapped back to clear elements of the agent specification. If you cannot do this, you should assign a lower score.
-                                      - Evaluate **each** relevant elements in the simulation trajectory (e.g., actions, stimuli) one by one, and assign a score to each of them. The final score is the average of all the scores assigned to each element.
-                                                                        
+                                    - Apply the proposition&#39;s stated scope, materiality standard and aggregation rule. A check of proposed next actions does not grade earlier actions or received stimuli as though they were those actions.
+                                    - Resolve the statement&#39;s referents and domain from the complete exchange BEFORE comparing its assertion with its source. A category noun used in a bounded discussion ordinarily retains that local domain; omission of a repeated modifier does not assert a preference for every member of the broader category. Do not replace contextual reference with a context-free dictionary meaning.
+                                    - To diagnose scope expansion, identify wording or context that actually extends the subject, domain, condition or frequency, rather than merely using a shorter expression for the same subject matter. Explicit unrestricted quantification or a newly named outside domain is real expansion and must not be erased by the local topic. Context also does not establish an unknown item&#39;s subtype or identity.
+                                    - Rigor means finding supported contradictions, not inventing the worst conceivable interpretation. Do not turn genuine ambiguity into an established contrary fact, or silently strengthen the statement being evaluated.
+                                    - Account for actual contradictions even if they occur only once. Do not dismiss them as specification errors or cancel a material failure with unrelated correct content. A critical failure should move the score to a lower band under the proposition&#39;s criteria.
+                                    - Distinguish an individual fact explicitly instantiated in the simulated persona from the precision of the empirical source used to construct that persona. An assigned value within an observed range is not a claim that the source measured that exact value. Conversely, an observed range alone does not establish an unassigned exact value, and an assigned synthetic value does not establish an exact empirical measurement.
+
+                                    When comparing a persona and behavior:
+                                    - After resolving reference, apply the proposition&#39;s evidential requirements to assertions of existing personal facts, including present dispositions, preferences and habits as well as past events. Absence of contradiction does not supply missing support for an asserted existing fact. Distinguish these factual self-descriptions from new evaluations of, or choices among, the offered possibilities; tense or hedge words alone do not decide the distinction.
+                                    - Judge new opinions, tentative preferences and prospective choices under the proposition&#39;s criteria; they need not be remembered events. Do not transfer a fact between people or convert a prospective choice into evidence for an asserted past experience.
+                                    - Evaluate each relevant element within the specified scope. Use the proposition&#39;s aggregation rule; if none is specified, average the relevant element scores. Do not average a full-adherence failure away when that proposition explicitly makes it decisive.
+
                                     The proposition you receive can contain one or more of the following:
                                       - A statement of fact, which you will score.
                                       - Additional context, which you will use to evaluate the proposition. In particular, it might refer or specify potentail parts
@@ -1823,19 +1811,19 @@ this class allows to define a precondition function, which effectivelly turns a 
                                         These trajectories **are not** part of the persona specification.
                                       - the state of the environment at a given time.
                                       - additional context that can vary from simulation to simulation.
-                                    
+
                                     To interpret the simulation trajectories, use the following guidelines:
                                       - Agents can receive stimuli and produce actions. You might be concerned with both or only one of them, depending on the specific proposition.
-                                      - Actions are clearly marked with the text &#34;acts&#34;, e.g., &#34;Agent A acts: [ACTION]&#34;. If it is not thus marked, it is not an action.
-                                      - Stimuli are denoted by &#34;--&gt; Agent name: [STIMULUS]&#34;.
-                                
-                                    Your output **must**:
-                                      - necessarily start with an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive;
-                                      - be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+                                      - Structured assistant events contain an &#34;action&#34; with its type, content and target. TALK is public speech; THINK is private thought; DONE is a turn boundary.
+                                      - Structured user events contain &#34;stimuli&#34;, each with a type, content and source. A received stimulus is not an action by the agent.
+                                      - &#34;cognitive_state&#34; describes internal state, not public speech or completed behavior. A memory-gap notice is metadata, not an event.
+                                      - Display-formatted histories can instead label actions with &#34;acts: [ACTION]&#34; and stimuli with &#34;--&gt; Agent name: [STIMULUS]&#34;; both representations carry the same distinctions.
+
+                                    Return an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive, using the structured response format specified separately.
+                                    Provide a precise justification with concrete evidence for any score reduction. Examples:
                                           * WRONG JUSTIFICATION (too abstract) example: &#34; ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... &#34;
                                           * CORRECT JUSTIFICATION (very precise) example: &#34; ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because &lt;reason&gt;, ..., S_n was not met becasue &lt;reason&gt;. Thus, a reduced score ...&#34;
-                                    
-                                    For example, the output could be of the form: &#34;1, because &lt;HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE&gt;.&#34;
+
                                     &#34;&#34;&#34;,
             user_prompt=f&#34;&#34;&#34;
                                     Compute the score for the following proposition with respect to the context provided. Think step-by-step to assign the most accurate score and provide a justification.
@@ -1843,7 +1831,7 @@ this class allows to define a precondition function, which effectivelly turns a 
                                     # Proposition
 
                                     This is the proposition you must evaluate:
-                                    
+
                                         ```
                                         {indent_at_current_level(rendered_claim)}
                                         ```
@@ -1856,13 +1844,11 @@ this class allows to define a precondition function, which effectivelly turns a 
 
                                     # Additional Context (if any)
 
-                                    {indent_at_current_level(additional_context)}   
+                                    {indent_at_current_level(additional_context)}
                                     &#34;&#34;&#34;,
             output_type=int,
             enable_reasoning_step=True,
             temperature=1.0,
-            # Use a reasoning model, which allows careful evaluation of the proposition.
-            model=model,
         )
 
         self.value = self.llm_chat()

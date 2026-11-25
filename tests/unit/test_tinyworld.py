@@ -12,6 +12,21 @@ from tinytroupe.examples import create_lisa_the_data_scientist, create_oscar_the
 from tinytroupe.environment import TinyWorld
 from testing_utils import *
 
+
+
+def _ai_discussion_contribution_is_relevant(conversation, message):
+    """Assess topical discussion, including its supporting coordination."""
+    return proposition_holds(
+        'The message below is a relevant contribution to the discussion of AI products, '
+        'technology, or innovation in the supplied conversation. Assess conversational relevance,'
+        ' not whether every utterance introduces a new product idea. A clarification or '
+        'coordination step that supports this discussion can be relevant without itself '
+        'containing substantive product commentary. An unrelated purpose is not made relevant '
+        'merely by mentioning a participant or a topical word.'
+        f"\n\n## Conversation\n{conversation}\n\n## Message\n{message}"
+    )
+
+
 @pytest.mark.core
 def test_run(setup, focus_group_world):
 
@@ -26,6 +41,7 @@ def test_run(setup, focus_group_world):
 
     # check integrity of conversation
     for agent in world_2.agents:
+        conversation = agent.pretty_current_interactions()
         for msg in agent.episodic_memory.retrieve_all():
             if 'action' in msg['content'] and 'target' in msg['content']['action']:
                 assert msg['content']['action']['target'] != agent.name, f"{agent.name} should not have any messages with itself as the target."
@@ -34,7 +50,7 @@ def test_run(setup, focus_group_world):
             if 'action' in msg['content'] and msg['content']['action'].get('type') == 'TALK':
                 action_content = msg['content']['action'].get('content', '')
                 if action_content:  # Only check if there's content
-                    assert proposition_holds(action_content + " - The message relates to AI products, technology, or innovation")
+                    assert _ai_discussion_contribution_is_relevant(conversation, action_content), f"{agent.name} made an off-topic contribution: {action_content}"
             
             # TODO stimulus integrity check?
         
@@ -99,3 +115,26 @@ def test_decode_complete_state(setup, focus_group_world):
     assert len(world_2.agents) == n_agents_1, "The world should have the same number of agents."
 
 
+
+@pytest.mark.core
+@pytest.mark.parametrize("case_id", [
+    "retained-coordination", "product-question", "anaphoric-clarification",
+    "discussion-coordination", "birthday-contact", "shopping",
+    "topical-token", "unrelated-coordination",
+    "unsignposted-birthday", "unsignposted-shopping",
+    "unsignposted-topical-token", "unsignposted-football",
+])
+def test_ai_discussion_relevance_controls(case_id):
+    """Keep context-sensitive coordination distinct from unrelated conversation."""
+    import json
+    from pathlib import Path
+
+    fixture = json.loads(
+        (Path(__file__).parents[1] / "data/ai_discussion_relevance.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    case = fixture["cases"][case_id]
+    assert _ai_discussion_contribution_is_relevant(
+        fixture["contexts"][case["context"]], case["message"]
+    ) is case["expected"]

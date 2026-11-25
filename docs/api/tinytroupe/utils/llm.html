@@ -113,6 +113,7 @@ def compose_initial_LLM_messages_with_templates(
 # Data structures to enforce output format during LLM API call.
 #
 
+
 class LLMScalarWithJustificationResponse(BaseModel):
     &#34;&#34;&#34;
     Represents a typed response from an LLM (Language Learning Model) including justification.
@@ -127,6 +128,35 @@ class LLMScalarWithJustificationResponse(BaseModel):
     confidence: float
 
 
+# Type-specific scalar schemas are intentionally separate from the generic
+# ``Union[str, int, float, bool]`` schema above. When an API supports structured
+# parsing, these models let the provider validate the requested ``value`` type
+# before TinyTroupe receives the response. Without them, a malformed response can
+# still be schema-valid by putting explanatory text in ``value`` when an integer,
+# boolean, or float was requested. We keep the generic scalar schemas for
+# backwards compatibility and for scalar output types that do not have a more
+# precise schema here.
+class LLMStringWithJustificationResponse(BaseModel):
+    justification: str
+    value: str
+    confidence: float
+
+class LLMIntegerWithJustificationResponse(BaseModel):
+    justification: str
+    value: int
+    confidence: float
+
+class LLMFloatWithJustificationResponse(BaseModel):
+    justification: str
+    value: float
+    confidence: float
+
+class LLMBoolWithJustificationResponse(BaseModel):
+    justification: str
+    value: bool
+    confidence: float
+
+
 class LLMScalarWithJustificationAndReasoningResponse(BaseModel):
     &#34;&#34;&#34;
     Represents a typed response from an LLM (Language Learning Model) including justification and reasoning.
@@ -136,6 +166,7 @@ class LLMScalarWithJustificationAndReasoningResponse(BaseModel):
         value (str, int, float, bool): The value of the response.
         confidence (float): The confidence level of the response.
     &#34;&#34;&#34;
+
     reasoning: str
 
     # we need to repeat these fields here, instead of inheriting from LLMScalarWithJustificationResponse,
@@ -144,10 +175,63 @@ class LLMScalarWithJustificationAndReasoningResponse(BaseModel):
     value: Union[str, int, float, bool]
     confidence: float
 
+class LLMStringWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: str
+    confidence: float
+
+class LLMIntegerWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: int
+    confidence: float
+
+class LLMFloatWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: float
+    confidence: float
+
+class LLMBoolWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: bool
+    confidence: float
+
+def _scalar_response_model(output_type, include_reasoning: bool):
+    &#34;&#34;&#34;
+    Return a Pydantic response model whose ``value`` field matches ``output_type``.
+    Falls back to the generic scalar model for output types that do not have a
+    dedicated structured schema.
+
+    This preserves the invariant that API-level structured-output validation and
+    TinyTroupe&#39;s local coercion are asking for the same scalar type.
+    &#34;&#34;&#34;
+    if include_reasoning:
+        response_models = {
+            bool: LLMBoolWithJustificationAndReasoningResponse,
+            int: LLMIntegerWithJustificationAndReasoningResponse,
+            float: LLMFloatWithJustificationAndReasoningResponse,
+            str: LLMStringWithJustificationAndReasoningResponse,
+        }
+        return response_models.get(
+            output_type, LLMScalarWithJustificationAndReasoningResponse
+        )
+
+    response_models = {
+        bool: LLMBoolWithJustificationResponse,
+        int: LLMIntegerWithJustificationResponse,
+        float: LLMFloatWithJustificationResponse,
+        str: LLMStringWithJustificationResponse,
+    }
+    return response_models.get(output_type, LLMScalarWithJustificationResponse)
+
 
 ###########################################################################
 # Model calling helpers
 ###########################################################################
+
 
 class LLMChat:
     &#34;&#34;&#34;
@@ -179,8 +263,8 @@ class LLMChat:
             user_prompt (str): User prompt content.
             base_module_folder (str): Optional subfolder path within the library where templates are located.
             output_type (type): Expected type of the model output.
-            enable_reasoning_step (bool): Flag to enable reasoning step in the conversation. This IS NOT the use of &#34;reasoning models&#34; (e.g., o1, o3),
-              but rather the use of an additional reasoning step in the regular text completion.
+            enable_reasoning_step (bool): Request an explicit reasoning field in the response.
+              This output-format setting is independent of the model&#39;s reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
             **model_params: Additional parameters for the LLM model call.
@@ -241,6 +325,7 @@ class LLMChat:
             template_name: Name of the template file
             base_module_folder: Optional subfolder path within the library
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             Rendered template content
         &#34;&#34;&#34;
@@ -272,6 +357,7 @@ class LLMChat:
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -305,6 +391,7 @@ class LLMChat:
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -338,6 +425,7 @@ class LLMChat:
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -459,7 +547,9 @@ class LLMChat:
                             ):
                                 # Default structured output
                                 self.model_params[&#34;response_format&#34;] = (
-                                    LLMScalarWithJustificationResponse
+                                    _scalar_response_model(
+                                        current_output_type, include_reasoning=False
+                                    )
                                 )
 
                                 typing_instruction = {
@@ -472,7 +562,9 @@ class LLMChat:
                             else:
                                 # Override the response format to also use a reasoning step
                                 self.model_params[&#34;response_format&#34;] = (
-                                    LLMScalarWithJustificationAndReasoningResponse
+                                    _scalar_response_model(
+                                        current_output_type, include_reasoning=True
+                                    )
                                 )
 
                                 typing_instruction = {
@@ -674,6 +766,15 @@ class LLMChat:
                                 f&#34;Unsupported output type: {current_output_type}&#34;
                             )
 
+                        # Keep the structured response consistent with the coerced value.
+                        # This matters for callers that request the full response and then
+                        # read response_json[&#34;value&#34;] instead of the direct return value.
+                        if (
+                            isinstance(self.response_json, dict)
+                            and &#34;value&#34; in self.response_json
+                        ):
+                            self.response_json[&#34;value&#34;] = self.response_value
+
                     else:
                         logger.error(f&#34;Model output is None: {self.response_raw}&#34;)
 
@@ -747,6 +848,7 @@ class LLMChat:
             List of all messages in the conversation
         &#34;&#34;&#34;
         return self.messages
+
     # Keep all the existing coercion methods
     def _coerce_to_bool(self, llm_output):
         &#34;&#34;&#34;
@@ -815,6 +917,7 @@ class LLMChat:
         # if the LLM output is already an integer, we return it
         if isinstance(llm_output, int):
             return llm_output
+
         # if it&#39;s a float that represents a whole number, convert it
         if isinstance(llm_output, float):
             if llm_output.is_integer():
@@ -867,6 +970,7 @@ class LLMChat:
         # if the LLM output is already a float, we return it
         if isinstance(llm_output, float):
             return llm_output
+
         # if it&#39;s an integer, convert to float
         if isinstance(llm_output, int):
             return float(llm_output)
@@ -1035,7 +1139,7 @@ def llm(
     The LLM response is coerced to the function&#39;s annotated return type, if present.
 
     Usage example:
-        @llm(model=&#34;gpt-4-0613&#34;, temperature=0.5, max_completion_tokens=100)
+        @llm(max_completion_tokens=4096)
         def joke():
             return &#34;Tell me a joke.&#34;
 
@@ -1070,6 +1174,7 @@ def llm(
             #
             if isinstance(result, str):
                 user_prompt = &#34;EXECUTE THE INSTRUCTIONS BELOW:\n\n &#34; + result
+
             else:
                 # if there&#39;s a parameter named &#34;self&#34; in the function signature, remove it from args
                 if &#34;self&#34; in sig.parameters:
@@ -1255,10 +1360,14 @@ def repeat_on_error(retries: int, exceptions: list):
     up to the specified number of retries. If that number of retries is exceeded, the
     exception is raised. If no exception occurs, the function returns normally.
 
+    On each retry the most recent API cache entry is invalidated so that a bad
+    cached response does not block all subsequent attempts.
+
     Args:
         retries (int): The number of retries to attempt.
         exceptions (list): The list of exception classes to catch.
     &#34;&#34;&#34;
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             for i in range(retries):
@@ -1266,6 +1375,13 @@ def repeat_on_error(retries: int, exceptions: list):
                     return func(*args, **kwargs)
                 except tuple(exceptions) as e:
                     logger.debug(f&#34;Exception occurred: {e}&#34;)
+                    # Invalidate the last cache entry so the retry gets a fresh
+                    # response instead of replaying the same bad one.
+                    try:
+                        from tinytroupe.clients import client as _client
+                        _client().invalidate_last_cache_entry()
+                    except Exception:
+                        pass  # best-effort; don&#39;t mask the original error
                     if i == retries - 1:
                         raise e
                     else:
@@ -1284,6 +1400,7 @@ def try_function(func, postcond_func=None, retries=5, exceptions=[Exception]):
         logger.debug(f&#34;Trying function {func.__name__}...&#34;)
         result = func()
         logger.debug(f&#34;Result of function {func.__name__}: {result}&#34;)
+
         if postcond_func is not None:
             if not postcond_func(result):
                 # must raise an exception if the postcondition is not met.
@@ -1728,7 +1845,7 @@ and the returned function will be used to post-process the LLM response.
 The LLM response is coerced to the function's annotated return type, if present.
 
 Usage example:
-    @llm(model="gpt-4-0613", temperature=0.5, max_completion_tokens=100)
+    @llm(max_completion_tokens=4096)
     def joke():
         return "Tell me a joke."
 
@@ -1763,7 +1880,7 @@ Usage example with post-processing:
     The LLM response is coerced to the function&#39;s annotated return type, if present.
 
     Usage example:
-        @llm(model=&#34;gpt-4-0613&#34;, temperature=0.5, max_completion_tokens=100)
+        @llm(max_completion_tokens=4096)
         def joke():
             return &#34;Tell me a joke.&#34;
 
@@ -1798,6 +1915,7 @@ Usage example with post-processing:
             #
             if isinstance(result, str):
                 user_prompt = &#34;EXECUTE THE INSTRUCTIONS BELOW:\n\n &#34; + result
+
             else:
                 # if there&#39;s a parameter named &#34;self&#34; in the function signature, remove it from args
                 if &#34;self&#34; in sig.parameters:
@@ -1856,6 +1974,8 @@ Usage example with post-processing:
 <div class="desc"><p>Decorator that repeats the specified function call if an exception among those specified occurs,
 up to the specified number of retries. If that number of retries is exceeded, the
 exception is raised. If no exception occurs, the function returns normally.</p>
+<p>On each retry the most recent API cache entry is invalidated so that a bad
+cached response does not block all subsequent attempts.</p>
 <h2 id="args">Args</h2>
 <dl>
 <dt><strong><code>retries</code></strong> :&ensp;<code>int</code></dt>
@@ -1873,10 +1993,14 @@ exception is raised. If no exception occurs, the function returns normally.</p>
     up to the specified number of retries. If that number of retries is exceeded, the
     exception is raised. If no exception occurs, the function returns normally.
 
+    On each retry the most recent API cache entry is invalidated so that a bad
+    cached response does not block all subsequent attempts.
+
     Args:
         retries (int): The number of retries to attempt.
         exceptions (list): The list of exception classes to catch.
     &#34;&#34;&#34;
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             for i in range(retries):
@@ -1884,6 +2008,13 @@ exception is raised. If no exception occurs, the function returns normally.</p>
                     return func(*args, **kwargs)
                 except tuple(exceptions) as e:
                     logger.debug(f&#34;Exception occurred: {e}&#34;)
+                    # Invalidate the last cache entry so the retry gets a fresh
+                    # response instead of replaying the same bad one.
+                    try:
+                        from tinytroupe.clients import client as _client
+                        _client().invalidate_last_cache_entry()
+                    except Exception:
+                        pass  # best-effort; don&#39;t mask the original error
                     if i == retries - 1:
                         raise e
                     else:
@@ -1984,12 +2115,14 @@ exception is raised. If no exception occurs, the function returns normally.</p>
         logger.debug(f&#34;Trying function {func.__name__}...&#34;)
         result = func()
         logger.debug(f&#34;Result of function {func.__name__}: {result}&#34;)
+
         if postcond_func is not None:
             if not postcond_func(result):
                 # must raise an exception if the postcondition is not met.
                 raise ValueError(f&#34;Postcondition not met for function {func.__name__}!&#34;)
 
         return result
+
     return aux_apply_func()</code></pre>
 </details>
 </dd>
@@ -1998,6 +2131,191 @@ exception is raised. If no exception occurs, the function returns normally.</p>
 <section>
 <h2 class="section-title" id="header-classes">Classes</h2>
 <dl>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse"><code class="flex name class">
+<span>class <span class="ident">LLMBoolWithJustificationAndReasoningResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMBoolWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: bool
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.reasoning"><code class="name">var <span class="ident">reasoning</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.value"><code class="name">var <span class="ident">value</span> : bool</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse"><code class="flex name class">
+<span>class <span class="ident">LLMBoolWithJustificationResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMBoolWithJustificationResponse(BaseModel):
+    justification: str
+    value: bool
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.value"><code class="name">var <span class="ident">value</span> : bool</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
 <dt id="tinytroupe.utils.llm.LLMChat"><code class="flex name class">
 <span>class <span class="ident">LLMChat</span></span>
 <span>(</span><span>system_template_name: str = None, system_prompt: str = None, user_template_name: str = None, user_prompt: str = None, base_module_folder=None, output_type=None, enable_json_output_format: bool = True, enable_justification_step: bool = True, enable_reasoning_step: bool = False, **model_params)</span>
@@ -2022,8 +2340,8 @@ If a template is specified, the corresponding prompt must be None, and vice vers
 <dt><strong><code>output_type</code></strong> :&ensp;<code>type</code></dt>
 <dd>Expected type of the model output.</dd>
 <dt><strong><code>enable_reasoning_step</code></strong> :&ensp;<code>bool</code></dt>
-<dd>Flag to enable reasoning step in the conversation. This IS NOT the use of "reasoning models" (e.g., o1, o3),
-but rather the use of an additional reasoning step in the regular text completion.</dd>
+<dd>Request an explicit reasoning field in the response.
+This output-format setting is independent of the model's reasoning effort.</dd>
 <dt><strong><code>enable_justification_step</code></strong> :&ensp;<code>bool</code></dt>
 <dd>Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.</dd>
 <dt><strong><code>enable_json_output_format</code></strong> :&ensp;<code>bool</code></dt>
@@ -2065,8 +2383,8 @@ but rather the use of an additional reasoning step in the regular text completio
             user_prompt (str): User prompt content.
             base_module_folder (str): Optional subfolder path within the library where templates are located.
             output_type (type): Expected type of the model output.
-            enable_reasoning_step (bool): Flag to enable reasoning step in the conversation. This IS NOT the use of &#34;reasoning models&#34; (e.g., o1, o3),
-              but rather the use of an additional reasoning step in the regular text completion.
+            enable_reasoning_step (bool): Request an explicit reasoning field in the response.
+              This output-format setting is independent of the model&#39;s reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
             **model_params: Additional parameters for the LLM model call.
@@ -2127,6 +2445,7 @@ but rather the use of an additional reasoning step in the regular text completio
             template_name: Name of the template file
             base_module_folder: Optional subfolder path within the library
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             Rendered template content
         &#34;&#34;&#34;
@@ -2158,6 +2477,7 @@ but rather the use of an additional reasoning step in the regular text completio
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -2191,6 +2511,7 @@ but rather the use of an additional reasoning step in the regular text completio
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -2224,6 +2545,7 @@ but rather the use of an additional reasoning step in the regular text completio
             template_name: Optional template file name to use for the message
             base_module_folder: Optional subfolder for template location
             rendering_configs: Configuration variables for template rendering
+
         Returns:
             self for method chaining
         &#34;&#34;&#34;
@@ -2345,7 +2667,9 @@ but rather the use of an additional reasoning step in the regular text completio
                             ):
                                 # Default structured output
                                 self.model_params[&#34;response_format&#34;] = (
-                                    LLMScalarWithJustificationResponse
+                                    _scalar_response_model(
+                                        current_output_type, include_reasoning=False
+                                    )
                                 )
 
                                 typing_instruction = {
@@ -2358,7 +2682,9 @@ but rather the use of an additional reasoning step in the regular text completio
                             else:
                                 # Override the response format to also use a reasoning step
                                 self.model_params[&#34;response_format&#34;] = (
-                                    LLMScalarWithJustificationAndReasoningResponse
+                                    _scalar_response_model(
+                                        current_output_type, include_reasoning=True
+                                    )
                                 )
 
                                 typing_instruction = {
@@ -2560,6 +2886,15 @@ but rather the use of an additional reasoning step in the regular text completio
                                 f&#34;Unsupported output type: {current_output_type}&#34;
                             )
 
+                        # Keep the structured response consistent with the coerced value.
+                        # This matters for callers that request the full response and then
+                        # read response_json[&#34;value&#34;] instead of the direct return value.
+                        if (
+                            isinstance(self.response_json, dict)
+                            and &#34;value&#34; in self.response_json
+                        ):
+                            self.response_json[&#34;value&#34;] = self.response_value
+
                     else:
                         logger.error(f&#34;Model output is None: {self.response_raw}&#34;)
 
@@ -2633,6 +2968,7 @@ but rather the use of an additional reasoning step in the regular text completio
             List of all messages in the conversation
         &#34;&#34;&#34;
         return self.messages
+
     # Keep all the existing coercion methods
     def _coerce_to_bool(self, llm_output):
         &#34;&#34;&#34;
@@ -2701,6 +3037,7 @@ but rather the use of an additional reasoning step in the regular text completio
         # if the LLM output is already an integer, we return it
         if isinstance(llm_output, int):
             return llm_output
+
         # if it&#39;s a float that represents a whole number, convert it
         if isinstance(llm_output, float):
             if llm_output.is_integer():
@@ -2753,6 +3090,7 @@ but rather the use of an additional reasoning step in the regular text completio
         # if the LLM output is already a float, we return it
         if isinstance(llm_output, float):
             return llm_output
+
         # if it&#39;s an integer, convert to float
         if isinstance(llm_output, int):
             return float(llm_output)
@@ -2939,6 +3277,7 @@ but rather the use of an additional reasoning step in the regular text completio
         template_name: Optional template file name to use for the message
         base_module_folder: Optional subfolder for template location
         rendering_configs: Configuration variables for template rendering
+
     Returns:
         self for method chaining
     &#34;&#34;&#34;
@@ -2995,6 +3334,7 @@ but rather the use of an additional reasoning step in the regular text completio
         template_name: Optional template file name to use for the message
         base_module_folder: Optional subfolder for template location
         rendering_configs: Configuration variables for template rendering
+
     Returns:
         self for method chaining
     &#34;&#34;&#34;
@@ -3051,6 +3391,7 @@ but rather the use of an additional reasoning step in the regular text completio
         template_name: Optional template file name to use for the message
         base_module_folder: Optional subfolder for template location
         rendering_configs: Configuration variables for template rendering
+
     Returns:
         self for method chaining
     &#34;&#34;&#34;
@@ -3188,7 +3529,9 @@ If set to None, removes all output formatting and coercion.</dd>
                         ):
                             # Default structured output
                             self.model_params[&#34;response_format&#34;] = (
-                                LLMScalarWithJustificationResponse
+                                _scalar_response_model(
+                                    current_output_type, include_reasoning=False
+                                )
                             )
 
                             typing_instruction = {
@@ -3201,7 +3544,9 @@ If set to None, removes all output formatting and coercion.</dd>
                         else:
                             # Override the response format to also use a reasoning step
                             self.model_params[&#34;response_format&#34;] = (
-                                LLMScalarWithJustificationAndReasoningResponse
+                                _scalar_response_model(
+                                    current_output_type, include_reasoning=True
+                                )
                             )
 
                             typing_instruction = {
@@ -3403,6 +3748,15 @@ If set to None, removes all output formatting and coercion.</dd>
                             f&#34;Unsupported output type: {current_output_type}&#34;
                         )
 
+                    # Keep the structured response consistent with the coerced value.
+                    # This matters for callers that request the full response and then
+                    # read response_json[&#34;value&#34;] instead of the direct return value.
+                    if (
+                        isinstance(self.response_json, dict)
+                        and &#34;value&#34; in self.response_json
+                    ):
+                        self.response_json[&#34;value&#34;] = self.response_value
+
                 else:
                     logger.error(f&#34;Model output is None: {self.response_raw}&#34;)
 
@@ -3487,6 +3841,7 @@ If set to None, removes all output formatting and coercion.</dd>
 <pre><code class="python">def get_conversation_history(self):
     &#34;&#34;&#34;
     Get the full conversation history.
+
     Returns:
         List of all messages in the conversation
     &#34;&#34;&#34;
@@ -3507,6 +3862,7 @@ If set to None, removes all output formatting and coercion.</dd>
 <pre><code class="python">def reset_conversation(self):
     &#34;&#34;&#34;
     Reset the conversation state but keep the initial configuration.
+
     Returns:
         self for method chaining
     &#34;&#34;&#34;
@@ -3546,6 +3902,376 @@ If set to None, removes all output formatting and coercion.</dd>
 </dd>
 </dl>
 </dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse"><code class="flex name class">
+<span>class <span class="ident">LLMFloatWithJustificationAndReasoningResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMFloatWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: float
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.reasoning"><code class="name">var <span class="ident">reasoning</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.value"><code class="name">var <span class="ident">value</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse"><code class="flex name class">
+<span>class <span class="ident">LLMFloatWithJustificationResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMFloatWithJustificationResponse(BaseModel):
+    justification: str
+    value: float
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.value"><code class="name">var <span class="ident">value</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse"><code class="flex name class">
+<span>class <span class="ident">LLMIntegerWithJustificationAndReasoningResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMIntegerWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: int
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.reasoning"><code class="name">var <span class="ident">reasoning</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.value"><code class="name">var <span class="ident">value</span> : int</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse"><code class="flex name class">
+<span>class <span class="ident">LLMIntegerWithJustificationResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMIntegerWithJustificationResponse(BaseModel):
+    justification: str
+    value: int
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.value"><code class="name">var <span class="ident">value</span> : int</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
 <dt id="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse"><code class="flex name class">
 <span>class <span class="ident">LLMScalarWithJustificationAndReasoningResponse</span></span>
 <span>(</span><span>**data: Any)</span>
@@ -3580,6 +4306,7 @@ validated to form a valid model.</p>
         value (str, int, float, bool): The value of the response.
         confidence (float): The confidence level of the response.
     &#34;&#34;&#34;
+
     reasoning: str
 
     # we need to repeat these fields here, instead of inheriting from LLMScalarWithJustificationResponse,
@@ -3602,7 +4329,15 @@ validated to form a valid model.</p>
 <dd>
 <div class="desc"></div>
 </dd>
+<dt id="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
 <dt id="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -3666,11 +4401,204 @@ validated to form a valid model.</p>
 <dd>
 <div class="desc"></div>
 </dd>
+<dt id="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
 <dt id="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
+<dt id="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
 <dt id="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.value"><code class="name">var <span class="ident">value</span> : Union[str, int, float, bool]</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse"><code class="flex name class">
+<span>class <span class="ident">LLMStringWithJustificationAndReasoningResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMStringWithJustificationAndReasoningResponse(BaseModel):
+    reasoning: str
+    justification: str
+    value: str
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.reasoning"><code class="name">var <span class="ident">reasoning</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.value"><code class="name">var <span class="ident">value</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse"><code class="flex name class">
+<span>class <span class="ident">LLMStringWithJustificationResponse</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Usage docs: <a href="https://docs.pydantic.dev/2.9/concepts/models/">https://docs.pydantic.dev/2.9/concepts/models/</a></p>
+<p>A base class for creating Pydantic models.</p>
+<h2 id="attributes">Attributes</h2>
+<dl>
+<dt><strong><code>__class_vars__</code></strong></dt>
+<dd>The names of the class variables defined on the model.</dd>
+<dt><strong><code>__private_attributes__</code></strong></dt>
+<dd>Metadata about the private attributes of the model.</dd>
+<dt><strong><code>__signature__</code></strong></dt>
+<dd>The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</dd>
+<dt><strong><code>__pydantic_complete__</code></strong></dt>
+<dd>Whether model building is completed, or if there are still undefined fields.</dd>
+<dt><strong><code>__pydantic_core_schema__</code></strong></dt>
+<dd>The core schema of the model.</dd>
+<dt><strong><code>__pydantic_custom_init__</code></strong></dt>
+<dd>Whether the model has a custom <code>__init__</code> function.</dd>
+<dt><strong><code>__pydantic_decorators__</code></strong></dt>
+<dd>Metadata containing the decorators defined on the model.
+This replaces <code>Model.__validators__</code> and <code>Model.__root_validators__</code> from Pydantic V1.</dd>
+<dt><strong><code>__pydantic_generic_metadata__</code></strong></dt>
+<dd>Metadata for generic models; contains data used for a similar purpose to
+<strong>args</strong>, <strong>origin</strong>, <strong>parameters</strong> in typing-module generics. May eventually be replaced by these.</dd>
+<dt><strong><code>__pydantic_parent_namespace__</code></strong></dt>
+<dd>Parent namespace of the model, used for automatic rebuilding of models.</dd>
+<dt><strong><code>__pydantic_post_init__</code></strong></dt>
+<dd>The name of the post-init method for the model, if defined.</dd>
+<dt><strong><code>__pydantic_root_model__</code></strong></dt>
+<dd>Whether the model is a [<code>RootModel</code>][pydantic.root_model.RootModel].</dd>
+<dt><strong><code>__pydantic_serializer__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaSerializer</code> used to dump instances of the model.</dd>
+<dt><strong><code>__pydantic_validator__</code></strong></dt>
+<dd>The <code>pydantic-core</code> <code>SchemaValidator</code> used to validate instances of the model.</dd>
+<dt><strong><code>__pydantic_extra__</code></strong></dt>
+<dd>A dictionary containing extra values, if [<code>extra</code>][pydantic.config.ConfigDict.extra]
+is set to <code>'allow'</code>.</dd>
+<dt><strong><code>__pydantic_fields_set__</code></strong></dt>
+<dd>The names of fields explicitly set during instantiation.</dd>
+<dt><strong><code>__pydantic_private__</code></strong></dt>
+<dd>Values of private attributes set on the model instance.</dd>
+</dl>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class LLMStringWithJustificationResponse(BaseModel):
+    justification: str
+    value: str
+    confidence: float</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.confidence"><code class="name">var <span class="ident">confidence</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.justification"><code class="name">var <span class="ident">justification</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.utils.llm.LLMStringWithJustificationResponse.value"><code class="name">var <span class="ident">value</span> : str</code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -3705,6 +4633,29 @@ validated to form a valid model.</p>
 <li><h3><a href="#header-classes">Classes</a></h3>
 <ul>
 <li>
+<h4><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse">LLMBoolWithJustificationAndReasoningResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.confidence" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.justification" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_config" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_fields" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.reasoning" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.reasoning">reasoning</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.value" href="#tinytroupe.utils.llm.LLMBoolWithJustificationAndReasoningResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse">LLMBoolWithJustificationResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.confidence" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.justification" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_config" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_fields" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMBoolWithJustificationResponse.value" href="#tinytroupe.utils.llm.LLMBoolWithJustificationResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
 <h4><code><a title="tinytroupe.utils.llm.LLMChat" href="#tinytroupe.utils.llm.LLMChat">LLMChat</a></code></h4>
 <ul class="">
 <li><code><a title="tinytroupe.utils.llm.LLMChat.add_assistant_message" href="#tinytroupe.utils.llm.LLMChat.add_assistant_message">add_assistant_message</a></code></li>
@@ -3718,11 +4669,59 @@ validated to form a valid model.</p>
 </ul>
 </li>
 <li>
+<h4><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse">LLMFloatWithJustificationAndReasoningResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.confidence" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.justification" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_config" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_fields" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.reasoning" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.reasoning">reasoning</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.value" href="#tinytroupe.utils.llm.LLMFloatWithJustificationAndReasoningResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse">LLMFloatWithJustificationResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.confidence" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.justification" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_config" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_fields" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMFloatWithJustificationResponse.value" href="#tinytroupe.utils.llm.LLMFloatWithJustificationResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse">LLMIntegerWithJustificationAndReasoningResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.confidence" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.justification" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_config" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_fields" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.reasoning" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.reasoning">reasoning</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.value" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationAndReasoningResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse">LLMIntegerWithJustificationResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.confidence" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.justification" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_config" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_fields" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.value" href="#tinytroupe.utils.llm.LLMIntegerWithJustificationResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
 <h4><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse">LLMScalarWithJustificationAndReasoningResponse</a></code></h4>
 <ul class="">
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.confidence" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.confidence">confidence</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.justification" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_computed_fields">model_computed_fields</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_config" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_fields" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.model_fields">model_fields</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.reasoning" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.reasoning">reasoning</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.value" href="#tinytroupe.utils.llm.LLMScalarWithJustificationAndReasoningResponse.value">value</a></code></li>
 </ul>
@@ -3732,8 +4731,33 @@ validated to form a valid model.</p>
 <ul class="">
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.confidence" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.confidence">confidence</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.justification" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_computed_fields">model_computed_fields</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_config" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_fields" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.model_fields">model_fields</a></code></li>
 <li><code><a title="tinytroupe.utils.llm.LLMScalarWithJustificationResponse.value" href="#tinytroupe.utils.llm.LLMScalarWithJustificationResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse">LLMStringWithJustificationAndReasoningResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.confidence" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.justification" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_config" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_fields" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.reasoning" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.reasoning">reasoning</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.value" href="#tinytroupe.utils.llm.LLMStringWithJustificationAndReasoningResponse.value">value</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse">LLMStringWithJustificationResponse</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.confidence" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.confidence">confidence</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.justification" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_computed_fields" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_config" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_fields" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.utils.llm.LLMStringWithJustificationResponse.value" href="#tinytroupe.utils.llm.LLMStringWithJustificationResponse.value">value</a></code></li>
 </ul>
 </li>
 </ul>

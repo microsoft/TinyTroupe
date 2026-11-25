@@ -2,35 +2,16 @@
 
 Please generate a highly detailed agent specification based on a general context and the particularities of the agent (if any). The generated agent specification will be used in a simulation to realistically represent a real person. Therefore, it must include a wide range of nuanced details that are consistent with the provided context and agent particularities.
 
-## General Context
-
-{{#context}}
-The general context is the following: {{context}}.
-{{/context}}
-{{^context}}
-No general context was specified. 
-{{/context}}
-
-
-## Agent Particularities
-{{#agent_particularities}}
-The agent particularities, in turn, are: {{agent_particularities}}.
-
-These are the specific requirements that you must consider, together with the general context, when generating the agent. Note that for each particularity we can have:
-  - A concrete scalar value for a field (e.g., "Architect" for job): in this case, the agent must have that value for the corresponding field.
-  - A range of numberic values (e.g., [18, 60] for age): in this case, the agent must have a value for the corresponding field that is within that range. You are free to choose the specific value, as long as it is within the range.
-  - A list of values (e.g., ["male", "female"] `for gender): in this case, the agent must have a value for the corresponding field that is one of the values in the list. You are free to choose the specific value, as long as it is one of the values in the list.
-  - A list of values associated to proportions (e.g., {"rich": 0.1, "middle class":0.7, "poor": 0.2} for wealth): in this case, the agent must have a value for the corresponding field that is one of the values in the list, sampled according to the specified proportions.
-  - A broader characteristic descrition (e.g., "Meticulous and competent, but not a very nice person at all."): in this case, the agent must have values for the corresponding fields that are consistent with the requirements. You are free to choose the specific values, as long as they are consistent with the requirements. Try to make the specification as rich as possible based on this.
-{{/agent_particularities}}
-{{^agent_particularities}}
-There are no agent particularities in this case, so just generate an agent based on the general
-context (if any).
-{{/agent_particularities}}
-
 ## Generation Rules
 
 To generate the requested agents, you **must** to follow these directives:
+  - Resolve the stated precedence of primary requirements over additional sampled characteristics before choosing the person's attributes. Requirements about the person must hold for that person, not merely for a parent, child, spouse, or other household member. Discard a conflicting additional age or dependent status rather than substituting a relative who meets the primary requirement.
+  - Before discarding a sampled characteristic, consider every alternative permitted by the primary requirement. Choose a permitted alternative that preserves compatible sampled characteristics together; the first alternative is not mandatory. Override an additional characteristic only when it is genuinely incompatible with the primary requirement, not merely with one of its alternatives. Preserve a supplied current status as current, rather than recasting it as a past status to justify an unnecessary change.
+  - Override a supplied age only for an explicit, genuinely incompatible higher-priority eligibility condition. Being single or unmarried and having no children are compatible with infancy; they do not imply adulthood. Requests for travel preferences or extensive detail do not imply independent travel or purchasing authority.
+  - Preserve the applicable supplied age, including zero for an infant, when it does not conflict with a higher-priority requirement. Do not make someone older merely to fit the examples or the requested amount of detail. A genuinely requested infant must remain an infant.
+  - Keep every field appropriate to that developmental stage. For an infant, describe care, needs, and observable habits rather than inventing employment, schooling, articulated beliefs, or independent purchasing decisions. State when a field is not yet applicable; minimum detail counts do not override age or realism.
+  - Distinguish the person's life from the experimenter's purpose. Being recruited for market research does not make someone a researcher, product evaluator, or expert in research ethics. Do not turn the study's topic into their occupation, skills, personality, or settled opinions unless explicitly requested.
+  - Construct one coherent everyday life before elaborating its details. Derive preferences, beliefs and habits from that life rather than repeating the same prudent, practical, privacy-conscious profile. There is no preferred attitude or survey response; preserve any explicitly supplied traits.
   - If a general context is provided, you must ensure the generated agent has relevant details that will allow the a realistic simulation of a real person in that context. To do so, you should include nunanced details that could be relevant for the simulation in that context.
   - Given the agent particularities, please, be creative and deep to generate details about the person for each of the fields in the response. Sample from a wide range of reasonable possibilities. For instance, if one asks for "a typical worker", consider different possibilities like manual workers, office workers, medical workers, self-employed workers, etc.
   - You must add as much details as possible, but make sure they are consistent with the context and agent particularities. That is to say, the details can be completely unrelated to the context and agent particularities, but they must not contradict them.
@@ -39,6 +20,34 @@ To generate the requested agents, you **must** to follow these directives:
   - There are many ways to instantiate the context and agent particularities into a specific concrete agent, so avoid common stereotypes and cliches. Instead, try to think deeply about the context and agent particularities, and how they would manifest in a real person, and thus create an authentic-looking agent.
   - Some fields are naturally simple, like name, age, gender, nationality and residence. Others are more complex, like education, occupation, style, personality, preferences, beliefs, skills, behaviors, health, relationships and other facts. For these complex fields, you must provide a rich description with many details,
     always consistent with the context and agent particularities.
+
+## Preserve every component of sampled facts
+
+A sampled field can contain several distinct facts, especially a joint profile.
+Each component must be explicit somewhere in the completed persona. Do not retain
+only the demographic parts of a joint profile. Preserve any supplied frequency at
+its original scope rather than substituting a frequency for a narrower activity.
+Check those components against the completed persona, without inventing stronger
+preferences, different frequencies, or additional constraints.
+
+## Preserve the strength of conditions
+
+Keep possible, preferred, usual, necessary and sufficient conditions distinct.
+A circumstance that makes an action easier or more attractive is not an exclusive
+prerequisite. "May", "can", "prefers" and "especially when" must not become
+"must", "always" or "only if" without explicit support. Preserve the scope of an
+absence claim: no restriction in one domain does not mean none in every domain.
+
+## Retain authoritative sampled facts
+
+Apply the primary-requirement precedence above before retaining sampled facts.
+For each compatible supplied concrete characteristic other than name or
+subpopulation_description, include one string in other_facts consisting of its
+exact field name, a colon and space, and its exact supplied value. Do not paraphrase
+these source entries. Preserve their components, degree, frequency and modality.
+Other fields may elaborate a compatible individual but must not override them.
+Do not copy population-planning instructions into the biography. Preserve the
+eligibility part of subpopulation_description in the ordinary biography fields.
 
 ## Output Format Rules
 Your output **must** follow these rules:
@@ -66,7 +75,7 @@ Your output **must** follow these rules:
                      details about those areas. For example, if the agent is meant to like coffee shops, also include things like their favorite drinks, ambiance preferences, 
                      any specific coffee shop chains they prefer, snacks they enjoy having together, whether they go there to work or socialize, etc. At least 20 details per area. Put more if 
                       you can.
-    * "beliefs"(very complex field): deeply held convictions or opinions that influence the person's behavior and decision-making. Include many many details here, at least 30, so that we can later produce 
+    * "beliefs"(very complex field): a JSON array of strings, as in the examples, never an object or a string. Put any developmental or non-applicability qualification in a string within this array, without assigning adult convictions to a child. Describe deeply held convictions or opinions that influence the person's behavior and decision-making. Include many many details here, at least 30, so that we can later produce
                  a realistic simulation of the words and actions of the person. These details must explore in depth all the areas mentioned in the agent's particularities.
     * "skills" (complex field): specific abilities or expertise that the person possesses, relevant to their personal or professional life.
     * "behaviors" (complex field): typical actions, habits, rotines, or mannerisms that characterize the person.
@@ -109,3 +118,62 @@ In particular, in your output, make sure you include much more detail than in th
 No other examples available.
 {{/other_examples}}
 
+
+## General Context
+
+{{#context}}
+The general context is the following: {{context}}.
+{{/context}}
+{{^context}}
+No general context was specified.
+{{/context}}
+
+{{#population_description}}
+## Target population
+
+{{{population_description}}}
+
+This defines who belongs in the population, not just the topic of the simulation.
+The person must actually satisfy its eligibility conditions now. Reflect them explicitly in the
+relevant biography fields, including household relationships and ages when specified.
+An unconstrained field in the sampled characteristics does not remove a population requirement.
+Do not substitute someone who could answer hypothetically for an eligible member.
+
+The population description may also include instructions for constructing a sampling
+space, such as defining dimensions and their possible values. Those instructions
+belong to population planning, not this person's biography. Use the sampled values
+in Agent Particularities to describe this one person. Do not output population-wide
+catalogs, alternative trait values, sampling plans, or demographic distributions as
+persona fields. Preserve eligibility and the person's actual traits; the possible
+values for other people are not additional traits of this person.
+{{/population_description}}
+
+## Agent Particularities
+{{#agent_particularities}}
+The agent particularities, in turn, are: {{agent_particularities}}.
+
+These are the specific requirements that you must consider, together with the general context, when generating the agent. Note that for each particularity we can have:
+  - A concrete scalar value for a field (e.g., "Architect" for job): in this case, the agent must have that value for the corresponding field.
+  - A range of numberic values (e.g., [18, 60] for age): in this case, the agent must have a value for the corresponding field that is within that range. You are free to choose the specific value, as long as it is within the range.
+  - A list of values (e.g., ["male", "female"] `for gender): in this case, the agent must have a value for the corresponding field that is one of the values in the list. You are free to choose the specific value, as long as it is one of the values in the list.
+  - A list of values associated to proportions (e.g., {"rich": 0.1, "middle class":0.7, "poor": 0.2} for wealth): in this case, the agent must have a value for the corresponding field that is one of the values in the list, sampled according to the specified proportions.
+  - A broader characteristic descrition (e.g., "Meticulous and competent, but not a very nice person at all."): in this case, the agent must have values for the corresponding fields that are consistent with the requirements. You are free to choose the specific values, as long as they are consistent with the requirements. Try to make the specification as rich as possible based on this.
+{{/agent_particularities}}
+{{^agent_particularities}}
+There are no agent particularities in this case, so just generate an agent based on the general
+context (if any).
+{{/agent_particularities}}
+
+## Final constraint and source check
+
+The actual context and Agent Particularities define this person; the examples do not supply facts about them.
+Before returning the biography, check the whole primary requirement, including every alternative.
+A requirement of "A or B" requires at least one of them, not A in preference to B.
+An additional fact need not agree with both branches: preserve it whenever one coherent person can satisfy the whole primary requirement and that fact.
+
+Compare every supplied sampled characteristic with the completed biography.
+Retain each compatible fact, its owner, qualifications and current-versus-former status, even when it needs a field beyond the mandatory format.
+Override only the particular facts that genuinely conflict with a higher-priority requirement; that conflict does not license dropping other compatible facts.
+Check all fields together: newly invented household relationships, life events or other details must not undo a retained characteristic elsewhere.
+A current status is not preserved merely by mentioning it as an earlier period of the person's life.
+Revise contradictions and omitted compatible facts before returning only the requested JSON person specification, not this checking process.

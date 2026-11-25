@@ -59,11 +59,13 @@ class TinyMemory(TinyMentalFaculty):
         Stores a value in memory.
         &#34;&#34;&#34;
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
+
     def store(self, value: dict) -&gt; None:
         &#34;&#34;&#34;
         Stores a value in memory.
         &#34;&#34;&#34;
         self._store(self._preprocess_value_for_storage(value))
+
     def store_all(self, values: list) -&gt; None:
         &#34;&#34;&#34;
         Stores a list of values in memory.
@@ -163,13 +165,13 @@ class TinyMemory(TinyMentalFaculty):
                 relevance_target,
                 batch_text,
                 context=&#34;&#34;&#34;
-                You are extracting information from the an agent&#39;s memory, 
+                You are extracting information from the an agent&#39;s memory,
                 which might include actions, stimuli, and other types of events. You want to focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
-                
+
                 Assume that:
                  - &#34;actions&#34; refer to behaviors produced by the agent,
                  - &#34;stimulus&#34; refer to events or information from the environment or other agents that the agent perceived.
-                 
+
                  If you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
                  In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
                  as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
@@ -188,8 +190,8 @@ class TinyMemory(TinyMentalFaculty):
                 new_entry=extracted_info,
                 current_accumulation=accumulated_info,
                 context=&#34;&#34;&#34;
-                You are producing a report based on information from an agent&#39;s memory. 
-                You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience. 
+                You are producing a report based on information from an agent&#39;s memory.
+                You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience.
                 The report will later be used to guide further agent action. You focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
 
                 Assume that:
@@ -198,15 +200,15 @@ class TinyMemory(TinyMentalFaculty):
                   - if you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
                     In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
                     as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
-                
+
                 Additional instructions for the accumulation process:
                   - If the new entry is redundant with respect to some information in the current accumulation, you update the current accumulation by adding to a special counter right by
                     the side of where the redundant information is found, so that the final report can later be used to guide further agent action (i.e., know which elements appeared more often).
                     The special counter **must** be formated like this: &#34;[NOTE: this information appeared X times in the memory in different forms]&#34;. If the counter was not there originally, you add it. If it was there, you update
                     it with the new count.
-                      * Example (first element was found 3 times, the second element only once, so no counter): 
-                           &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;. 
-                       
+                      * Example (first element was found 3 times, the second element only once, so no counter):
+                           &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;.
+
                 &#34;&#34;&#34;,
             )
             logger.debug(f&#34;Accumulated information so far: {accumulated_info}&#34;)
@@ -337,12 +339,14 @@ class EpisodicMemory(TinyMemory):
 
         if max_prefix_to_clear is None and max_suffix_to_clear is None:
             self.memory = []
+
     def _memory_with_current_buffer(self) -&gt; list:
         &#34;&#34;&#34;
         Returns the current memory, including the episodic buffer.
         This is useful for retrieving the most recent memories, including the current episode.
         &#34;&#34;&#34;
         return self.memory + self.episodic_buffer
+
     ######################################
     # General memory methods
     ######################################
@@ -373,31 +377,20 @@ class EpisodicMemory(TinyMemory):
 
         &#34;&#34;&#34;
 
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-        )
+        for count in (first_n, last_n):
+            if count is not None and (type(count) is not int or count &lt; 0):
+                raise ValueError(&#34;Memory window lengths must be nonnegative integers or None.&#34;)
 
-        # use the other methods in the class to implement
-        if first_n is not None and last_n is not None:
-            return (
-                self.retrieve_first(
-                    first_n, include_omission_info=False, item_type=item_type
-                )
-                + omisssion_info
-                + self.retrieve_last(
-                    last_n, include_omission_info=False, item_type=item_type
-                )
-            )
-        elif first_n is not None:
-            return self.retrieve_first(
-                first_n, include_omission_info, item_type=item_type
-            )
-        elif last_n is not None:
-            return self.retrieve_last(
-                last_n, include_omission_info, item_type=item_type
-            )
-        else:
-            return self.retrieve_all(item_type=item_type)
+        memories = self.retrieve_all(item_type=item_type)
+        if first_n is None and last_n is None:
+            return memories
+        prefix_end = min(first_n or 0, len(memories))
+        suffix_start = max(prefix_end, len(memories) - (last_n or 0))
+        omission_info = (
+            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO]
+            if include_omission_info and suffix_start &gt; prefix_end else []
+        )
+        return memories[:prefix_end] + omission_info + memories[suffix_start:]
 
     def retrieve_recent(
         self, include_omission_info: bool = True, item_type: str = None
@@ -409,31 +402,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=self.fixed_prefix_length, last_n=self.lookback_length,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        # Filter memories if item_type is provided
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-
-        # compute fixed prefix
-        fixed_prefix = memories[: self.fixed_prefix_length] + omisssion_info
-
-        # how many lookback values remain?
-        remaining_lookback = min(
-            len(memories) - len(fixed_prefix) + (1 if include_omission_info else 0),
-            self.lookback_length,
-        )
-
-        # compute the remaining lookback values and return the concatenation
-        if remaining_lookback &lt;= 0:
-            return fixed_prefix
-        else:
-            return fixed_prefix + memories[-remaining_lookback:]
 
     def retrieve_all(self, item_type: str = None) -&gt; list:
         &#34;&#34;&#34;
@@ -466,16 +438,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=n, last_n=None,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        return memories[:n] + omisssion_info
 
     def retrieve_last(
         self, n: int = None, include_omission_info: bool = True, item_type: str = None
@@ -488,18 +454,10 @@ class EpisodicMemory(TinyMemory):
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=None, last_n=n,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        memories = memories[-n:] if n is not None else memories
-
-        return omisssion_info + memories
 
 
 @utils.post_init
@@ -553,41 +511,47 @@ class SemanticMemory(TinyMemory):
             }
 
             # Refine the content of the engram is built based on the type of the value to make it more meaningful.
-            if value[&#34;type&#34;] == &#34;action&#34;:
+            if engram[&#34;type&#34;] == &#34;action&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Action performed\n&#34;
-                    + f&#34;I have performed the following action at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have performed the following action at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
 
-            elif value[&#34;type&#34;] == &#34;stimulus&#34;:
+            elif engram[&#34;type&#34;] == &#34;stimulus&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Stimulus\n&#34;
-                    + f&#34;I have received the following stimulus at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have received the following stimulus at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;feedback&#34;:
+            elif engram[&#34;type&#34;] == &#34;feedback&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Feedback\n&#34;
-                    + f&#34;I have received the following feedback at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have received the following feedback at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;consolidated&#34;:
+            elif engram[&#34;type&#34;] == &#34;consolidated&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Consolidated Memory\n&#34;
-                    + f&#34;I have consolidated the following memory at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have consolidated the following memory at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;reflection&#34;:
+            elif engram[&#34;type&#34;] == &#34;reflection&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Reflection\n&#34;
-                    + f&#34;I have reflected on the following memory at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have reflected on the following memory at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34; {value[&#39;content&#39;]}&#34;
+                )
+            elif engram[&#34;type&#34;] == &#34;image_description&#34;:
+                engram[&#34;content&#34;] = (
+                    f&#34;# Image Description\n&#34;
+                    + f&#34;I have seen the following image(s) at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
             else:
                 engram[&#34;content&#34;] = (
                     f&#34;# Information\n&#34;
-                    + f&#34;I have obtained following information at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have obtained following information at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
 
@@ -671,6 +635,7 @@ class SemanticMemory(TinyMemory):
 
     def _build_document_from(self, memory) -&gt; Document:
         # TODO: add any metadata as well?
+
         # make sure we are dealing with a dictionary
         if not isinstance(memory, dict):
             memory = {&#34;content&#34;: memory, &#34;type&#34;: &#34;information&#34;}
@@ -678,6 +643,7 @@ class SemanticMemory(TinyMemory):
         # ensures double quotes are used for JSON serialization, and maybe other formatting details
         memory_txt = json.dumps(memory, ensure_ascii=False)
         logger.debug(f&#34;Building document from memory: {memory_txt}&#34;)
+
         return Document(text=memory_txt)
 
     def _build_documents_from(self, memories: list) -&gt; list:
@@ -714,6 +680,7 @@ class MemoryProcessor:
         Args:
             memories (list): The list of memories to consolidate.
             sequential (bool): Whether the provided memories are to be interpreted sequentially (e.g., episodes in sequence) or not (e.g., abstract facts).
+
         Returns:
             list: A list with the consolidated memories, following the same format as the input memories, but different in content.
         &#34;&#34;&#34;
@@ -760,6 +727,10 @@ class EpisodicConsolidator(MemoryProcessor):
         logger.debug(
             f&#34;STARTING MEMORY CONSOLIDATION: {len(memories)} memories to consolidate&#34;
         )
+
+        # Strip image references from memories before consolidation — image IDs
+        # are session-local and carry no meaning for the consolidation LLM.
+        memories = self._strip_image_references(memories)
 
         enriched_context = (
             f&#34;CURRENT COGNITIVE CONTEXT OF THE AGENT: {context}&#34;
@@ -831,6 +802,33 @@ class EpisodicConsolidator(MemoryProcessor):
             )
             return {&#34;consolidation&#34;: consolidated_results}
 
+    @staticmethod
+    def _strip_image_references(memories: list) -&gt; list:
+        &#34;&#34;&#34;
+        Return a deep-enough copy of *memories* with any ``images``,
+        ``image_description``, and ``image_refs`` keys removed from
+        stimulus/action content dicts.  These are session-local references
+        (or already harvested during consolidation) that would only add noise
+        to the consolidation prompt.
+        &#34;&#34;&#34;
+        import copy
+        cleaned = []
+        for mem in memories:
+            mem = copy.deepcopy(mem)
+            content = mem.get(&#34;content&#34;)
+            if isinstance(content, dict):
+                # Strip from stimuli list
+                for s in content.get(&#34;stimuli&#34;, []):
+                    s.pop(&#34;images&#34;, None)
+                    s.pop(&#34;image_description&#34;, None)
+                    s.pop(&#34;image_refs&#34;, None)
+                # Strip from action dict
+                action = content.get(&#34;action&#34;)
+                if isinstance(action, dict):
+                    action.pop(&#34;images&#34;, None)
+            cleaned.append(mem)
+        return cleaned
+
     @utils.llm(enable_json_output_format=True, enable_justification_step=False)
     def _consolidate(
         self, memories: list, timestamp: str, context: str, persona: str
@@ -863,6 +861,24 @@ class EpisodicConsolidator(MemoryProcessor):
               * Ad-Hoc: important elements that do not correspond to these options are also grouped together in an ad-hoc single entry, consolidating other types of information.
           - Each consolidated memory is a comprehensive report of the relevant information from the input memories, preserving all details. The consolidation merely reorganizes the information,
             but does not remove any relevant information. The consolidated memories are not summaries, but rather a more organized and structured representation of the information in the input memories.
+
+
+        ## Source and action fidelity
+
+          - Preserve each event&#39;s actual actor, speaker, recipient, source, and status when writing from the remembering agent&#39;s perspective.
+            Grouping related entries does not make different people&#39;s contributions interchangeable.
+          - Distinguish a private THINK, a received THOUGHT or other stimulus, and an actual TALK.
+            A thought or incoming statement is not something I said to another person.
+          - Preserve what a communication actually accomplished. Proposing that someone contact a third party is not contacting that party;
+            asking a teammate to route a request is not a request already delivered to its intended external recipient.
+            Keep proposals, requests, attempts, delivery, acknowledgement, and resulting outcomes distinct.
+          - Environmental instructions and narration can establish roles or events without being any named participant&#39;s speech.
+            Retain those events without inventing who told me or changing who performed them. Narration explicitly establishing my own
+            completed action supports that first-person action, but not an additional unrecorded utterance about it.
+          - Keep reported, conditional, unresolved, and completed events at their supported status. Do not convert a recommendation,
+            intention, or proposed procedure into a past episode, or a reported result into an independently verified finding.
+          - Conversely, retain explicitly established completed actions and acknowledgements; do not make all work pending.
+            A later factual update can supersede an earlier plan, but only to the extent the update actually establishes.
 
         Each input memory is a dictionary of the form:
             ```
@@ -1019,6 +1035,10 @@ class ReflectionConsolidator(MemoryProcessor):
             f&#34;STARTING MEMORY CONSOLIDATION: {len(memories)} memories to consolidate&#34;
         )
 
+        # Strip image references from memories before consolidation — image IDs
+        # are session-local and carry no meaning for the consolidation LLM.
+        memories = self._strip_image_references(memories)
+
         enriched_context = (
             f&#34;CURRENT COGNITIVE CONTEXT OF THE AGENT: {context}&#34;
             if context
@@ -1089,6 +1109,33 @@ class ReflectionConsolidator(MemoryProcessor):
             )
             return {&#34;consolidation&#34;: consolidated_results}
 
+    @staticmethod
+    def _strip_image_references(memories: list) -&gt; list:
+        &#34;&#34;&#34;
+        Return a deep-enough copy of *memories* with any ``images``,
+        ``image_description``, and ``image_refs`` keys removed from
+        stimulus/action content dicts.  These are session-local references
+        (or already harvested during consolidation) that would only add noise
+        to the consolidation prompt.
+        &#34;&#34;&#34;
+        import copy
+        cleaned = []
+        for mem in memories:
+            mem = copy.deepcopy(mem)
+            content = mem.get(&#34;content&#34;)
+            if isinstance(content, dict):
+                # Strip from stimuli list
+                for s in content.get(&#34;stimuli&#34;, []):
+                    s.pop(&#34;images&#34;, None)
+                    s.pop(&#34;image_description&#34;, None)
+                    s.pop(&#34;image_refs&#34;, None)
+                # Strip from action dict
+                action = content.get(&#34;action&#34;)
+                if isinstance(action, dict):
+                    action.pop(&#34;images&#34;, None)
+            cleaned.append(mem)
+        return cleaned
+
     @utils.llm(enable_json_output_format=True, enable_justification_step=False)
     def _consolidate(
         self, memories: list, timestamp: str, context: str, persona: str
@@ -1121,6 +1168,24 @@ class ReflectionConsolidator(MemoryProcessor):
               * Ad-Hoc: important elements that do not correspond to these options are also grouped together in an ad-hoc single entry, consolidating other types of information.
           - Each consolidated memory is a comprehensive report of the relevant information from the input memories, preserving all details. The consolidation merely reorganizes the information,
             but does not remove any relevant information. The consolidated memories are not summaries, but rather a more organized and structured representation of the information in the input memories.
+
+
+        ## Source and action fidelity
+
+          - Preserve each event&#39;s actual actor, speaker, recipient, source, and status when writing from the remembering agent&#39;s perspective.
+            Grouping related entries does not make different people&#39;s contributions interchangeable.
+          - Distinguish a private THINK, a received THOUGHT or other stimulus, and an actual TALK.
+            A thought or incoming statement is not something I said to another person.
+          - Preserve what a communication actually accomplished. Proposing that someone contact a third party is not contacting that party;
+            asking a teammate to route a request is not a request already delivered to its intended external recipient.
+            Keep proposals, requests, attempts, delivery, acknowledgement, and resulting outcomes distinct.
+          - Environmental instructions and narration can establish roles or events without being any named participant&#39;s speech.
+            Retain those events without inventing who told me or changing who performed them. Narration explicitly establishing my own
+            completed action supports that first-person action, but not an additional unrecorded utterance about it.
+          - Keep reported, conditional, unresolved, and completed events at their supported status. Do not convert a recommendation,
+            intention, or proposed procedure into a past episode, or a reported result into an independently verified finding.
+          - Conversely, retain explicitly established completed actions and acknowledgements; do not make all work pending.
+            A later factual update can supersede an earlier plan, but only to the extent the update actually establishes.
 
         Each input memory is a dictionary of the form:
             ```
@@ -1320,12 +1385,14 @@ messages from memory.</p>
 
         if max_prefix_to_clear is None and max_suffix_to_clear is None:
             self.memory = []
+
     def _memory_with_current_buffer(self) -&gt; list:
         &#34;&#34;&#34;
         Returns the current memory, including the episodic buffer.
         This is useful for retrieving the most recent memories, including the current episode.
         &#34;&#34;&#34;
         return self.memory + self.episodic_buffer
+
     ######################################
     # General memory methods
     ######################################
@@ -1356,31 +1423,20 @@ messages from memory.</p>
 
         &#34;&#34;&#34;
 
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-        )
+        for count in (first_n, last_n):
+            if count is not None and (type(count) is not int or count &lt; 0):
+                raise ValueError(&#34;Memory window lengths must be nonnegative integers or None.&#34;)
 
-        # use the other methods in the class to implement
-        if first_n is not None and last_n is not None:
-            return (
-                self.retrieve_first(
-                    first_n, include_omission_info=False, item_type=item_type
-                )
-                + omisssion_info
-                + self.retrieve_last(
-                    last_n, include_omission_info=False, item_type=item_type
-                )
-            )
-        elif first_n is not None:
-            return self.retrieve_first(
-                first_n, include_omission_info, item_type=item_type
-            )
-        elif last_n is not None:
-            return self.retrieve_last(
-                last_n, include_omission_info, item_type=item_type
-            )
-        else:
-            return self.retrieve_all(item_type=item_type)
+        memories = self.retrieve_all(item_type=item_type)
+        if first_n is None and last_n is None:
+            return memories
+        prefix_end = min(first_n or 0, len(memories))
+        suffix_start = max(prefix_end, len(memories) - (last_n or 0))
+        omission_info = (
+            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO]
+            if include_omission_info and suffix_start &gt; prefix_end else []
+        )
+        return memories[:prefix_end] + omission_info + memories[suffix_start:]
 
     def retrieve_recent(
         self, include_omission_info: bool = True, item_type: str = None
@@ -1392,31 +1448,10 @@ messages from memory.</p>
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=self.fixed_prefix_length, last_n=self.lookback_length,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        # Filter memories if item_type is provided
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-
-        # compute fixed prefix
-        fixed_prefix = memories[: self.fixed_prefix_length] + omisssion_info
-
-        # how many lookback values remain?
-        remaining_lookback = min(
-            len(memories) - len(fixed_prefix) + (1 if include_omission_info else 0),
-            self.lookback_length,
-        )
-
-        # compute the remaining lookback values and return the concatenation
-        if remaining_lookback &lt;= 0:
-            return fixed_prefix
-        else:
-            return fixed_prefix + memories[-remaining_lookback:]
 
     def retrieve_all(self, item_type: str = None) -&gt; list:
         &#34;&#34;&#34;
@@ -1449,16 +1484,10 @@ messages from memory.</p>
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+        return self.retrieve(
+            first_n=n, last_n=None,
+            include_omission_info=include_omission_info, item_type=item_type,
         )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        return memories[:n] + omisssion_info
 
     def retrieve_last(
         self, n: int = None, include_omission_info: bool = True, item_type: str = None
@@ -1471,18 +1500,10 @@ messages from memory.</p>
             include_omission_info (bool): Whether to include an information message when some values are omitted.
             item_type (str, optional): If provided, only retrieve memories of this type.
         &#34;&#34;&#34;
-        omisssion_info = (
-            [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-        )
-
-        memories = (
-            self._memory_with_current_buffer()
-            if item_type is None
-            else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-        )
-        memories = memories[-n:] if n is not None else memories
-
-        return omisssion_info + memories</code></pre>
+        return self.retrieve(
+            first_n=None, last_n=n,
+            include_omission_info=include_omission_info, item_type=item_type,
+        )</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
@@ -1644,16 +1665,10 @@ it clears all values from memory.</p>
         include_omission_info (bool): Whether to include an information message when some values are omitted.
         item_type (str, optional): If provided, only retrieve memories of this type.
     &#34;&#34;&#34;
-    omisssion_info = (
-        [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-    )
-
-    memories = (
-        self._memory_with_current_buffer()
-        if item_type is None
-        else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-    )
-    return memories[:n] + omisssion_info</code></pre>
+    return self.retrieve(
+        first_n=n, last_n=None,
+        include_omission_info=include_omission_info, item_type=item_type,
+    )</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.memory.EpisodicMemory.retrieve_last"><code class="name flex">
@@ -1685,18 +1700,10 @@ it clears all values from memory.</p>
         include_omission_info (bool): Whether to include an information message when some values are omitted.
         item_type (str, optional): If provided, only retrieve memories of this type.
     &#34;&#34;&#34;
-    omisssion_info = (
-        [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-    )
-
-    memories = (
-        self._memory_with_current_buffer()
-        if item_type is None
-        else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-    )
-    memories = memories[-n:] if n is not None else memories
-
-    return omisssion_info + memories</code></pre>
+    return self.retrieve(
+        first_n=None, last_n=n,
+        include_omission_info=include_omission_info, item_type=item_type,
+    )</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.memory.EpisodicMemory.retrieve_recent"><code class="name flex">
@@ -1725,31 +1732,10 @@ it clears all values from memory.</p>
         include_omission_info (bool): Whether to include an information message when some values are omitted.
         item_type (str, optional): If provided, only retrieve memories of this type.
     &#34;&#34;&#34;
-    omisssion_info = (
-        [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
-    )
-
-    # Filter memories if item_type is provided
-    memories = (
-        self._memory_with_current_buffer()
-        if item_type is None
-        else self.filter_by_item_type(self._memory_with_current_buffer(), item_type)
-    )
-
-    # compute fixed prefix
-    fixed_prefix = memories[: self.fixed_prefix_length] + omisssion_info
-
-    # how many lookback values remain?
-    remaining_lookback = min(
-        len(memories) - len(fixed_prefix) + (1 if include_omission_info else 0),
-        self.lookback_length,
-    )
-
-    # compute the remaining lookback values and return the concatenation
-    if remaining_lookback &lt;= 0:
-        return fixed_prefix
-    else:
-        return fixed_prefix + memories[-remaining_lookback:]</code></pre>
+    return self.retrieve(
+        first_n=self.fixed_prefix_length, last_n=self.lookback_length,
+        include_omission_info=include_omission_info, item_type=item_type,
+    )</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.memory.EpisodicMemory.retrieve_relevant"><code class="name flex">
@@ -1960,6 +1946,7 @@ def count_memory_content_words(memories) -&gt; int:
     Args:
         memories (list): The list of memories to consolidate.
         sequential (bool): Whether the provided memories are to be interpreted sequentially (e.g., episodes in sequence) or not (e.g., abstract facts).
+
     Returns:
         list: A list with the consolidated memories, following the same format as the input memories, but different in content.
     &#34;&#34;&#34;
@@ -2095,41 +2082,47 @@ class SemanticMemory(TinyMemory):
             }
 
             # Refine the content of the engram is built based on the type of the value to make it more meaningful.
-            if value[&#34;type&#34;] == &#34;action&#34;:
+            if engram[&#34;type&#34;] == &#34;action&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Action performed\n&#34;
-                    + f&#34;I have performed the following action at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have performed the following action at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
 
-            elif value[&#34;type&#34;] == &#34;stimulus&#34;:
+            elif engram[&#34;type&#34;] == &#34;stimulus&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Stimulus\n&#34;
-                    + f&#34;I have received the following stimulus at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have received the following stimulus at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;feedback&#34;:
+            elif engram[&#34;type&#34;] == &#34;feedback&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Feedback\n&#34;
-                    + f&#34;I have received the following feedback at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have received the following feedback at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;consolidated&#34;:
+            elif engram[&#34;type&#34;] == &#34;consolidated&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Consolidated Memory\n&#34;
-                    + f&#34;I have consolidated the following memory at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have consolidated the following memory at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
-            elif value[&#34;type&#34;] == &#34;reflection&#34;:
+            elif engram[&#34;type&#34;] == &#34;reflection&#34;:
                 engram[&#34;content&#34;] = (
                     f&#34;# Reflection\n&#34;
-                    + f&#34;I have reflected on the following memory at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have reflected on the following memory at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34; {value[&#39;content&#39;]}&#34;
+                )
+            elif engram[&#34;type&#34;] == &#34;image_description&#34;:
+                engram[&#34;content&#34;] = (
+                    f&#34;# Image Description\n&#34;
+                    + f&#34;I have seen the following image(s) at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
             else:
                 engram[&#34;content&#34;] = (
                     f&#34;# Information\n&#34;
-                    + f&#34;I have obtained following information at date and time {value[&#39;simulation_timestamp&#39;]}:\n\n&#34;
+                    + f&#34;I have obtained following information at date and time {engram[&#39;simulation_timestamp&#39;]}:\n\n&#34;
                     + f&#34; {value[&#39;content&#39;]}&#34;
                 )
 
@@ -2213,6 +2206,7 @@ class SemanticMemory(TinyMemory):
 
     def _build_document_from(self, memory) -&gt; Document:
         # TODO: add any metadata as well?
+
         # make sure we are dealing with a dictionary
         if not isinstance(memory, dict):
             memory = {&#34;content&#34;: memory, &#34;type&#34;: &#34;information&#34;}
@@ -2220,6 +2214,7 @@ class SemanticMemory(TinyMemory):
         # ensures double quotes are used for JSON serialization, and maybe other formatting details
         memory_txt = json.dumps(memory, ensure_ascii=False)
         logger.debug(f&#34;Building document from memory: {memory_txt}&#34;)
+
         return Document(text=memory_txt)
 
     def _build_documents_from(self, memories: list) -&gt; list:
@@ -2295,11 +2290,13 @@ class SemanticMemory(TinyMemory):
         Stores a value in memory.
         &#34;&#34;&#34;
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
+
     def store(self, value: dict) -&gt; None:
         &#34;&#34;&#34;
         Stores a value in memory.
         &#34;&#34;&#34;
         self._store(self._preprocess_value_for_storage(value))
+
     def store_all(self, values: list) -&gt; None:
         &#34;&#34;&#34;
         Stores a list of values in memory.
@@ -2399,13 +2396,13 @@ class SemanticMemory(TinyMemory):
                 relevance_target,
                 batch_text,
                 context=&#34;&#34;&#34;
-                You are extracting information from the an agent&#39;s memory, 
+                You are extracting information from the an agent&#39;s memory,
                 which might include actions, stimuli, and other types of events. You want to focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
-                
+
                 Assume that:
                  - &#34;actions&#34; refer to behaviors produced by the agent,
                  - &#34;stimulus&#34; refer to events or information from the environment or other agents that the agent perceived.
-                 
+
                  If you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
                  In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
                  as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
@@ -2424,8 +2421,8 @@ class SemanticMemory(TinyMemory):
                 new_entry=extracted_info,
                 current_accumulation=accumulated_info,
                 context=&#34;&#34;&#34;
-                You are producing a report based on information from an agent&#39;s memory. 
-                You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience. 
+                You are producing a report based on information from an agent&#39;s memory.
+                You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience.
                 The report will later be used to guide further agent action. You focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
 
                 Assume that:
@@ -2434,15 +2431,15 @@ class SemanticMemory(TinyMemory):
                   - if you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
                     In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
                     as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
-                
+
                 Additional instructions for the accumulation process:
                   - If the new entry is redundant with respect to some information in the current accumulation, you update the current accumulation by adding to a special counter right by
                     the side of where the redundant information is found, so that the final report can later be used to guide further agent action (i.e., know which elements appeared more often).
                     The special counter **must** be formated like this: &#34;[NOTE: this information appeared X times in the memory in different forms]&#34;. If the counter was not there originally, you add it. If it was there, you update
                     it with the new count.
-                      * Example (first element was found 3 times, the second element only once, so no counter): 
-                           &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;. 
-                       
+                      * Example (first element was found 3 times, the second element only once, so no counter):
+                           &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;.
+
                 &#34;&#34;&#34;,
             )
             logger.debug(f&#34;Accumulated information so far: {accumulated_info}&#34;)
@@ -2608,6 +2605,7 @@ class SemanticMemory(TinyMemory):
 
     Returns:
         list: The retrieved values.
+
     &#34;&#34;&#34;
     raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)</code></pre>
 </details>
@@ -2782,13 +2780,13 @@ Also, a too large value may lead to prompt length overflows, though current mode
             relevance_target,
             batch_text,
             context=&#34;&#34;&#34;
-            You are extracting information from the an agent&#39;s memory, 
+            You are extracting information from the an agent&#39;s memory,
             which might include actions, stimuli, and other types of events. You want to focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
-            
+
             Assume that:
              - &#34;actions&#34; refer to behaviors produced by the agent,
              - &#34;stimulus&#34; refer to events or information from the environment or other agents that the agent perceived.
-             
+
              If you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
              In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
              as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
@@ -2807,8 +2805,8 @@ Also, a too large value may lead to prompt length overflows, though current mode
             new_entry=extracted_info,
             current_accumulation=accumulated_info,
             context=&#34;&#34;&#34;
-            You are producing a report based on information from an agent&#39;s memory. 
-            You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience. 
+            You are producing a report based on information from an agent&#39;s memory.
+            You will put together all facts and experiences found that are relevant for the query, as a kind of summary of the agent&#39;s experience.
             The report will later be used to guide further agent action. You focus on the agent&#39;s experience, NOT on the agent&#39;s cognition or internal processes.
 
             Assume that:
@@ -2817,15 +2815,15 @@ Also, a too large value may lead to prompt length overflows, though current mode
               - if you read about &#34;assistant&#34; and &#34;user&#34; roles, you can ignore them, as they refer to the agent&#39;s internal implementation mechanisms, not to the agent&#39;s experience.
                 In any case, anything related to &#34;assistant&#34; is the agent&#39;s output, and anything related to &#34;user&#34; is the agent&#39;s input. But you never refer to these roles in the report,
                 as they are an internal implementation detail of the agent, not part of the agent&#39;s experience.
-            
+
             Additional instructions for the accumulation process:
               - If the new entry is redundant with respect to some information in the current accumulation, you update the current accumulation by adding to a special counter right by
                 the side of where the redundant information is found, so that the final report can later be used to guide further agent action (i.e., know which elements appeared more often).
                 The special counter **must** be formated like this: &#34;[NOTE: this information appeared X times in the memory in different forms]&#34;. If the counter was not there originally, you add it. If it was there, you update
                 it with the new count.
-                  * Example (first element was found 3 times, the second element only once, so no counter): 
-                       &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;. 
-                   
+                  * Example (first element was found 3 times, the second element only once, so no counter):
+                       &#34;I play with and feed my cat [NOTE: this information appeared 3 times in the memory in different forms]. Cats are proud animals descendant from big feline hunters.&#34;.
+
             &#34;&#34;&#34;,
         )
         logger.debug(f&#34;Accumulated information so far: {accumulated_info}&#34;)

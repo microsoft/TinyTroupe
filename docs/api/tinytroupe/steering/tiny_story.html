@@ -131,8 +131,10 @@ class TinyStory:
         include_plot_twist: bool = False,
     ) -&gt; str:
         &#34;&#34;&#34;
-        Propose a continuation of the story.
+        Propose a continuation within the positive ``number_of_words`` ceiling.
         &#34;&#34;&#34;
+        if type(number_of_words) is not int or number_of_words &lt; 1:
+            raise ValueError(&#34;number_of_words must be a positive integer.&#34;)
 
         rendering_configs = {
             &#34;purpose&#34;: self.purpose,
@@ -140,6 +142,8 @@ class TinyStory:
             &#34;current_simulation_trace&#34;: self._current_story(),
             &#34;number_of_words&#34;: number_of_words,
             &#34;include_plot_twist&#34;: include_plot_twist,
+            &#34;target_min_words&#34;: max(1, int(number_of_words * 0.65)),
+            &#34;target_max_words&#34;: max(1, int(number_of_words * 0.8)),
         }
 
         messages = utils.compose_initial_LLM_messages_with_templates(
@@ -150,7 +154,11 @@ class TinyStory:
         )
         next_message = client().send_message(messages)
 
+        if not next_message or not isinstance(next_message.get(&#34;content&#34;), str):
+            raise ValueError(&#34;Story continuation returned no text.&#34;)
         continuation = next_message[&#34;content&#34;]
+        if not continuation.strip() or len(continuation.split()) &gt; number_of_words:
+            raise ValueError(&#34;Story continuation is empty or exceeds number_of_words.&#34;)
 
         self.current_story += utils.dedent(
             f&#34;&#34;&#34;
@@ -172,12 +180,14 @@ class TinyStory:
 
         if self.agent is not None:
             interaction_history += self.agent.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
             )
         elif self.environment is not None:
             interaction_history += self.environment.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
@@ -332,8 +342,10 @@ specify simulation-related purposes.</p>
         include_plot_twist: bool = False,
     ) -&gt; str:
         &#34;&#34;&#34;
-        Propose a continuation of the story.
+        Propose a continuation within the positive ``number_of_words`` ceiling.
         &#34;&#34;&#34;
+        if type(number_of_words) is not int or number_of_words &lt; 1:
+            raise ValueError(&#34;number_of_words must be a positive integer.&#34;)
 
         rendering_configs = {
             &#34;purpose&#34;: self.purpose,
@@ -341,6 +353,8 @@ specify simulation-related purposes.</p>
             &#34;current_simulation_trace&#34;: self._current_story(),
             &#34;number_of_words&#34;: number_of_words,
             &#34;include_plot_twist&#34;: include_plot_twist,
+            &#34;target_min_words&#34;: max(1, int(number_of_words * 0.65)),
+            &#34;target_max_words&#34;: max(1, int(number_of_words * 0.8)),
         }
 
         messages = utils.compose_initial_LLM_messages_with_templates(
@@ -351,7 +365,11 @@ specify simulation-related purposes.</p>
         )
         next_message = client().send_message(messages)
 
+        if not next_message or not isinstance(next_message.get(&#34;content&#34;), str):
+            raise ValueError(&#34;Story continuation returned no text.&#34;)
         continuation = next_message[&#34;content&#34;]
+        if not continuation.strip() or len(continuation.split()) &gt; number_of_words:
+            raise ValueError(&#34;Story continuation is empty or exceeds number_of_words.&#34;)
 
         self.current_story += utils.dedent(
             f&#34;&#34;&#34;
@@ -373,12 +391,14 @@ specify simulation-related purposes.</p>
 
         if self.agent is not None:
             interaction_history += self.agent.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
             )
         elif self.environment is not None:
             interaction_history += self.environment.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
@@ -403,7 +423,7 @@ specify simulation-related purposes.</p>
 <span>def <span class="ident">continue_story</span></span>(<span>self, requirements='Continue the story in an interesting way.', number_of_words: int = 100, include_plot_twist: bool = False) ‑> str</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Propose a continuation of the story.</p></div>
+<div class="desc"><p>Propose a continuation within the positive <code>number_of_words</code> ceiling.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -415,8 +435,10 @@ specify simulation-related purposes.</p>
     include_plot_twist: bool = False,
 ) -&gt; str:
     &#34;&#34;&#34;
-    Propose a continuation of the story.
+    Propose a continuation within the positive ``number_of_words`` ceiling.
     &#34;&#34;&#34;
+    if type(number_of_words) is not int or number_of_words &lt; 1:
+        raise ValueError(&#34;number_of_words must be a positive integer.&#34;)
 
     rendering_configs = {
         &#34;purpose&#34;: self.purpose,
@@ -424,6 +446,8 @@ specify simulation-related purposes.</p>
         &#34;current_simulation_trace&#34;: self._current_story(),
         &#34;number_of_words&#34;: number_of_words,
         &#34;include_plot_twist&#34;: include_plot_twist,
+        &#34;target_min_words&#34;: max(1, int(number_of_words * 0.65)),
+        &#34;target_max_words&#34;: max(1, int(number_of_words * 0.8)),
     }
 
     messages = utils.compose_initial_LLM_messages_with_templates(
@@ -434,7 +458,11 @@ specify simulation-related purposes.</p>
     )
     next_message = client().send_message(messages)
 
+    if not next_message or not isinstance(next_message.get(&#34;content&#34;), str):
+        raise ValueError(&#34;Story continuation returned no text.&#34;)
     continuation = next_message[&#34;content&#34;]
+    if not continuation.strip() or len(continuation.split()) &gt; number_of_words:
+        raise ValueError(&#34;Story continuation is empty or exceeds number_of_words.&#34;)
 
     self.current_story += utils.dedent(
         f&#34;&#34;&#34;

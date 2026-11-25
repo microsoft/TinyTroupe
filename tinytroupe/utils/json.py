@@ -88,6 +88,9 @@ class JsonSerializableRegistry:
             
         Returns:
             An instance of the class populated with the data from json_dict_or_path.
+
+        Nested dictionaries are restored as objects only when their type tag names
+        a registered class. Other type values, such as memory event kinds, remain data.
         """
         if isinstance(json_dict_or_path, str):
             with open(json_dict_or_path, 'r', encoding='utf-8', errors='replace') as f:
@@ -110,6 +113,15 @@ class JsonSerializableRegistry:
                 custom_deserializers.update(target_mro.custom_deserializers)
             if hasattr(target_mro, 'suppress_attributes_from_serialization') and isinstance(target_mro.suppress_attributes_from_serialization, list):
                 suppress_attrs.update(target_mro.suppress_attributes_from_serialization)
+
+        def aux_deserialize_item(item):
+            if isinstance(item, dict):
+                type_name = item.get(serialization_type_field_name)
+                if isinstance(type_name, str) and type_name in cls.class_mapping:
+                    return JsonSerializableRegistry.from_json(
+                        item, serialization_type_field_name=serialization_type_field_name
+                    )
+            return copy.deepcopy(item)
         
         # Assign values only for serializable attributes if specified, otherwise assign everything
         for key in serializable_attrs if serializable_attrs else json_dict:
@@ -119,20 +131,10 @@ class JsonSerializableRegistry:
                 if key in custom_deserializers:
                     # Use custom initializer if provided
                     setattr(instance, key, custom_deserializers[key](value))
-                elif isinstance(value, dict) and serialization_type_field_name in value:
-                    # Assume it's another JsonSerializableRegistry object
-                    setattr(instance, key, JsonSerializableRegistry.from_json(value, serialization_type_field_name=serialization_type_field_name))
                 elif isinstance(value, list):
-                    # Handle collections, recursively deserialize if items are JsonSerializableRegistry objects
-                    deserialized_collection = []
-                    for item in value:
-                        if isinstance(item, dict) and serialization_type_field_name in item:
-                            deserialized_collection.append(JsonSerializableRegistry.from_json(item, serialization_type_field_name=serialization_type_field_name))
-                        else:
-                            deserialized_collection.append(copy.deepcopy(item))
-                    setattr(instance, key, deserialized_collection)
+                    setattr(instance, key, [aux_deserialize_item(item) for item in value])
                 else:
-                    setattr(instance, key, copy.deepcopy(value))
+                    setattr(instance, key, aux_deserialize_item(value))
         
         # Call post-deserialization initialization if available
         if hasattr(instance, '_post_deserialization_init') and callable(instance._post_deserialization_init):
@@ -244,10 +246,10 @@ def merge_dicts(current, additions, overwrite=False, error_on_conflict=True, rem
                 merged[key] = additions[key]
             # If both values are dictionaries, merge them recursively
             elif isinstance(merged[key], dict) and isinstance(additions[key], dict):
-                merged[key] = merge_dicts(merged[key], additions[key], overwrite, error_on_conflict)
+                merged[key] = merge_dicts(merged[key], additions[key], overwrite, error_on_conflict, remove_duplicates)
             # If both values are lists, concatenate them and remove duplicates
             elif isinstance(merged[key], list) and isinstance(additions[key], list):
-                merged[key].extend(additions[key])
+                merged[key] = merged[key] + additions[key]
                 # Remove duplicates while preserving order
                 if remove_duplicates:
                     merged[key] = remove_duplicate_items(merged[key])
@@ -270,26 +272,17 @@ def merge_dicts(current, additions, overwrite=False, error_on_conflict=True, rem
     return merged
 
 def remove_duplicate_items(lst):
-        """
-        Removes duplicates from a list while preserving order.
-        Handles unhashable elements by using a list comprehension.
+    """
+    Remove duplicates by equality, preserving order and nested unhashable values.
 
-        Parameters:
-        - lst (list): The list to remove duplicates from.
+    Args:
+        lst (list): The list to remove duplicates from.
 
-        Returns:
-        - list: A new list with duplicates removed.
-        """
-        seen = []
-        result = []
-        for item in lst:
-            if isinstance(item, dict):
-                # Convert dict to a frozenset of its items to make it hashable
-                item_key = frozenset(item.items())
-            else:
-                item_key = item
-
-            if item_key not in seen:
-                seen.append(item_key)
-                result.append(item)
-        return result
+    Returns:
+        list: A new list with duplicate values removed.
+    """
+    result = []
+    for item in lst:
+        if item not in result:
+            result.append(item)
+    return result

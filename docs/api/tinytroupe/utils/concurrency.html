@@ -30,7 +30,7 @@
 import threading
 import time
 from tinytroupe.utils import logger
-    
+
 
 def check_threads_for_lock(blocked_keywords=None):
     &#34;&#34;&#34;
@@ -41,14 +41,14 @@ def check_threads_for_lock(blocked_keywords=None):
     &#34;&#34;&#34;
     if blocked_keywords is None:
         blocked_keywords = [&#39;acquire&#39;, &#39;wait&#39;, &#39;Condition.wait&#39;]
-    
+
     frames = sys._current_frames()
     print(&#34;\n--- Thread Lock Check ---&#34;)
     for thread in threading.enumerate():
         frame = frames.get(thread.ident)
         if not frame:
             continue
-        
+
         stack_trace = []
         suspected_block = False
         while frame:
@@ -56,11 +56,11 @@ def check_threads_for_lock(blocked_keywords=None):
             file_name = frame.f_code.co_filename
             line_no = frame.f_lineno
             stack_trace.append(f&#34;{func_name} at {file_name}:{line_no}&#34;)
-            
+
             if any(keyword in func_name for keyword in blocked_keywords):
                 suspected_block = True
             frame = frame.f_back
-        
+
         if suspected_block:
             logger.info(f&#34;[WARNING] Thread &#39;{thread.name}&#39; (ID: {thread.ident}) may be blocked.&#34;)
             logger.info(&#34;Stack trace:&#34;)
@@ -118,14 +118,14 @@ on a lock acquisition or waiting condition.</p>
     &#34;&#34;&#34;
     if blocked_keywords is None:
         blocked_keywords = [&#39;acquire&#39;, &#39;wait&#39;, &#39;Condition.wait&#39;]
-    
+
     frames = sys._current_frames()
     print(&#34;\n--- Thread Lock Check ---&#34;)
     for thread in threading.enumerate():
         frame = frames.get(thread.ident)
         if not frame:
             continue
-        
+
         stack_trace = []
         suspected_block = False
         while frame:
@@ -133,11 +133,11 @@ on a lock acquisition or waiting condition.</p>
             file_name = frame.f_code.co_filename
             line_no = frame.f_lineno
             stack_trace.append(f&#34;{func_name} at {file_name}:{line_no}&#34;)
-            
+
             if any(keyword in func_name for keyword in blocked_keywords):
                 suspected_block = True
             frame = frame.f_back
-        
+
         if suspected_block:
             logger.info(f&#34;[WARNING] Thread &#39;{thread.name}&#39; (ID: {thread.ident}) may be blocked.&#34;)
             logger.info(&#34;Stack trace:&#34;)

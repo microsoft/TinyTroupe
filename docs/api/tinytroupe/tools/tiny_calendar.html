@@ -38,15 +38,15 @@ class TinyCalendar(TinyTool):
 
     def __init__(self, owner=None):
         super().__init__(&#34;calendar&#34;, &#34;A basic calendar tool that allows agents to keep track meetings and appointments.&#34;, owner=owner, real_world_side_effects=False)
-        
+
         # maps date to list of events. Each event itself is a dictionary with keys &#34;title&#34;, &#34;description&#34;, &#34;owner&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;
         self.calenar = {}
-    
+
     def add_event(self, date, title, description=None, owner=None, mandatory_attendees=None, optional_attendees=None, start_time=None, end_time=None):
         if date not in self.calendar:
             self.calendar[date] = []
         self.calendar[date].append({&#34;title&#34;: title, &#34;description&#34;: description, &#34;owner&#34;: owner, &#34;mandatory_attendees&#34;: mandatory_attendees, &#34;optional_attendees&#34;: optional_attendees, &#34;start_time&#34;: start_time, &#34;end_time&#34;: end_time})
-    
+
     def find_events(self, year, month, day, hour=None, minute=None):
         # TODO
         pass
@@ -55,7 +55,7 @@ class TinyCalendar(TinyTool):
         if action[&#39;type&#39;] == &#34;CREATE_EVENT&#34; and action[&#39;content&#39;] is not None:
             # parse content json
             event_content = json.loads(action[&#39;content&#39;])
-            
+
             # checks whether there are any kwargs that are not valid
             valid_keys = [&#34;title&#34;, &#34;description&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;]
             utils.check_valid_fields(event_content, valid_keys)
@@ -82,12 +82,12 @@ class TinyCalendar(TinyTool):
         # TODO how the atendee list will be handled? How will they be notified of the invitation? I guess they must also have a calendar themselves. &lt;-------------------------------------
 
         return utils.dedent(prompt)
-        
-    
+
+
     def actions_constraints_prompt(self) -&gt; str:
         prompt = \
             &#34;&#34;&#34;
-              
+
             &#34;&#34;&#34;
             # TODO
 
@@ -135,15 +135,15 @@ state of the world outside of the simulation. If it does, it should be used with
 
     def __init__(self, owner=None):
         super().__init__(&#34;calendar&#34;, &#34;A basic calendar tool that allows agents to keep track meetings and appointments.&#34;, owner=owner, real_world_side_effects=False)
-        
+
         # maps date to list of events. Each event itself is a dictionary with keys &#34;title&#34;, &#34;description&#34;, &#34;owner&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;
         self.calenar = {}
-    
+
     def add_event(self, date, title, description=None, owner=None, mandatory_attendees=None, optional_attendees=None, start_time=None, end_time=None):
         if date not in self.calendar:
             self.calendar[date] = []
         self.calendar[date].append({&#34;title&#34;: title, &#34;description&#34;: description, &#34;owner&#34;: owner, &#34;mandatory_attendees&#34;: mandatory_attendees, &#34;optional_attendees&#34;: optional_attendees, &#34;start_time&#34;: start_time, &#34;end_time&#34;: end_time})
-    
+
     def find_events(self, year, month, day, hour=None, minute=None):
         # TODO
         pass
@@ -152,7 +152,7 @@ state of the world outside of the simulation. If it does, it should be used with
         if action[&#39;type&#39;] == &#34;CREATE_EVENT&#34; and action[&#39;content&#39;] is not None:
             # parse content json
             event_content = json.loads(action[&#39;content&#39;])
-            
+
             # checks whether there are any kwargs that are not valid
             valid_keys = [&#34;title&#34;, &#34;description&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;]
             utils.check_valid_fields(event_content, valid_keys)
@@ -179,12 +179,12 @@ state of the world outside of the simulation. If it does, it should be used with
         # TODO how the atendee list will be handled? How will they be notified of the invitation? I guess they must also have a calendar themselves. &lt;-------------------------------------
 
         return utils.dedent(prompt)
-        
-    
+
+
     def actions_constraints_prompt(self) -&gt; str:
         prompt = \
             &#34;&#34;&#34;
-              
+
             &#34;&#34;&#34;
             # TODO
 
@@ -216,7 +216,7 @@ state of the world outside of the simulation. If it does, it should be used with
 <pre><code class="python">def actions_constraints_prompt(self) -&gt; str:
     prompt = \
         &#34;&#34;&#34;
-          
+
         &#34;&#34;&#34;
         # TODO
 
@@ -283,6 +283,7 @@ state of the world outside of the simulation. If it does, it should be used with
 <li><code><b><a title="tinytroupe.tools.tiny_tool.TinyTool" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool">TinyTool</a></b></code>:
 <ul class="hlist">
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
+<li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.process_action" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool.process_action">process_action</a></code></li>
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.to_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.to_json">to_json</a></code></li>
 </ul>
 </li>

@@ -26,21 +26,16 @@
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">import textwrap
+<pre><code class="python">import json
 from typing import List, Optional, Union
-
-import pandas as pd
 
 import tinytroupe.utils as utils
 from tinytroupe.clients import client
 from tinytroupe.extraction import logger
-from tinytroupe.utils.llm import LLMChat
 
 
 class Normalizer:
-    &#34;&#34;&#34;
-    A mechanism to normalize passages, concepts and other textual elements.
-    &#34;&#34;&#34;
+    &#34;&#34;&#34;Partition text semantically while reconstructing exact source occurrences.&#34;&#34;&#34;
 
     def __init__(
         self,
@@ -48,259 +43,180 @@ class Normalizer:
         n: int,
         verbose: bool = False,
         max_length: Optional[int] = None,
+        chunk_size: int = 240,
     ):
-        &#34;&#34;&#34;
-        Normalizes the specified elements.
+        &#34;&#34;&#34;Create up to n themes; large collections use frozen themes and bounded batches.
 
         Args:
-            elements (list): The elements to normalize.
-            n (int): The number of normalized elements to output.
-            verbose (bool, optional): Whether to print debug messages. Defaults to False.
-        Args:
-            elements (list): The elements to normalize.
-            n (int): The number of normalized elements to output.
-            verbose (bool, optional): Whether to print debug messages. Defaults to False.
-            max_length (int, optional): If provided, each normalized output element MUST NOT
-                exceed this many characters. The LLM will be instructed to produce concise
-                abstractions; as a safety net we also truncate/merge locally if still too long.
-        &#34;&#34;&#34;
-        # ensure elements are unique
-        self.elements = list(set(elements))
+            elements: Original strings, including duplicate occurrences.
+            n: Positive upper bound on the number of semantic categories.
+            verbose: Whether to print progress counts.
+            max_length: Positive label-length ceiling, defaulting to 40 characters.
+            chunk_size: Maximum items per assignment call, between 1 and 240.
 
+        Invalid responses raise ValueError rather than rewriting, dropping or
+        assigning unmatched source text to an arbitrary fallback category.
+        &#34;&#34;&#34;
+        if not isinstance(elements, list) or any(not isinstance(s, str) or not s for s in elements):
+            raise ValueError(&#34;elements must be a list of nonempty strings.&#34;)
+        if type(n) is not int or n &lt; 1:
+            raise ValueError(&#34;n must be a positive integer.&#34;)
+        if max_length is not None and (type(max_length) is not int or max_length &lt; 1):
+            raise ValueError(&#34;max_length must be a positive integer or None.&#34;)
+        if type(chunk_size) is not int or not 1 &lt;= chunk_size &lt;= 240:
+            raise ValueError(&#34;chunk_size must be an integer between 1 and 240.&#34;)
+        self.elements = list(elements)
         self.n = n
         self.verbose = verbose
         self.max_length = max_length
-
-        # a JSON-based structure, where each output element is a key to a list of input elements that were merged into it
-        self.normalized_elements = None
-        # a dict that maps each input element to its normalized output. This will be used as cache later.
+        self.chunk_size = chunk_size
         self.normalizing_map = {}
+        self.normalized_elements = {}
+        self._groups = []
+        unique = list(dict.fromkeys(elements))
+        if not unique:
+            return
 
-        rendering_configs = {&#34;n&#34;: n, &#34;elements&#34;: self.elements}
-        if max_length is not None:
-            rendering_configs[&#34;max_length&#34;] = max_length
+        limit = min(n, len(unique))
+        label_schema = {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1, &#34;maxLength&#34;: max_length or 40}
+        logger.info(f&#34;Partitioning {len(elements)} occurrences into up to {limit} themes.&#34;)
+        if len(unique) &lt;= chunk_size:
+            schema = self._object_schema({
+                &#34;labels&#34;: {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: label_schema, &#34;minItems&#34;: 1, &#34;maxItems&#34;: limit},
+                &#34;assignments&#34;: self._assignment_schema(len(unique), limit),
+            })
+            result = self._call(&#34;normalizer&#34;, {
+                &#34;maximum_groups&#34;: limit, &#34;max_length&#34;: max_length or 40,
+                &#34;items&#34;: {str(i): s for i, s in enumerate(unique, 1)},
+            }, schema)
+            if not isinstance(result, dict) or set(result) != {&#34;labels&#34;, &#34;assignments&#34;}:
+                raise ValueError(&#34;Normalizer requires labels and assignments.&#34;)
+            labels = result[&#34;labels&#34;]
+            self._validate_labels(labels, limit)
+            self._groups = [{&#34;label&#34;: label, &#34;scope&#34;: label} for label in labels]
+            assignments = self._validate_assignments(result[&#34;assignments&#34;], len(unique), len(labels))
+        else:
+            group_schema = self._object_schema({
+                &#34;label&#34;: label_schema, &#34;scope&#34;: {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1},
+            })
+            result = self._call(&#34;normalizer.plan&#34;, {
+                &#34;maximum_groups&#34;: limit, &#34;max_length&#34;: max_length or 40,
+                &#34;items&#34;: {str(i): s for i, s in enumerate(unique, 1)},
+            }, self._object_schema({
+                &#34;groups&#34;: {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: group_schema, &#34;minItems&#34;: 1, &#34;maxItems&#34;: limit},
+            }))
+            if not isinstance(result, dict) or set(result) != {&#34;groups&#34;} or not isinstance(result[&#34;groups&#34;], list):
+                raise ValueError(&#34;Normalizer requires global group definitions.&#34;)
+            self._groups = result[&#34;groups&#34;]
+            if any(not isinstance(g, dict) or set(g) != {&#34;label&#34;, &#34;scope&#34;}
+                   or not isinstance(g[&#34;scope&#34;], str) or not g[&#34;scope&#34;].strip()
+                   for g in self._groups):
+                raise ValueError(&#34;Global themes require labels and nonempty scope boundaries.&#34;)
+            labels = [g[&#34;label&#34;] for g in self._groups]
+            self._validate_labels(labels, limit)
+            assignments = self._assign(unique)
 
-        logger.info(
-            f&#34;Computing up to {n} normalized elements from {len(self.elements)} originals (may return fewer if clusters merge).&#34;
-        )
+        if set(assignments) != set(range(1, len(labels) + 1)):
+            raise ValueError(&#34;Normalizer returned an empty global category.&#34;)
+        self.normalizing_map = {s: labels[group - 1] for s, group in zip(unique, assignments)}
+        self.normalized_elements = {label: [] for label in labels}
+        for element in self.elements:
+            self.normalized_elements[self.normalizing_map[element]].append(element)
+        if self.verbose:
+            print(f&#34;Normalized {len(elements)} occurrences into {len(labels)} categories.&#34;)
 
-        # Use LLMChat for robust structured JSON output
-        chat = LLMChat(
-            system_template_name=&#34;normalizer.system.mustache&#34;,
-            user_template_name=&#34;normalizer.user.mustache&#34;,
+    @staticmethod
+    def _object_schema(properties):
+        &#34;&#34;&#34;Require exactly the supplied JSON object properties.&#34;&#34;&#34;
+        return {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                &#34;properties&#34;: properties, &#34;required&#34;: list(properties)}
+
+    @classmethod
+    def _assignment_schema(cls, count, groups):
+        &#34;&#34;&#34;Use bounded integers rather than repeated enums that exceed API limits.&#34;&#34;&#34;
+        return cls._object_schema({
+            str(i): {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1, &#34;maximum&#34;: groups}
+            for i in range(1, count + 1)
+        })
+
+    def _call(self, template, payload, schema):
+        &#34;&#34;&#34;Call the configured client with a strict intermediate JSON contract.&#34;&#34;&#34;
+        messages = utils.compose_initial_LLM_messages_with_templates(
+            template + &#34;.system.mustache&#34;, &#34;normalizer.user.mustache&#34;,
             base_module_folder=&#34;extraction&#34;,
-            output_type=dict,  # Request structured dict output
-            enable_json_output_format=True,
-            enable_justification_step=False,
-            enable_reasoning_step=False
+            rendering_configs={&#34;payload&#34;: json.dumps(payload, ensure_ascii=False)},
         )
-        
-        result = chat.call(**rendering_configs)
+        response = client().send_message(messages, response_format={
+            &#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
+                &#34;name&#34;: template.replace(&#34;.&#34;, &#34;_&#34;), &#34;strict&#34;: True, &#34;schema&#34;: schema,
+            },
+        })
+        if not response or not response.get(&#34;content&#34;):
+            raise ValueError(f&#34;{template} returned no content.&#34;)
+        return json.loads(response[&#34;content&#34;])
 
-        debug_msg = f&#34;Normalization result from LLMChat: {result}&#34;
-        logger.debug(debug_msg)
-        if self.verbose:
-            print(debug_msg)
+    def _validate_labels(self, labels, limit):
+        &#34;&#34;&#34;Reject ambiguous, empty or overlong categories without truncating them.&#34;&#34;&#34;
+        if (not isinstance(labels, list) or not 1 &lt;= len(labels) &lt;= limit
+                or any(not isinstance(s, str) or not s.strip()
+                       or len(s) &gt; (self.max_length or 40) for s in labels)
+                or len(set(labels)) != len(labels)):
+            raise ValueError(&#34;Normalizer requires distinct nonempty labels within the requested bounds.&#34;)
 
-        logger.debug(f&#34;Raw LLM result: {result}&#34;)
-        logger.debug(f&#34;Result type: {type(result)}&#34;)
-        if self.verbose:
-            print(f&#34;Raw LLM result: {result}&#34;)
-            print(f&#34;Result type: {type(result)}&#34;)
+    @staticmethod
+    def _validate_assignments(assignments, count, groups):
+        &#34;&#34;&#34;Require every input ID exactly once and only existing integer group IDs.&#34;&#34;&#34;
+        if (not isinstance(assignments, dict)
+                or set(assignments) != {str(i) for i in range(1, count + 1)}
+                or any(type(v) is not int or not 1 &lt;= v &lt;= groups for v in assignments.values())):
+            raise ValueError(&#34;Assignments must cover every item ID with a valid integer group.&#34;)
+        return [assignments[str(i)] for i in range(1, count + 1)]
 
-    # Normalize result structure to a dict[str, list[str]] mapping
-    # Expected format: {&#34;canonical_label&#34;: [list, of, originals], ...}
-        mapping = {}
-        if isinstance(result, dict):
-            for k, v in result.items():
-                if isinstance(v, (list, set, tuple)):
-                    originals = [str(x) for x in v if x]
-                else:
-                    originals = [str(v)] if v else []
-                mapping[str(k)] = originals
-        else:
-            # Unknown structure: fall back to identity over provided elements
-            logger.warning(f&#34;Normalizer received unexpected result format {type(result)}; falling back to identity mapping.&#34;)
-            mapping = {e: [e] for e in self.elements}
-        # Remove empties
-        mapping = {k: v for k, v in mapping.items() if k and v}
+    def _assign(self, elements):
+        &#34;&#34;&#34;Assign bounded batches using the same immutable global theme definitions.&#34;&#34;&#34;
+        assignments = []
+        for offset in range(0, len(elements), self.chunk_size):
+            batch = elements[offset:offset + self.chunk_size]
+            result = self._call(&#34;normalizer.assign&#34;, {
+                &#34;groups&#34;: {str(i): g for i, g in enumerate(self._groups, 1)},
+                &#34;items&#34;: {str(i): s for i, s in enumerate(batch, 1)},
+            }, self._object_schema({
+                &#34;assignments&#34;: self._assignment_schema(len(batch), len(self._groups)),
+            }))
+            if not isinstance(result, dict) or set(result) != {&#34;assignments&#34;}:
+                raise ValueError(&#34;Normalizer requires an assignments object.&#34;)
+            assignments.extend(self._validate_assignments(
+                result[&#34;assignments&#34;], len(batch), len(self._groups)))
+        return assignments
 
-        # Enforce HARD upper bound: never expose more than self.n categories
-        if len(mapping) &gt; self.n:
-            logger.warning(
-                f&#34;Normalizer produced {len(mapping)} categories exceeding the cap {self.n}; merging overflow into &#39;Other&#39;.&#34;
-            )
-            # Sort keys by descending size of originals so we retain the largest/most meaningful clusters
-            sorted_keys = sorted(mapping.keys(), key=lambda k: len(mapping[k]), reverse=True)
-            keep = sorted_keys[: self.n - 1] if self.n &gt; 1 else []
-            overflow = sorted_keys[len(keep):]
-            other_bucket: List[str] = []
-            for k in overflow:
-                other_bucket.extend(mapping[k])
-                del mapping[k]
-            if self.n == 1:
-                # Single bucket scenario: collapse everything into one abstraction
-                merged_label = keep[0] if keep else &#34;Other&#34;
-                if not keep:
-                    mapping = {merged_label: other_bucket}
-                else:
-                    # Add overflow items into the sole kept cluster
-                    mapping[merged_label].extend(other_bucket)
-            else:
-                mapping[&#34;Other&#34;] = other_bucket
+    def normalize(self, element_or_elements: Union[str, List[str]]) -&gt; Union[str, List[str]]:
+        &#34;&#34;&#34;Map strings to themes, preserving order and caching validated assignments.
 
-        # Safety: if still somehow &gt; n (edge race), truncate deterministically
-        if len(mapping) &gt; self.n:
-            logger.warning(
-                f&#34;Post-merge category count still {len(mapping)} &gt; {self.n}; truncating extras.&#34;  # pragma: no cover
-            )
-            truncated = {}
-            for i, (k, v) in enumerate(sorted(mapping.items(), key=lambda kv: len(kv[1]), reverse=True)):
-                if i &lt; self.n:
-                    truncated[k] = v
-            mapping = truncated
-
-        # Enforce maximum length locally (merge clusters whose canonical label is shortened)
-        def _shorten(label: str, max_len: int) -&gt; str:
-            if len(label) &lt;= max_len:
-                return label
-            # Prefer first sentence if it fits
-            first_sentence = label.split(&#34;.&#34;)[0].strip()
-            if 0 &lt; len(first_sentence) &lt;= max_len:
-                return first_sentence
-            # Use textwrap.shorten to keep whole words
-            return textwrap.shorten(label, width=max_len, placeholder=&#34;…&#34;)
-
-        if self.max_length is not None and self.max_length &gt; 10:  # basic sanity
-            shortened: dict = {}
-            for k, originals in mapping.items():
-                new_k = _shorten(k, self.max_length)
-                # Merge if collision
-                if new_k not in shortened:
-                    shortened[new_k] = list(originals)
-                else:
-                    shortened[new_k].extend(originals)
-            mapping = shortened
-
-        self.normalized_elements = mapping
-        logger.debug(f&#34;Final normalized mapping: {mapping}&#34;)
-        if self.verbose:
-            print(f&#34;Final normalized mapping: {mapping}&#34;)
-
-    def normalize(
-        self, element_or_elements: Union[str, List[str]]
-    ) -&gt; Union[str, List[str]]:
+        Source strings reuse their original partition assignments without a new
+        model call. New strings use bounded assignments to the frozen categories.
         &#34;&#34;&#34;
-        Normalizes the specified element or elements.
-
-        This method uses a caching mechanism to improve performance. If an element has been normalized before,
-        its normalized form is stored in a cache (self.normalizing_map). When the same element needs to be
-        normalized again, the method will first check the cache and use the stored normalized form if available,
-        instead of normalizing the element again.
-
-        The order of elements in the output will be the same as in the input. This is ensured by processing
-        the elements in the order they appear in the input and appending the normalized elements to the output
-        list in the same order.
-
-        Args:
-            element_or_elements (Union[str, List[str]]): The element or elements to normalize.
-
-        Returns:
-            str: The normalized element if the input was a string.
-            list: The normalized elements if the input was a list, preserving the order of elements in the input.
-        &#34;&#34;&#34;
-        if isinstance(element_or_elements, str):
-            denormalized_elements = [element_or_elements]
-        elif isinstance(element_or_elements, list):
-            denormalized_elements = element_or_elements
+        if isinstance(element_or_elements, str) and element_or_elements:
+            elements = [element_or_elements]
+        elif isinstance(element_or_elements, list) and all(isinstance(s, str) and s for s in element_or_elements):
+            elements = element_or_elements
         else:
-            raise ValueError(
-                &#34;The element_or_elements must be either a string or a list.&#34;
-            )
+            raise ValueError(&#34;The element_or_elements must be either a string or a list of nonempty strings.&#34;)
+        missing = list(dict.fromkeys(s for s in elements if s not in self.normalizing_map))
+        if missing:
+            if not self._groups:
+                raise ValueError(&#34;Cannot normalize new elements without any source categories.&#34;)
+            assignments = self._assign(missing)
+            self.normalizing_map.update({
+                s: self._groups[group - 1][&#34;label&#34;] for s, group in zip(missing, assignments)
+            })
+        result = [self.normalizing_map[s] for s in elements]
+        return result[0] if isinstance(element_or_elements, str) else result
 
-        normalized_elements = []
-        elements_to_normalize = []
-        for element in denormalized_elements:
-            if element not in self.normalizing_map:
-                elements_to_normalize.append(element)
-
-        if elements_to_normalize:
-            # Convert the mapping to a list of categories for the applier template
-            categories_list = list(self.normalized_elements.keys())
-            rendering_configs = {
-                &#34;categories&#34;: categories_list,
-                &#34;elements&#34;: elements_to_normalize,
-            }
-            
-            logger.debug(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-            if self.verbose:
-                print(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-
-            # For now, use the manual template method for the applier due to LLMChat issues
-            # TODO: Debug and fix LLMChat template rendering for applier templates
-            logger.debug(&#34;Using manual template method for applier (LLMChat has template rendering issues)&#34;)
-            
-            messages = utils.compose_initial_LLM_messages_with_templates(
-                &#34;normalizer.applier.system.mustache&#34;,
-                &#34;normalizer.applier.user.mustache&#34;, 
-                base_module_folder=&#34;extraction&#34;,
-                rendering_configs=rendering_configs,
-            )
-
-            next_message = client().send_message(messages)
-            if next_message is None or &#34;content&#34; not in next_message:
-                logger.error(&#34;LLM returned None or invalid response for normalization applier&#34;)
-                # Fallback: map elements to first available category
-                normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-            else:
-                normalized_elements_from_llm = utils.extract_json(next_message[&#34;content&#34;])
-            
-            debug_msg = f&#34;Normalization applier result (manual): {normalized_elements_from_llm}&#34;
-            logger.debug(debug_msg)
-            if self.verbose:
-                print(debug_msg)
-            
-            # Robust validation with fallbacks
-            if not isinstance(normalized_elements_from_llm, list):
-                logger.warning(f&#34;Expected list from LLM, got {type(normalized_elements_from_llm)}. Using fallback.&#34;)
-                normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-            elif len(normalized_elements_from_llm) != len(elements_to_normalize):
-                logger.warning(f&#34;LLM returned {len(normalized_elements_from_llm)} elements, expected {len(elements_to_normalize)}. Padding/truncating.&#34;)
-                # Pad or truncate to match expected length
-                if len(normalized_elements_from_llm) &lt; len(elements_to_normalize):
-                    # Pad with first category
-                    default_cat = categories_list[0] if categories_list else elements_to_normalize[0]
-                    normalized_elements_from_llm.extend([default_cat] * (len(elements_to_normalize) - len(normalized_elements_from_llm)))
-                else:
-                    # Truncate
-                    normalized_elements_from_llm = normalized_elements_from_llm[:len(elements_to_normalize)]
-
-            for i, element in enumerate(elements_to_normalize):
-                normalized_element = normalized_elements_from_llm[i]
-                self.normalizing_map[element] = normalized_element
-
-        for element in denormalized_elements:
-            normalized_elements.append(self.normalizing_map[element])
-
-        # Return appropriate type based on input
-        if isinstance(element_or_elements, str):
-            return normalized_elements[0]  # Return single string for string input
-        else:
-            return normalized_elements  # Return list for list input
-
-    # --- Convenience API -------------------------------------------------
     def normalized_mapping(self) -&gt; dict:
-        &#34;&#34;&#34;Return the normalized elements mapping (canonical -&gt; list(originals)).
-
-        Always returns a dict; if normalization somehow failed earlier and the
-        internal data isn&#39;t a dict, it coerces it into identity mapping.
-        &#34;&#34;&#34;
-        if isinstance(self.normalized_elements, dict):
-            return self.normalized_elements
-        if isinstance(self.normalized_elements, list):
-            return {str(x): [str(x)] for x in self.normalized_elements if x}
-        # fallback identity
-        return {e: [e] for e in self.elements}</code></pre>
+        &#34;&#34;&#34;Return the validated canonical-to-original mapping, without fallback categories.&#34;&#34;&#34;
+        if not isinstance(self.normalized_elements, dict):
+            raise ValueError(&#34;The normalized mapping has been corrupted.&#34;)
+        return self.normalized_elements</code></pre>
 </details>
 </section>
 <section>
@@ -314,41 +230,32 @@ class Normalizer:
 <dl>
 <dt id="tinytroupe.extraction.normalizer.Normalizer"><code class="flex name class">
 <span>class <span class="ident">Normalizer</span></span>
-<span>(</span><span>elements: List[str], n: int, verbose: bool = False, max_length: Optional[int] = None)</span>
+<span>(</span><span>elements: List[str], n: int, verbose: bool = False, max_length: int | None = None, chunk_size: int = 240)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>A mechanism to normalize passages, concepts and other textual elements.</p>
-<p>Normalizes the specified elements.</p>
+<div class="desc"><p>Partition text semantically while reconstructing exact source occurrences.</p>
+<p>Create up to n themes; large collections use frozen themes and bounded batches.</p>
 <h2 id="args">Args</h2>
 <dl>
-<dt><strong><code>elements</code></strong> :&ensp;<code>list</code></dt>
-<dd>The elements to normalize.</dd>
-<dt><strong><code>n</code></strong> :&ensp;<code>int</code></dt>
-<dd>The number of normalized elements to output.</dd>
-<dt><strong><code>verbose</code></strong> :&ensp;<code>bool</code>, optional</dt>
-<dd>Whether to print debug messages. Defaults to False.</dd>
+<dt><strong><code>elements</code></strong></dt>
+<dd>Original strings, including duplicate occurrences.</dd>
+<dt><strong><code>n</code></strong></dt>
+<dd>Positive upper bound on the number of semantic categories.</dd>
+<dt><strong><code>verbose</code></strong></dt>
+<dd>Whether to print progress counts.</dd>
+<dt><strong><code>max_length</code></strong></dt>
+<dd>Positive label-length ceiling, defaulting to 40 characters.</dd>
+<dt><strong><code>chunk_size</code></strong></dt>
+<dd>Maximum items per assignment call, between 1 and 240.</dd>
 </dl>
-<h2 id="args_1">Args</h2>
-<dl>
-<dt><strong><code>elements</code></strong> :&ensp;<code>list</code></dt>
-<dd>The elements to normalize.</dd>
-<dt><strong><code>n</code></strong> :&ensp;<code>int</code></dt>
-<dd>The number of normalized elements to output.</dd>
-<dt><strong><code>verbose</code></strong> :&ensp;<code>bool</code>, optional</dt>
-<dd>Whether to print debug messages. Defaults to False.</dd>
-<dt><strong><code>max_length</code></strong> :&ensp;<code>int</code>, optional</dt>
-<dd>If provided, each normalized output element MUST NOT
-exceed this many characters. The LLM will be instructed to produce concise
-abstractions; as a safety net we also truncate/merge locally if still too long.</dd>
-</dl></div>
+<p>Invalid responses raise ValueError rather than rewriting, dropping or
+assigning unmatched source text to an arbitrary fallback category.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class Normalizer:
-    &#34;&#34;&#34;
-    A mechanism to normalize passages, concepts and other textual elements.
-    &#34;&#34;&#34;
+    &#34;&#34;&#34;Partition text semantically while reconstructing exact source occurrences.&#34;&#34;&#34;
 
     def __init__(
         self,
@@ -356,259 +263,180 @@ abstractions; as a safety net we also truncate/merge locally if still too long.<
         n: int,
         verbose: bool = False,
         max_length: Optional[int] = None,
+        chunk_size: int = 240,
     ):
-        &#34;&#34;&#34;
-        Normalizes the specified elements.
+        &#34;&#34;&#34;Create up to n themes; large collections use frozen themes and bounded batches.
 
         Args:
-            elements (list): The elements to normalize.
-            n (int): The number of normalized elements to output.
-            verbose (bool, optional): Whether to print debug messages. Defaults to False.
-        Args:
-            elements (list): The elements to normalize.
-            n (int): The number of normalized elements to output.
-            verbose (bool, optional): Whether to print debug messages. Defaults to False.
-            max_length (int, optional): If provided, each normalized output element MUST NOT
-                exceed this many characters. The LLM will be instructed to produce concise
-                abstractions; as a safety net we also truncate/merge locally if still too long.
-        &#34;&#34;&#34;
-        # ensure elements are unique
-        self.elements = list(set(elements))
+            elements: Original strings, including duplicate occurrences.
+            n: Positive upper bound on the number of semantic categories.
+            verbose: Whether to print progress counts.
+            max_length: Positive label-length ceiling, defaulting to 40 characters.
+            chunk_size: Maximum items per assignment call, between 1 and 240.
 
+        Invalid responses raise ValueError rather than rewriting, dropping or
+        assigning unmatched source text to an arbitrary fallback category.
+        &#34;&#34;&#34;
+        if not isinstance(elements, list) or any(not isinstance(s, str) or not s for s in elements):
+            raise ValueError(&#34;elements must be a list of nonempty strings.&#34;)
+        if type(n) is not int or n &lt; 1:
+            raise ValueError(&#34;n must be a positive integer.&#34;)
+        if max_length is not None and (type(max_length) is not int or max_length &lt; 1):
+            raise ValueError(&#34;max_length must be a positive integer or None.&#34;)
+        if type(chunk_size) is not int or not 1 &lt;= chunk_size &lt;= 240:
+            raise ValueError(&#34;chunk_size must be an integer between 1 and 240.&#34;)
+        self.elements = list(elements)
         self.n = n
         self.verbose = verbose
         self.max_length = max_length
-
-        # a JSON-based structure, where each output element is a key to a list of input elements that were merged into it
-        self.normalized_elements = None
-        # a dict that maps each input element to its normalized output. This will be used as cache later.
+        self.chunk_size = chunk_size
         self.normalizing_map = {}
+        self.normalized_elements = {}
+        self._groups = []
+        unique = list(dict.fromkeys(elements))
+        if not unique:
+            return
 
-        rendering_configs = {&#34;n&#34;: n, &#34;elements&#34;: self.elements}
-        if max_length is not None:
-            rendering_configs[&#34;max_length&#34;] = max_length
+        limit = min(n, len(unique))
+        label_schema = {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1, &#34;maxLength&#34;: max_length or 40}
+        logger.info(f&#34;Partitioning {len(elements)} occurrences into up to {limit} themes.&#34;)
+        if len(unique) &lt;= chunk_size:
+            schema = self._object_schema({
+                &#34;labels&#34;: {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: label_schema, &#34;minItems&#34;: 1, &#34;maxItems&#34;: limit},
+                &#34;assignments&#34;: self._assignment_schema(len(unique), limit),
+            })
+            result = self._call(&#34;normalizer&#34;, {
+                &#34;maximum_groups&#34;: limit, &#34;max_length&#34;: max_length or 40,
+                &#34;items&#34;: {str(i): s for i, s in enumerate(unique, 1)},
+            }, schema)
+            if not isinstance(result, dict) or set(result) != {&#34;labels&#34;, &#34;assignments&#34;}:
+                raise ValueError(&#34;Normalizer requires labels and assignments.&#34;)
+            labels = result[&#34;labels&#34;]
+            self._validate_labels(labels, limit)
+            self._groups = [{&#34;label&#34;: label, &#34;scope&#34;: label} for label in labels]
+            assignments = self._validate_assignments(result[&#34;assignments&#34;], len(unique), len(labels))
+        else:
+            group_schema = self._object_schema({
+                &#34;label&#34;: label_schema, &#34;scope&#34;: {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1},
+            })
+            result = self._call(&#34;normalizer.plan&#34;, {
+                &#34;maximum_groups&#34;: limit, &#34;max_length&#34;: max_length or 40,
+                &#34;items&#34;: {str(i): s for i, s in enumerate(unique, 1)},
+            }, self._object_schema({
+                &#34;groups&#34;: {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: group_schema, &#34;minItems&#34;: 1, &#34;maxItems&#34;: limit},
+            }))
+            if not isinstance(result, dict) or set(result) != {&#34;groups&#34;} or not isinstance(result[&#34;groups&#34;], list):
+                raise ValueError(&#34;Normalizer requires global group definitions.&#34;)
+            self._groups = result[&#34;groups&#34;]
+            if any(not isinstance(g, dict) or set(g) != {&#34;label&#34;, &#34;scope&#34;}
+                   or not isinstance(g[&#34;scope&#34;], str) or not g[&#34;scope&#34;].strip()
+                   for g in self._groups):
+                raise ValueError(&#34;Global themes require labels and nonempty scope boundaries.&#34;)
+            labels = [g[&#34;label&#34;] for g in self._groups]
+            self._validate_labels(labels, limit)
+            assignments = self._assign(unique)
 
-        logger.info(
-            f&#34;Computing up to {n} normalized elements from {len(self.elements)} originals (may return fewer if clusters merge).&#34;
-        )
+        if set(assignments) != set(range(1, len(labels) + 1)):
+            raise ValueError(&#34;Normalizer returned an empty global category.&#34;)
+        self.normalizing_map = {s: labels[group - 1] for s, group in zip(unique, assignments)}
+        self.normalized_elements = {label: [] for label in labels}
+        for element in self.elements:
+            self.normalized_elements[self.normalizing_map[element]].append(element)
+        if self.verbose:
+            print(f&#34;Normalized {len(elements)} occurrences into {len(labels)} categories.&#34;)
 
-        # Use LLMChat for robust structured JSON output
-        chat = LLMChat(
-            system_template_name=&#34;normalizer.system.mustache&#34;,
-            user_template_name=&#34;normalizer.user.mustache&#34;,
+    @staticmethod
+    def _object_schema(properties):
+        &#34;&#34;&#34;Require exactly the supplied JSON object properties.&#34;&#34;&#34;
+        return {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                &#34;properties&#34;: properties, &#34;required&#34;: list(properties)}
+
+    @classmethod
+    def _assignment_schema(cls, count, groups):
+        &#34;&#34;&#34;Use bounded integers rather than repeated enums that exceed API limits.&#34;&#34;&#34;
+        return cls._object_schema({
+            str(i): {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1, &#34;maximum&#34;: groups}
+            for i in range(1, count + 1)
+        })
+
+    def _call(self, template, payload, schema):
+        &#34;&#34;&#34;Call the configured client with a strict intermediate JSON contract.&#34;&#34;&#34;
+        messages = utils.compose_initial_LLM_messages_with_templates(
+            template + &#34;.system.mustache&#34;, &#34;normalizer.user.mustache&#34;,
             base_module_folder=&#34;extraction&#34;,
-            output_type=dict,  # Request structured dict output
-            enable_json_output_format=True,
-            enable_justification_step=False,
-            enable_reasoning_step=False
+            rendering_configs={&#34;payload&#34;: json.dumps(payload, ensure_ascii=False)},
         )
-        
-        result = chat.call(**rendering_configs)
+        response = client().send_message(messages, response_format={
+            &#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
+                &#34;name&#34;: template.replace(&#34;.&#34;, &#34;_&#34;), &#34;strict&#34;: True, &#34;schema&#34;: schema,
+            },
+        })
+        if not response or not response.get(&#34;content&#34;):
+            raise ValueError(f&#34;{template} returned no content.&#34;)
+        return json.loads(response[&#34;content&#34;])
 
-        debug_msg = f&#34;Normalization result from LLMChat: {result}&#34;
-        logger.debug(debug_msg)
-        if self.verbose:
-            print(debug_msg)
+    def _validate_labels(self, labels, limit):
+        &#34;&#34;&#34;Reject ambiguous, empty or overlong categories without truncating them.&#34;&#34;&#34;
+        if (not isinstance(labels, list) or not 1 &lt;= len(labels) &lt;= limit
+                or any(not isinstance(s, str) or not s.strip()
+                       or len(s) &gt; (self.max_length or 40) for s in labels)
+                or len(set(labels)) != len(labels)):
+            raise ValueError(&#34;Normalizer requires distinct nonempty labels within the requested bounds.&#34;)
 
-        logger.debug(f&#34;Raw LLM result: {result}&#34;)
-        logger.debug(f&#34;Result type: {type(result)}&#34;)
-        if self.verbose:
-            print(f&#34;Raw LLM result: {result}&#34;)
-            print(f&#34;Result type: {type(result)}&#34;)
+    @staticmethod
+    def _validate_assignments(assignments, count, groups):
+        &#34;&#34;&#34;Require every input ID exactly once and only existing integer group IDs.&#34;&#34;&#34;
+        if (not isinstance(assignments, dict)
+                or set(assignments) != {str(i) for i in range(1, count + 1)}
+                or any(type(v) is not int or not 1 &lt;= v &lt;= groups for v in assignments.values())):
+            raise ValueError(&#34;Assignments must cover every item ID with a valid integer group.&#34;)
+        return [assignments[str(i)] for i in range(1, count + 1)]
 
-    # Normalize result structure to a dict[str, list[str]] mapping
-    # Expected format: {&#34;canonical_label&#34;: [list, of, originals], ...}
-        mapping = {}
-        if isinstance(result, dict):
-            for k, v in result.items():
-                if isinstance(v, (list, set, tuple)):
-                    originals = [str(x) for x in v if x]
-                else:
-                    originals = [str(v)] if v else []
-                mapping[str(k)] = originals
-        else:
-            # Unknown structure: fall back to identity over provided elements
-            logger.warning(f&#34;Normalizer received unexpected result format {type(result)}; falling back to identity mapping.&#34;)
-            mapping = {e: [e] for e in self.elements}
-        # Remove empties
-        mapping = {k: v for k, v in mapping.items() if k and v}
+    def _assign(self, elements):
+        &#34;&#34;&#34;Assign bounded batches using the same immutable global theme definitions.&#34;&#34;&#34;
+        assignments = []
+        for offset in range(0, len(elements), self.chunk_size):
+            batch = elements[offset:offset + self.chunk_size]
+            result = self._call(&#34;normalizer.assign&#34;, {
+                &#34;groups&#34;: {str(i): g for i, g in enumerate(self._groups, 1)},
+                &#34;items&#34;: {str(i): s for i, s in enumerate(batch, 1)},
+            }, self._object_schema({
+                &#34;assignments&#34;: self._assignment_schema(len(batch), len(self._groups)),
+            }))
+            if not isinstance(result, dict) or set(result) != {&#34;assignments&#34;}:
+                raise ValueError(&#34;Normalizer requires an assignments object.&#34;)
+            assignments.extend(self._validate_assignments(
+                result[&#34;assignments&#34;], len(batch), len(self._groups)))
+        return assignments
 
-        # Enforce HARD upper bound: never expose more than self.n categories
-        if len(mapping) &gt; self.n:
-            logger.warning(
-                f&#34;Normalizer produced {len(mapping)} categories exceeding the cap {self.n}; merging overflow into &#39;Other&#39;.&#34;
-            )
-            # Sort keys by descending size of originals so we retain the largest/most meaningful clusters
-            sorted_keys = sorted(mapping.keys(), key=lambda k: len(mapping[k]), reverse=True)
-            keep = sorted_keys[: self.n - 1] if self.n &gt; 1 else []
-            overflow = sorted_keys[len(keep):]
-            other_bucket: List[str] = []
-            for k in overflow:
-                other_bucket.extend(mapping[k])
-                del mapping[k]
-            if self.n == 1:
-                # Single bucket scenario: collapse everything into one abstraction
-                merged_label = keep[0] if keep else &#34;Other&#34;
-                if not keep:
-                    mapping = {merged_label: other_bucket}
-                else:
-                    # Add overflow items into the sole kept cluster
-                    mapping[merged_label].extend(other_bucket)
-            else:
-                mapping[&#34;Other&#34;] = other_bucket
+    def normalize(self, element_or_elements: Union[str, List[str]]) -&gt; Union[str, List[str]]:
+        &#34;&#34;&#34;Map strings to themes, preserving order and caching validated assignments.
 
-        # Safety: if still somehow &gt; n (edge race), truncate deterministically
-        if len(mapping) &gt; self.n:
-            logger.warning(
-                f&#34;Post-merge category count still {len(mapping)} &gt; {self.n}; truncating extras.&#34;  # pragma: no cover
-            )
-            truncated = {}
-            for i, (k, v) in enumerate(sorted(mapping.items(), key=lambda kv: len(kv[1]), reverse=True)):
-                if i &lt; self.n:
-                    truncated[k] = v
-            mapping = truncated
-
-        # Enforce maximum length locally (merge clusters whose canonical label is shortened)
-        def _shorten(label: str, max_len: int) -&gt; str:
-            if len(label) &lt;= max_len:
-                return label
-            # Prefer first sentence if it fits
-            first_sentence = label.split(&#34;.&#34;)[0].strip()
-            if 0 &lt; len(first_sentence) &lt;= max_len:
-                return first_sentence
-            # Use textwrap.shorten to keep whole words
-            return textwrap.shorten(label, width=max_len, placeholder=&#34;…&#34;)
-
-        if self.max_length is not None and self.max_length &gt; 10:  # basic sanity
-            shortened: dict = {}
-            for k, originals in mapping.items():
-                new_k = _shorten(k, self.max_length)
-                # Merge if collision
-                if new_k not in shortened:
-                    shortened[new_k] = list(originals)
-                else:
-                    shortened[new_k].extend(originals)
-            mapping = shortened
-
-        self.normalized_elements = mapping
-        logger.debug(f&#34;Final normalized mapping: {mapping}&#34;)
-        if self.verbose:
-            print(f&#34;Final normalized mapping: {mapping}&#34;)
-
-    def normalize(
-        self, element_or_elements: Union[str, List[str]]
-    ) -&gt; Union[str, List[str]]:
+        Source strings reuse their original partition assignments without a new
+        model call. New strings use bounded assignments to the frozen categories.
         &#34;&#34;&#34;
-        Normalizes the specified element or elements.
-
-        This method uses a caching mechanism to improve performance. If an element has been normalized before,
-        its normalized form is stored in a cache (self.normalizing_map). When the same element needs to be
-        normalized again, the method will first check the cache and use the stored normalized form if available,
-        instead of normalizing the element again.
-
-        The order of elements in the output will be the same as in the input. This is ensured by processing
-        the elements in the order they appear in the input and appending the normalized elements to the output
-        list in the same order.
-
-        Args:
-            element_or_elements (Union[str, List[str]]): The element or elements to normalize.
-
-        Returns:
-            str: The normalized element if the input was a string.
-            list: The normalized elements if the input was a list, preserving the order of elements in the input.
-        &#34;&#34;&#34;
-        if isinstance(element_or_elements, str):
-            denormalized_elements = [element_or_elements]
-        elif isinstance(element_or_elements, list):
-            denormalized_elements = element_or_elements
+        if isinstance(element_or_elements, str) and element_or_elements:
+            elements = [element_or_elements]
+        elif isinstance(element_or_elements, list) and all(isinstance(s, str) and s for s in element_or_elements):
+            elements = element_or_elements
         else:
-            raise ValueError(
-                &#34;The element_or_elements must be either a string or a list.&#34;
-            )
+            raise ValueError(&#34;The element_or_elements must be either a string or a list of nonempty strings.&#34;)
+        missing = list(dict.fromkeys(s for s in elements if s not in self.normalizing_map))
+        if missing:
+            if not self._groups:
+                raise ValueError(&#34;Cannot normalize new elements without any source categories.&#34;)
+            assignments = self._assign(missing)
+            self.normalizing_map.update({
+                s: self._groups[group - 1][&#34;label&#34;] for s, group in zip(missing, assignments)
+            })
+        result = [self.normalizing_map[s] for s in elements]
+        return result[0] if isinstance(element_or_elements, str) else result
 
-        normalized_elements = []
-        elements_to_normalize = []
-        for element in denormalized_elements:
-            if element not in self.normalizing_map:
-                elements_to_normalize.append(element)
-
-        if elements_to_normalize:
-            # Convert the mapping to a list of categories for the applier template
-            categories_list = list(self.normalized_elements.keys())
-            rendering_configs = {
-                &#34;categories&#34;: categories_list,
-                &#34;elements&#34;: elements_to_normalize,
-            }
-            
-            logger.debug(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-            if self.verbose:
-                print(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-
-            # For now, use the manual template method for the applier due to LLMChat issues
-            # TODO: Debug and fix LLMChat template rendering for applier templates
-            logger.debug(&#34;Using manual template method for applier (LLMChat has template rendering issues)&#34;)
-            
-            messages = utils.compose_initial_LLM_messages_with_templates(
-                &#34;normalizer.applier.system.mustache&#34;,
-                &#34;normalizer.applier.user.mustache&#34;, 
-                base_module_folder=&#34;extraction&#34;,
-                rendering_configs=rendering_configs,
-            )
-
-            next_message = client().send_message(messages)
-            if next_message is None or &#34;content&#34; not in next_message:
-                logger.error(&#34;LLM returned None or invalid response for normalization applier&#34;)
-                # Fallback: map elements to first available category
-                normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-            else:
-                normalized_elements_from_llm = utils.extract_json(next_message[&#34;content&#34;])
-            
-            debug_msg = f&#34;Normalization applier result (manual): {normalized_elements_from_llm}&#34;
-            logger.debug(debug_msg)
-            if self.verbose:
-                print(debug_msg)
-            
-            # Robust validation with fallbacks
-            if not isinstance(normalized_elements_from_llm, list):
-                logger.warning(f&#34;Expected list from LLM, got {type(normalized_elements_from_llm)}. Using fallback.&#34;)
-                normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-            elif len(normalized_elements_from_llm) != len(elements_to_normalize):
-                logger.warning(f&#34;LLM returned {len(normalized_elements_from_llm)} elements, expected {len(elements_to_normalize)}. Padding/truncating.&#34;)
-                # Pad or truncate to match expected length
-                if len(normalized_elements_from_llm) &lt; len(elements_to_normalize):
-                    # Pad with first category
-                    default_cat = categories_list[0] if categories_list else elements_to_normalize[0]
-                    normalized_elements_from_llm.extend([default_cat] * (len(elements_to_normalize) - len(normalized_elements_from_llm)))
-                else:
-                    # Truncate
-                    normalized_elements_from_llm = normalized_elements_from_llm[:len(elements_to_normalize)]
-
-            for i, element in enumerate(elements_to_normalize):
-                normalized_element = normalized_elements_from_llm[i]
-                self.normalizing_map[element] = normalized_element
-
-        for element in denormalized_elements:
-            normalized_elements.append(self.normalizing_map[element])
-
-        # Return appropriate type based on input
-        if isinstance(element_or_elements, str):
-            return normalized_elements[0]  # Return single string for string input
-        else:
-            return normalized_elements  # Return list for list input
-
-    # --- Convenience API -------------------------------------------------
     def normalized_mapping(self) -&gt; dict:
-        &#34;&#34;&#34;Return the normalized elements mapping (canonical -&gt; list(originals)).
-
-        Always returns a dict; if normalization somehow failed earlier and the
-        internal data isn&#39;t a dict, it coerces it into identity mapping.
-        &#34;&#34;&#34;
-        if isinstance(self.normalized_elements, dict):
-            return self.normalized_elements
-        if isinstance(self.normalized_elements, list):
-            return {str(x): [str(x)] for x in self.normalized_elements if x}
-        # fallback identity
-        return {e: [e] for e in self.elements}</code></pre>
+        &#34;&#34;&#34;Return the validated canonical-to-original mapping, without fallback categories.&#34;&#34;&#34;
+        if not isinstance(self.normalized_elements, dict):
+            raise ValueError(&#34;The normalized mapping has been corrupted.&#34;)
+        return self.normalized_elements</code></pre>
 </details>
 <h3>Methods</h3>
 <dl>
@@ -616,155 +444,51 @@ abstractions; as a safety net we also truncate/merge locally if still too long.<
 <span>def <span class="ident">normalize</span></span>(<span>self, element_or_elements: Union[str, List[str]]) ‑> Union[str, List[str]]</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Normalizes the specified element or elements.</p>
-<p>This method uses a caching mechanism to improve performance. If an element has been normalized before,
-its normalized form is stored in a cache (self.normalizing_map). When the same element needs to be
-normalized again, the method will first check the cache and use the stored normalized form if available,
-instead of normalizing the element again.</p>
-<p>The order of elements in the output will be the same as in the input. This is ensured by processing
-the elements in the order they appear in the input and appending the normalized elements to the output
-list in the same order.</p>
-<h2 id="args">Args</h2>
-<dl>
-<dt><strong><code>element_or_elements</code></strong> :&ensp;<code>Union[str, List[str]]</code></dt>
-<dd>The element or elements to normalize.</dd>
-</dl>
-<h2 id="returns">Returns</h2>
-<dl>
-<dt><code>str</code></dt>
-<dd>The normalized element if the input was a string.</dd>
-<dt><code>list</code></dt>
-<dd>The normalized elements if the input was a list, preserving the order of elements in the input.</dd>
-</dl></div>
+<div class="desc"><p>Map strings to themes, preserving order and caching validated assignments.</p>
+<p>Source strings reuse their original partition assignments without a new
+model call. New strings use bounded assignments to the frozen categories.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def normalize(
-    self, element_or_elements: Union[str, List[str]]
-) -&gt; Union[str, List[str]]:
+<pre><code class="python">def normalize(self, element_or_elements: Union[str, List[str]]) -&gt; Union[str, List[str]]:
+    &#34;&#34;&#34;Map strings to themes, preserving order and caching validated assignments.
+
+    Source strings reuse their original partition assignments without a new
+    model call. New strings use bounded assignments to the frozen categories.
     &#34;&#34;&#34;
-    Normalizes the specified element or elements.
-
-    This method uses a caching mechanism to improve performance. If an element has been normalized before,
-    its normalized form is stored in a cache (self.normalizing_map). When the same element needs to be
-    normalized again, the method will first check the cache and use the stored normalized form if available,
-    instead of normalizing the element again.
-
-    The order of elements in the output will be the same as in the input. This is ensured by processing
-    the elements in the order they appear in the input and appending the normalized elements to the output
-    list in the same order.
-
-    Args:
-        element_or_elements (Union[str, List[str]]): The element or elements to normalize.
-
-    Returns:
-        str: The normalized element if the input was a string.
-        list: The normalized elements if the input was a list, preserving the order of elements in the input.
-    &#34;&#34;&#34;
-    if isinstance(element_or_elements, str):
-        denormalized_elements = [element_or_elements]
-    elif isinstance(element_or_elements, list):
-        denormalized_elements = element_or_elements
+    if isinstance(element_or_elements, str) and element_or_elements:
+        elements = [element_or_elements]
+    elif isinstance(element_or_elements, list) and all(isinstance(s, str) and s for s in element_or_elements):
+        elements = element_or_elements
     else:
-        raise ValueError(
-            &#34;The element_or_elements must be either a string or a list.&#34;
-        )
-
-    normalized_elements = []
-    elements_to_normalize = []
-    for element in denormalized_elements:
-        if element not in self.normalizing_map:
-            elements_to_normalize.append(element)
-
-    if elements_to_normalize:
-        # Convert the mapping to a list of categories for the applier template
-        categories_list = list(self.normalized_elements.keys())
-        rendering_configs = {
-            &#34;categories&#34;: categories_list,
-            &#34;elements&#34;: elements_to_normalize,
-        }
-        
-        logger.debug(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-        if self.verbose:
-            print(f&#34;Applier rendering configs: {rendering_configs}&#34;)
-
-        # For now, use the manual template method for the applier due to LLMChat issues
-        # TODO: Debug and fix LLMChat template rendering for applier templates
-        logger.debug(&#34;Using manual template method for applier (LLMChat has template rendering issues)&#34;)
-        
-        messages = utils.compose_initial_LLM_messages_with_templates(
-            &#34;normalizer.applier.system.mustache&#34;,
-            &#34;normalizer.applier.user.mustache&#34;, 
-            base_module_folder=&#34;extraction&#34;,
-            rendering_configs=rendering_configs,
-        )
-
-        next_message = client().send_message(messages)
-        if next_message is None or &#34;content&#34; not in next_message:
-            logger.error(&#34;LLM returned None or invalid response for normalization applier&#34;)
-            # Fallback: map elements to first available category
-            normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-        else:
-            normalized_elements_from_llm = utils.extract_json(next_message[&#34;content&#34;])
-        
-        debug_msg = f&#34;Normalization applier result (manual): {normalized_elements_from_llm}&#34;
-        logger.debug(debug_msg)
-        if self.verbose:
-            print(debug_msg)
-        
-        # Robust validation with fallbacks
-        if not isinstance(normalized_elements_from_llm, list):
-            logger.warning(f&#34;Expected list from LLM, got {type(normalized_elements_from_llm)}. Using fallback.&#34;)
-            normalized_elements_from_llm = [categories_list[0]] * len(elements_to_normalize) if categories_list else elements_to_normalize
-        elif len(normalized_elements_from_llm) != len(elements_to_normalize):
-            logger.warning(f&#34;LLM returned {len(normalized_elements_from_llm)} elements, expected {len(elements_to_normalize)}. Padding/truncating.&#34;)
-            # Pad or truncate to match expected length
-            if len(normalized_elements_from_llm) &lt; len(elements_to_normalize):
-                # Pad with first category
-                default_cat = categories_list[0] if categories_list else elements_to_normalize[0]
-                normalized_elements_from_llm.extend([default_cat] * (len(elements_to_normalize) - len(normalized_elements_from_llm)))
-            else:
-                # Truncate
-                normalized_elements_from_llm = normalized_elements_from_llm[:len(elements_to_normalize)]
-
-        for i, element in enumerate(elements_to_normalize):
-            normalized_element = normalized_elements_from_llm[i]
-            self.normalizing_map[element] = normalized_element
-
-    for element in denormalized_elements:
-        normalized_elements.append(self.normalizing_map[element])
-
-    # Return appropriate type based on input
-    if isinstance(element_or_elements, str):
-        return normalized_elements[0]  # Return single string for string input
-    else:
-        return normalized_elements  # Return list for list input</code></pre>
+        raise ValueError(&#34;The element_or_elements must be either a string or a list of nonempty strings.&#34;)
+    missing = list(dict.fromkeys(s for s in elements if s not in self.normalizing_map))
+    if missing:
+        if not self._groups:
+            raise ValueError(&#34;Cannot normalize new elements without any source categories.&#34;)
+        assignments = self._assign(missing)
+        self.normalizing_map.update({
+            s: self._groups[group - 1][&#34;label&#34;] for s, group in zip(missing, assignments)
+        })
+    result = [self.normalizing_map[s] for s in elements]
+    return result[0] if isinstance(element_or_elements, str) else result</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.extraction.normalizer.Normalizer.normalized_mapping"><code class="name flex">
 <span>def <span class="ident">normalized_mapping</span></span>(<span>self) ‑> dict</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Return the normalized elements mapping (canonical -&gt; list(originals)).</p>
-<p>Always returns a dict; if normalization somehow failed earlier and the
-internal data isn't a dict, it coerces it into identity mapping.</p></div>
+<div class="desc"><p>Return the validated canonical-to-original mapping, without fallback categories.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def normalized_mapping(self) -&gt; dict:
-    &#34;&#34;&#34;Return the normalized elements mapping (canonical -&gt; list(originals)).
-
-    Always returns a dict; if normalization somehow failed earlier and the
-    internal data isn&#39;t a dict, it coerces it into identity mapping.
-    &#34;&#34;&#34;
-    if isinstance(self.normalized_elements, dict):
-        return self.normalized_elements
-    if isinstance(self.normalized_elements, list):
-        return {str(x): [str(x)] for x in self.normalized_elements if x}
-    # fallback identity
-    return {e: [e] for e in self.elements}</code></pre>
+    &#34;&#34;&#34;Return the validated canonical-to-original mapping, without fallback categories.&#34;&#34;&#34;
+    if not isinstance(self.normalized_elements, dict):
+        raise ValueError(&#34;The normalized mapping has been corrupted.&#34;)
+    return self.normalized_elements</code></pre>
 </details>
 </dd>
 </dl>

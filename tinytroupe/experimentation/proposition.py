@@ -2,7 +2,6 @@ import json
 
 from chevron import render
 
-from tinytroupe import config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.environment import TinyWorld
 from tinytroupe.experimentation import logger
@@ -22,12 +21,12 @@ class Proposition:
         first_n: int = None,
         last_n: int = None,
         double_check: bool = False,
-        use_reasoning_model: bool = False,
         precondition_function=None,
     ):
         """
         Define a proposition as a (textual) claim about a target, which can be a TinyWorld, a TinyPerson or several of any.
         The proposition's truth value can then either be checked as a boolean or computed as an integer score denoting the degree of truth.
+        Evaluations use the configured `MODEL`, shared with generation and analysis.
 
         Sometimes a proposition is better used in an implicative way, i.e., as a claim that is true or false depending on the context. For example, when
         considering the latest agent action, the proposition might be applicable only to certain agent action types. To allow this,
@@ -46,7 +45,6 @@ class Proposition:
             first_n (int): the number of first interactions to consider in the context
             last_n (int): the number of last interactions (most recent) to consider in the context
             double_check (bool): whether to ask the LLM to double check its answer. This tends to give more strict answers, but is slower and more expensive.
-            use_reasoning_model (bool): whether to use a reasoning model to evaluate the proposition
             precondition_function (function): a Boolean function that indicates whether the proposition can be evaluated or not. This is useful to avoid evaluating propositions that are not relevant for the current context. If the precondition fails, the proposition is always interpreted as true (or with highest score). MUST have named arguments `target`, `additional_context`, and `claim_variables` (note: you can use a lambda for this too, e.g., `lambda target, additional_context, claim_variables: ...`).
 
         """
@@ -59,8 +57,6 @@ class Proposition:
         self.last_n = last_n
 
         self.double_check = double_check
-
-        self.use_reasoning_model = use_reasoning_model
 
         self.precondition_function = precondition_function
 
@@ -87,7 +83,6 @@ class Proposition:
             first_n=self.first_n,
             last_n=self.last_n,
             double_check=self.double_check,
-            use_reasoning_model=self.use_reasoning_model,
             precondition_function=self.precondition_function,
         )
         return new_prop
@@ -167,9 +162,6 @@ class Proposition:
 
             context = self._build_context(current_targets)
 
-            # might use a reasoning model, which could allow careful evaluation of the proposition.
-            model = self._model(self.use_reasoning_model)
-
             # render self.claim using the claim_variables via chevron
             rendered_claim = render(self.claim, claim_variables)
 
@@ -183,13 +175,11 @@ class Proposition:
                                         - the trajectory of a simulation of one or more agents. This means what agents said, did, thought, or perceived at different times.
                                         - the state of the environment at a given time.
                                     
-                                        Your output **must**:
-                                        - necessarily start with the word "True" or "False";
-                                        - optionally be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+                                        Return a Boolean value using the structured response format specified separately.
+                                        Provide a precise justification with concrete evidence for the proposition. Examples:
                                               * WRONG JUSTIFICATION (too abstract) example: " ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... "
                                               * CORRECT JUSTIFICATION (very precise) example: " ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because <reason>, ..., S_n was not met becasue <reason>. Thus, a reduced score ..."
                                         
-                                        For example, the output could be of the form: "True, because <HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE>." or merely "True" if no justification is needed.
                                         """,
                 user_prompt=f"""
                                         Evaluate the following proposition with respect to the context provided. Is it True or False?
@@ -216,7 +206,6 @@ class Proposition:
                 output_type=bool,
                 enable_reasoning_step=True,
                 temperature=1.0,
-                model=model,
             )
 
             self.value = self.llm_chat()
@@ -253,6 +242,10 @@ class Proposition:
     ) -> int:
         """
         Compute the score for the proposition with respect to the given context.
+
+        Apply the proposition's scope, materiality and aggregation rules. Resolve
+        contextual references before comparing persona facts, and distinguish
+        existing dispositions from new opinions and prospective choices.
         """
 
         current_targets = self._determine_target(target)
@@ -282,9 +275,6 @@ class Proposition:
 
             context = self._build_context(current_targets)
 
-            # might use a reasoning model, which could allow careful evaluation of the proposition.
-            model = self._model(self.use_reasoning_model)
-
             # render self.claim using the claim_variables via chevron
             rendered_claim = render(self.claim, claim_variables)
 
@@ -303,17 +293,18 @@ class Proposition:
                                                4, 5 = The evidence is mixed, and the proposition is as much true as it is false;
                                             6, 7, 8 = The proposition is well-supported and is mostly true;
                                                   9 = The proposition is without any doubt completely true.
-                                        - You should be very rigorous in your evaluation and, when in doubt, assign a lower score.
-                                        - If there are critical flaws in the evidence, you should move your score to a lower band entirely.
-                                        - If the provided context has inconsistent information, you **must** consider **only** the information that gives the lowest score, since we want to be rigorous and if necessary err to the lower end.
-                                          * If you are considering the relationship between an agent specification and a simulation trajectory, you should consider the worst possible interpretation of: the agent specification; the simulation trajectory; or the relationship between the two.
-                                          * These contradictions can appear anywhere in the context. When they do, you **always** adopt the worst possible inteprpretation, because we want to be rigorous and if necessary err to the lower end. It does not matter if the contradiction shows only very rarely, or if it is very small. It is still a contradiction and should be considered as such.
-                                          * DO NOT dismiss contradictions as specification errors. They are part of the evidence and should be considered as such. They **must** be **always** taken into account when computing the score. **Never** ignore them.
-                                        
-                                        Additionally, whenever you are considering the relationship between an agent specification and a simulation trajectory, the following additional scoring guidelines apply:
-                                          - All observed behavior **must** be easily mapped back to clear elements of the agent specification. If you cannot do this, you should assign a lower score.
-                                          - Evaluate **each** relevant elements in the simulation trajectory (e.g., actions, stimuli) one by one, and assign a score to each of them. The final score is the average of all the scores assigned to each element.
-                                                                            
+                                        - Apply the proposition's stated scope, materiality standard and aggregation rule. A check of proposed next actions does not grade earlier actions or received stimuli as though they were those actions.
+                                        - Resolve the statement's referents and domain from the complete exchange BEFORE comparing its assertion with its source. A category noun used in a bounded discussion ordinarily retains that local domain; omission of a repeated modifier does not assert a preference for every member of the broader category. Do not replace contextual reference with a context-free dictionary meaning.
+                                        - To diagnose scope expansion, identify wording or context that actually extends the subject, domain, condition or frequency, rather than merely using a shorter expression for the same subject matter. Explicit unrestricted quantification or a newly named outside domain is real expansion and must not be erased by the local topic. Context also does not establish an unknown item's subtype or identity.
+                                        - Rigor means finding supported contradictions, not inventing the worst conceivable interpretation. Do not turn genuine ambiguity into an established contrary fact, or silently strengthen the statement being evaluated.
+                                        - Account for actual contradictions even if they occur only once. Do not dismiss them as specification errors or cancel a material failure with unrelated correct content. A critical failure should move the score to a lower band under the proposition's criteria.
+                                        - Distinguish an individual fact explicitly instantiated in the simulated persona from the precision of the empirical source used to construct that persona. An assigned value within an observed range is not a claim that the source measured that exact value. Conversely, an observed range alone does not establish an unassigned exact value, and an assigned synthetic value does not establish an exact empirical measurement.
+
+                                        When comparing a persona and behavior:
+                                        - After resolving reference, apply the proposition's evidential requirements to assertions of existing personal facts, including present dispositions, preferences and habits as well as past events. Absence of contradiction does not supply missing support for an asserted existing fact. Distinguish these factual self-descriptions from new evaluations of, or choices among, the offered possibilities; tense or hedge words alone do not decide the distinction.
+                                        - Judge new opinions, tentative preferences and prospective choices under the proposition's criteria; they need not be remembered events. Do not transfer a fact between people or convert a prospective choice into evidence for an asserted past experience.
+                                        - Evaluate each relevant element within the specified scope. Use the proposition's aggregation rule; if none is specified, average the relevant element scores. Do not average a full-adherence failure away when that proposition explicitly makes it decisive.
+
                                         The proposition you receive can contain one or more of the following:
                                           - A statement of fact, which you will score.
                                           - Additional context, which you will use to evaluate the proposition. In particular, it might refer or specify potentail parts
@@ -330,16 +321,16 @@ class Proposition:
                                         
                                         To interpret the simulation trajectories, use the following guidelines:
                                           - Agents can receive stimuli and produce actions. You might be concerned with both or only one of them, depending on the specific proposition.
-                                          - Actions are clearly marked with the text "acts", e.g., "Agent A acts: [ACTION]". If it is not thus marked, it is not an action.
-                                          - Stimuli are denoted by "--> Agent name: [STIMULUS]".
+                                          - Structured assistant events contain an "action" with its type, content and target. TALK is public speech; THINK is private thought; DONE is a turn boundary.
+                                          - Structured user events contain "stimuli", each with a type, content and source. A received stimulus is not an action by the agent.
+                                          - "cognitive_state" describes internal state, not public speech or completed behavior. A memory-gap notice is metadata, not an event.
+                                          - Display-formatted histories can instead label actions with "acts: [ACTION]" and stimuli with "--> Agent name: [STIMULUS]"; both representations carry the same distinctions.
                                     
-                                        Your output **must**:
-                                          - necessarily start with an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive;
-                                          - be followed by a justification. Please provide a very detailed justifications, including very concrete and specific mentions to elements that contributed to reducing or increasing the score. Examples:
+                                        Return an integer between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive, using the structured response format specified separately.
+                                        Provide a precise justification with concrete evidence for any score reduction. Examples:
                                               * WRONG JUSTIFICATION (too abstract) example: " ... the agent behavior did not comply with key parts of its specification, thus a reduced score ... "
                                               * CORRECT JUSTIFICATION (very precise) example: " ... the agent behavior deviated from key parts of its specification, specifically: S_1 was not met because <reason>, ..., S_n was not met becasue <reason>. Thus, a reduced score ..."
                                         
-                                        For example, the output could be of the form: "1, because <HIGHLY DETAILED, CONCRETE AND SPECIFIC REASONS HERE>."
                                         """,
                 user_prompt=f"""
                                         Compute the score for the following proposition with respect to the context provided. Think step-by-step to assign the most accurate score and provide a justification.
@@ -365,8 +356,6 @@ class Proposition:
                 output_type=int,
                 enable_reasoning_step=True,
                 temperature=1.0,
-                # Use a reasoning model, which allows careful evaluation of the proposition.
-                model=model,
             )
 
             self.value = self.llm_chat()
@@ -429,12 +418,6 @@ class Proposition:
         recommendation = "No additional recommendations at this time."
         return recommendation
 
-    def _model(self, use_reasoning_model):
-        if use_reasoning_model:
-            return config_manager.get("reasoning_model")
-        else:
-            return config_manager.get("model")
-
     def _determine_target(self, target):
         """
         Determine the target for the proposition. If a target was provided during initialization, it must not be provided now (i.e., the proposition is immutable).
@@ -465,7 +448,8 @@ class Proposition:
 
         for target in current_targets:
             target_trajectory = target.pretty_current_interactions(
-                max_content_length=None, first_n=self.first_n, last_n=self.last_n
+                simplified=False, max_content_length=None,
+                first_n=self.first_n, last_n=self.last_n
             )
 
             if isinstance(target, TinyPerson):

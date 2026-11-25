@@ -8,6 +8,7 @@ sys.path.insert(0, '../../')
 sys.path.insert(0, '..')
 
 from tinytroupe.tools.tiny_tool import TinyTool
+from tinytroupe.agent import TinyPerson
 from tinytroupe.examples import create_oscar_the_architect, create_lisa_the_data_scientist
 from tinytroupe.extraction import ArtifactExporter
 from tinytroupe.enrichment import TinyEnricher
@@ -51,6 +52,170 @@ class DangerousMockTool(TinyTool):
     
     def actions_constraints_prompt(self) -> str:
         return "Use with extreme caution."
+
+
+@pytest.fixture
+def tool_cache_invalidations(monkeypatch):
+    """Keep deliberate tool failures from invalidating unrelated model responses."""
+    from tinytroupe.clients import client
+
+    invalidations = []
+    monkeypatch.setattr(
+        client(), "invalidate_last_cache_entry", lambda: invalidations.append(True)
+    )
+    return invalidations
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("error_type", [TypeError, OSError])
+def test_tool_failure_is_observed_and_reraised(
+    setup, monkeypatch, tool_cache_invalidations, error_type,
+):
+    """An exhausted tool reports the real failure once, without changing its retries."""
+    person = TinyPerson("Tool observer")
+    tool = MockTool()
+    failure = error_type("The requested document could not be saved.")
+    action = {"type": "MOCK_ACTION", "content": "Save the document."}
+
+    def fail(agent, proposed_action):
+        tool.actions_processed.append(proposed_action)
+        raise failure
+
+    monkeypatch.setattr(tool, "_process_action", fail)
+    with pytest.raises(error_type) as caught:
+        tool.process_action(person, action)
+    assert caught.value is failure
+    assert tool.actions_processed == [action] * 3
+    assert len(tool_cache_invalidations) == 3
+    events = person.episodic_memory.retrieve_all()
+    assert len(events) == 1
+    stimulus = events[0]["content"]["stimuli"][0]
+    assert stimulus["type"] == "VISUAL"
+    assert tool.name in stimulus["content"]
+    assert f"{error_type.__name__}: {failure}" in stimulus["content"]
+    assert "Successful completion is not confirmed" in stimulus["content"]
+    assert "Partial side effects may exist" in stimulus["content"]
+    assert not person._image_registry
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("failures", [0, 1, 2])
+def test_tool_retry_recovery_does_not_report_failure(
+    setup, monkeypatch, tool_cache_invalidations, failures,
+):
+    """Successful bounded recovery must not leave a false failure in the actor's memory."""
+    person = TinyPerson("Tool recovery observer")
+    tool = MockTool()
+
+    def recover(agent, action):
+        tool.actions_processed.append(action)
+        if len(tool.actions_processed) <= failures:
+            raise TypeError("Transient failure")
+        return True
+
+    monkeypatch.setattr(tool, "_process_action", recover)
+    assert tool.process_action(person, {"type": "MOCK_ACTION", "content": "test"}) is True
+    assert len(tool.actions_processed) == failures + 1
+    assert len(tool_cache_invalidations) == failures
+    assert person.episodic_memory.retrieve_all() == []
+
+
+@pytest.mark.core
+def test_unhandled_tool_action_does_not_report_failure(setup, monkeypatch):
+    """Returning False delegates an unrecognized action; it is not an execution error."""
+    person = TinyPerson("Unhandled action observer")
+    tool = MockTool()
+    monkeypatch.setattr(tool, "_process_action", lambda agent, action: False)
+    assert tool.process_action(person, {"type": "ANOTHER_ACTION"}) is False
+    assert person.episodic_memory.retrieve_all() == []
+
+
+@pytest.mark.core
+def test_tool_failure_feedback_error_preserves_original_exception(
+    setup, monkeypatch, tool_cache_invalidations, caplog,
+):
+    """An observation failure is logged without replacing the original tool exception."""
+    person = TinyPerson("Unavailable tool observer")
+    tool = MockTool()
+    failure = TypeError("Original tool failure")
+
+    def fail(agent, action):
+        raise failure
+
+    def unavailable(**kwargs):
+        raise RuntimeError("Observation storage unavailable")
+
+    monkeypatch.setattr(tool, "_process_action", fail)
+    monkeypatch.setattr(person, "see", unavailable)
+    with pytest.raises(TypeError) as caught:
+        tool.process_action(person, {"type": "MOCK_ACTION", "content": "test"})
+    assert caught.value is failure
+    assert len(tool_cache_invalidations) == 3
+    assert "Failed to deliver tool failure feedback" in caplog.text
+    assert "Observation storage unavailable" in caplog.text
+
+
+@pytest.mark.core
+def test_invalid_document_reports_the_native_error(setup, tool_cache_invalidations):
+    """The real word processor makes malformed document specifications observable."""
+    from tinytroupe.tools import TinyWordProcessor
+
+    person = TinyPerson("Document error observer")
+    tool = TinyWordProcessor()
+    with pytest.raises(TypeError) as caught:
+        tool.process_action(person, {"type": "WRITE_DOCUMENT", "content": "not valid JSON"})
+    assert len(tool_cache_invalidations) == 3
+    events = person.episodic_memory.retrieve_all()
+    assert len(events) == 1
+    description = events[0]["content"]["stimuli"][0]["content"]
+    assert tool.name in description
+    assert str(caught.value) in description
+    assert "title" in description and "content" in description
+
+
+@pytest.mark.core
+def test_tool_failure_preserves_partial_artifacts(
+    setup, monkeypatch, tool_cache_invalidations, tmp_path,
+):
+    """Failure feedback neither rolls back completed writes nor claims nothing was written."""
+    person = TinyPerson("Partial document observer")
+    tool = MockTool()
+    partial = tmp_path / "partial.md"
+
+    def fail_after_writing(agent, action):
+        partial.write_text("# Retained partial document", encoding="utf-8")
+        raise OSError("A later export failed")
+
+    monkeypatch.setattr(tool, "_process_action", fail_after_writing)
+    with pytest.raises(OSError, match="A later export failed"):
+        tool.process_action(person, {"type": "MOCK_ACTION", "content": "test"})
+    assert partial.read_text(encoding="utf-8") == "# Retained partial document"
+    assert len(tool_cache_invalidations) == 3
+    events = person.episodic_memory.retrieve_all()
+    assert len(events) == 1
+    assert "Partial side effects may exist" in events[0]["content"]["stimuli"][0]["content"]
+
+
+@pytest.mark.core
+def test_tool_interrupt_is_not_a_failed_execution(setup, monkeypatch, tool_cache_invalidations):
+    """An external stop propagates immediately instead of becoming simulated failure evidence."""
+    person = TinyPerson("Interrupted tool observer")
+    tool = MockTool()
+
+    class Interrupted(BaseException):
+        pass
+
+    def interrupt(agent, action):
+        tool.actions_processed.append(action)
+        raise Interrupted()
+
+    monkeypatch.setattr(tool, "_process_action", interrupt)
+    with pytest.raises(Interrupted):
+        tool.process_action(person, {"type": "MOCK_ACTION", "content": "test"})
+    assert len(tool.actions_processed) == 1
+    assert tool_cache_invalidations == []
+    assert person.episodic_memory.retrieve_all() == []
+
 
 def test_tiny_tool_initialization(setup):
     """Test TinyTool initialization with various parameters."""

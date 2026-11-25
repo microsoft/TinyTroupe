@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import tempfile
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 import pytest
@@ -17,11 +18,75 @@ sys.path.insert(0, "..")
 from testing_utils import *
 
 from tinytroupe.environment import TinyWorld
+from tinytroupe.agent import TinyPerson
 from tinytroupe.examples import (
     create_lisa_the_data_scientist,
     create_oscar_the_architect,
 )
 from tinytroupe.extraction.results_extractor import ResultsExtractor
+
+
+@pytest.mark.core
+@pytest.mark.parametrize(
+    "public_reply,source,expected_response,expected_justification",
+    [
+        ("Mm... ba-ba.", "public", "N/A", None),
+        (
+            "My rating is 4 because it fits my routine.",
+            "public",
+            "4",
+            "My rating is 4 because it fits my routine.",
+        ),
+        (
+            "My rating is 4 because it fits my routine.",
+            "private",
+            "1",
+            "My rating is 1 because it is too expensive.",
+        ),
+    ],
+    ids=["public-nonanswer", "public-answer", "explicit-private"],
+)
+def test_results_extractor_justification_evidence_boundary(
+    setup, public_reply, source, expected_response, expected_justification
+):
+    """Real extraction preserves the requested source in both the rating and its evidence."""
+    agent = TinyPerson("Evidence Boundary Respondent")
+    actions = [
+        ("THINK", "My rating is 1 because it is too expensive."),
+        ("TALK", public_reply),
+        ("DONE", "My rating is 5 because it is convenient."),
+    ]
+    for action_type, content in actions:
+        agent.episodic_memory.store({
+            "role": "assistant",
+            "simulation_timestamp": datetime(2026, 1, 1, 12, 0),
+            "content": {
+                "action": {"type": action_type, "content": content, "target": ""},
+                "cognitive_state": {},
+            },
+        })
+    history = agent.pretty_current_interactions()
+    assert all(content in history for _, content in actions)
+    objective = (
+        "Extract the person's private THINK purchase rating, not their public answer."
+        if source == "private"
+        else "Extract the person's publicly stated TALK purchase rating."
+    )
+    result = ResultsExtractor().extract_results_from_agent(
+        agent,
+        extraction_objective=objective,
+        fields=["response", "justification"],
+        fields_hints={
+            "response": "Return a JSON string containing the explicit rating ('1' to '5') "
+                        "in the requested source, or 'N/A' if that source gives no rating.",
+            "justification": "Copy the complete content of the requested action type "
+                             "verbatim when it gives a purchase rating. Otherwise return null.",
+        },
+    )
+    assert result == {
+        "response": expected_response,
+        "justification": expected_justification,
+    }
 
 
 @pytest.mark.core
@@ -286,6 +351,31 @@ def test_results_extractor_default_value_handling():
     assert fields == ["custom_field"]
     assert hints == {"custom_field": "custom hint"}
     assert verbose == False
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("method_name", ["extract_results_from_agent", "extract_results_from_world"])
+@pytest.mark.parametrize("overrides", [{}, {"extraction_objective": None, "situation": None},
+                                      {"extraction_objective": "", "situation": ""},
+                                      {"extraction_objective": "Replacement", "situation": "New scene"}])
+def test_results_extractor_transmits_configured_defaults(setup, method_name, overrides):
+    """Omitted call arguments inherit constructor settings; explicit strings override them."""
+    extractor = ResultsExtractor(
+        extraction_objective="Configured objective",
+        situation="Configured scene",
+        fields=["result"],
+    )
+    agent = TinyPerson("Default propagation respondent")
+    target = agent if method_name.endswith("_agent") else TinyWorld("Default propagation", [agent])
+    with patch("tinytroupe.extraction.results_extractor.client") as get_client:
+        get_client.return_value.send_message.return_value = {"content": '{"result": null}'}
+        assert getattr(extractor, method_name)(target, **overrides) == {"result": None}
+    request = get_client.return_value.send_message.call_args.args[0][-1]["content"]
+    objective = overrides.get("extraction_objective")
+    situation = overrides.get("situation")
+    assert f"## Extraction objective\n\n{objective if objective is not None else 'Configured objective'}\n" in request
+    expected_scene = situation if situation is not None else "Configured scene"
+    assert f"\n{expected_scene}\n\n## " in request
 
 
 @pytest.mark.core

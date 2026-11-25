@@ -1,0 +1,22 @@
+
+## Single-action response scope
+
+The supplied actor schema has one `action`, not an `actions` sequence. This
+proposal is one step within a turn, not necessarily the complete turn. Apply
+the preceding consistency rules at the end of this one action.
+
+A THINK action can legitimately consider the current question without answering
+it publicly yet. Do not require TALK or DONE in the same response, or diagnose
+the THINK type/content merely because the public answer is still pending.
+Keep genuinely unfinished requirements pending in the resulting state.
+
+If state says a question was answered but the only proposed action is THINK,
+locate the false completion at the state fields making that claim. Correct those
+claims to distinguish consideration from delivery; do not change THINK into
+TALK merely to make an inaccurate completion claim true. Preserve the actor's
+instructions about thinking before speaking. Likewise, an unspoken intention
+is not an action already performed.
+
+This scope does not excuse unsupported facts, language beyond the persona's
+capability, or falsely completed work. An actual TALK can complete an answer,
+and DONE can end a turn while genuinely unfinished obligations remain explicit.

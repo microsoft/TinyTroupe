@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar, Union
 
 from rich.console import Console
+from rich.markup import escape
 
 import tinytroupe.control as control
 from tinytroupe import config_manager, utils
@@ -27,6 +28,7 @@ class TinyWorld:
 
     # Whether to display environments communications or not, for all environments.
     communication_display = True
+    presentation_pipeline = None
 
     # Class-level default for initial_datetime. When set (e.g. during testing),
     # new TinyWorld instances that don't receive an explicit initial_datetime
@@ -754,6 +756,7 @@ class TinyWorld:
         """
         Pushes the latest communications to the agent's buffer.
         """
+        communication["presentation_hidden"] = communication["rendering"] is None
         #
         # check if the communication is just repeating the last one for a different target
         #
@@ -797,7 +800,9 @@ class TinyWorld:
 
             # if we are repeating the last communication, let's simplify the rendering
             if (
-                (last_source == current_source)
+                not communication["presentation_hidden"]
+                and not last_communication.get("presentation_hidden", False)
+                and (last_source == current_source)
                 and (last_type == current_type)
                 and (last_kind == current_kind)
                 and (last_content is not None)
@@ -816,7 +821,7 @@ class TinyWorld:
                 ) < self._max_additional_targets_to_display:
                     communication["rendering"] = (
                         " " * len(last_source)
-                        + f"[{rich_style}]       + --> [underline]{current_target}[/][/]"
+                        + f"[{rich_style}]       + --> [underline]{escape(current_target)}[/][/]"
                     )
 
                 elif (
@@ -848,9 +853,13 @@ class TinyWorld:
         """
         communications = self._displayed_communications_buffer
         self._displayed_communications_buffer = []
+        self._target_display_communications_buffer = []
 
         for communication in communications:
-            self._display(communication)
+            TinyPerson._refresh_communication(communication)
+            self._push_and_display_latest_communication(communication)
+
+        self._displayed_communications_buffer = []
 
         return communications
 
@@ -906,7 +915,7 @@ class TinyWorld:
         """
         print(
             self.pretty_current_interactions(
-                simplified=simplified, skip_system=skip_system
+                simplified=simplified, skip_system=skip_system, presentation=True
             )
         )
 
@@ -919,6 +928,7 @@ class TinyWorld:
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         """
         Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -938,6 +948,7 @@ class TinyWorld:
                     first_n=first_n,
                     last_n=last_n,
                     include_omission_info=include_omission_info,
+                    presentation=presentation,
                 )
                 + "\n"
             )
@@ -958,6 +969,7 @@ class TinyWorld:
             dict: A dictionary encoding the complete state of the environment.
         """
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop("presentation_pipeline", None)
 
         # remove the logger and other fields
         del to_copy["console"]

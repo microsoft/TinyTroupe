@@ -7,7 +7,9 @@ import threading
 from typing import Any
 
 import chevron  # to parse Mustache templates
+import tiktoken
 from rich import print
+from rich.markup import escape
 
 import tinytroupe.utils as utils
 import tinytroupe.utils.llm
@@ -62,6 +64,7 @@ class TinyPerson(JsonSerializableRegistry):
         "semantic_memory",
         "_image_registry",
         "_image_id_counter",
+        "action_generator",
     ]
     serializable_attributes_renaming = {
         "_mental_faculties": "mental_faculties",
@@ -76,6 +79,8 @@ class TinyPerson(JsonSerializableRegistry):
     # Whether to display the communication or not. True is for interactive applications, when we want to see simulation
     # outputs as they are produced.
     communication_display: bool = True
+    # Runtime presentation configuration, deliberately not persona/simulation state.
+    presentation_pipeline = None
 
     def __init__(
         self,
@@ -124,6 +129,20 @@ class TinyPerson(JsonSerializableRegistry):
 
         # @post_init makes sure that _post_init is called after __init__
 
+    def _post_deserialization_init(self, **kwargs):
+        """Only restore an active choice together with its remembered context and state."""
+        if (
+            hasattr(self, "action_generator")
+            and self.action_generator._pending_selection is not None
+            and (not hasattr(self, "episodic_memory") or not hasattr(self, "_mental_state"))
+        ):
+            logger.warning(
+                "Discarding an uncommitted sampled choice because the specification "
+                "omits episodic memory or cognitive state."
+            )
+            self.action_generator._pending_selection = None
+        self._post_init(**kwargs)
+
     def _post_init(self, **kwargs):
         """
         This will run after __init__, since the class has the @post_init decorator.
@@ -133,6 +152,7 @@ class TinyPerson(JsonSerializableRegistry):
         from tinytroupe.agent.action_generator import (
             ActionGenerator,
         )  # import here to avoid circular import issues
+        from tinytroupe.agent.action_sampler import ActionSampler
 
         ############################################################
         # Default values
@@ -157,42 +177,6 @@ class TinyPerson(JsonSerializableRegistry):
 
         if not hasattr(self, "_current_episode_event_count"):
             self._current_episode_event_count = 0  # the number of events in the current episode, used to limit the episode length
-
-        if not hasattr(self, "action_generator"):
-            # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
-            self.action_generator = ActionGenerator(
-                max_attempts=config_manager.get("action_generator_max_attempts"),
-                enable_quality_checks=config_manager.get(
-                    "action_generator_enable_quality_checks"
-                ),
-                enable_regeneration=config_manager.get(
-                    "action_generator_enable_regeneration"
-                ),
-                enable_direct_correction=config_manager.get(
-                    "action_generator_enable_direct_correction"
-                ),
-                enable_quality_check_for_persona_adherence=config_manager.get(
-                    "action_generator_enable_quality_check_for_persona_adherence"
-                ),
-                enable_quality_check_for_selfconsistency=config_manager.get(
-                    "action_generator_enable_quality_check_for_selfconsistency"
-                ),
-                enable_quality_check_for_fluency=config_manager.get(
-                    "action_generator_enable_quality_check_for_fluency"
-                ),
-                enable_quality_check_for_suitability=config_manager.get(
-                    "action_generator_enable_quality_check_for_suitability"
-                ),
-                enable_quality_check_for_similarity=config_manager.get(
-                    "action_generator_enable_quality_check_for_similarity"
-                ),
-                continue_on_failure=config_manager.get(
-                    "action_generator_continue_on_failure"
-                ),
-                quality_threshold=config_manager.get(
-                    "action_generator_quality_threshold"
-                ),
-            )
 
         if not hasattr(self, "episodic_memory"):
             # This default value MUST NOT be in the method signature, otherwise it will be shared across all instances.
@@ -264,7 +248,7 @@ class TinyPerson(JsonSerializableRegistry):
             TinyPerson._image_description_cache: dict[str, str] = {}
 
         self._prompt_template_path = os.path.join(
-            os.path.dirname(__file__), "prompts/tiny_person.v2.mustache"
+            os.path.dirname(__file__), "prompts/tiny_person.v3.mustache"
         )
         self._init_system_message = None  # initialized later
 
@@ -294,6 +278,54 @@ class TinyPerson(JsonSerializableRegistry):
             # register the agent in the global list of agents
             TinyPerson.add_agent(self)
 
+        if not hasattr(self, "action_generator"):
+            # Deserialization and renaming must finish before assigning a named RNG stream.
+            self.action_generator = ActionGenerator(
+                max_attempts=config_manager.get("action_generator_max_attempts"),
+                enable_quality_checks=config_manager.get(
+                    "action_generator_enable_quality_checks"
+                ),
+                enable_grounding_checks=config_manager.get(
+                    "action_generator_enable_grounding_checks"
+                ),
+                enable_action_sampling=config_manager.get(
+                    "action_generator_enable_action_sampling"
+                ),
+                enable_distribution_checks=config_manager.get(
+                    "action_generator_enable_distribution_checks"
+                ),
+                action_sampler=ActionSampler(
+                    seed=config_manager.get("action_generator_sampling_seed"), stream_id=self.name,
+                ),
+                enable_regeneration=config_manager.get(
+                    "action_generator_enable_regeneration"
+                ),
+                enable_direct_correction=config_manager.get(
+                    "action_generator_enable_direct_correction"
+                ),
+                enable_quality_check_for_persona_adherence=config_manager.get(
+                    "action_generator_enable_quality_check_for_persona_adherence"
+                ),
+                enable_quality_check_for_selfconsistency=config_manager.get(
+                    "action_generator_enable_quality_check_for_selfconsistency"
+                ),
+                enable_quality_check_for_fluency=config_manager.get(
+                    "action_generator_enable_quality_check_for_fluency"
+                ),
+                enable_quality_check_for_suitability=config_manager.get(
+                    "action_generator_enable_quality_check_for_suitability"
+                ),
+                enable_quality_check_for_similarity=config_manager.get(
+                    "action_generator_enable_quality_check_for_similarity"
+                ),
+                continue_on_failure=config_manager.get(
+                    "action_generator_continue_on_failure"
+                ),
+                quality_threshold=config_manager.get(
+                    "action_generator_quality_threshold"
+                ),
+            )
+
         # start with a clean slate
         self.reset_prompt()
 
@@ -309,6 +341,7 @@ class TinyPerson(JsonSerializableRegistry):
         self._persona["name"] = self.name
 
     def generate_agent_system_prompt(self):
+        """Render the persona and current cognitive state in the configured template."""
         with open(
             self._prompt_template_path, "r", encoding="utf-8", errors="replace"
         ) as f:
@@ -316,10 +349,12 @@ class TinyPerson(JsonSerializableRegistry):
 
         # let's operate on top of a copy of the configuration, because we'll need to add more variables, etc.
         template_variables = self._persona.copy()
+        template_variables.update(self._mental_state)
         template_variables["persona"] = json.dumps(self._persona.copy(), indent=4)
 
         # add mental state to the template variables
         template_variables["mental_state"] = json.dumps(self._mental_state, indent=4)
+        template_variables["single_action_output"] = not self.action_generator.enable_multi_action_output
 
         # Prepare additional action definitions and constraints
         actions_definitions_prompt = ""
@@ -343,12 +378,9 @@ class TinyPerson(JsonSerializableRegistry):
         )
 
         # include recent episodic memory as part of the system prompt
-        try:
-            working_episodic_memory_text = (
-                self._render_recent_episodic_memories_for_prompt()
-            )
-        except Exception:
-            working_episodic_memory_text = "(No recent episodic memories available)"
+        working_episodic_memory_text = (
+            self._render_recent_episodic_memories_for_prompt()
+        )
         template_variables["working_episodic_memory"] = textwrap.indent(
             working_episodic_memory_text.strip(), "  "
         )
@@ -357,16 +389,18 @@ class TinyPerson(JsonSerializableRegistry):
 
     def _render_recent_episodic_memories_for_prompt(self) -> str:
         """
-        Builds a concise text block describing recent episodic events (oldest to newest),
-        suitable to be embedded inside the system prompt.
+        Render the selected episodic events, oldest to newest, for the system prompt.
+        Preserve their content independently of console-display limits.
         """
-        max_len = config_manager.get("max_content_display_length")
-        episodes = self.retrieve_recent_memories(max_content_length=max_len)
+        episodes = self.retrieve_recent_memories()
         if not episodes:
             return "(No recent episodic memories available)"
 
         lines = []
         for msg in episodes:
+            if msg == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                lines.append(f"- [MEMORY GAP]: {msg['content']}")
+                continue
             try:
                 role = msg.get("role")
                 timestamp = msg.get("simulation_timestamp", None)
@@ -375,9 +409,7 @@ class TinyPerson(JsonSerializableRegistry):
                     for s in msg.get("content", {}).get("stimuli", []):
                         src = s.get("source") or "ENV"
                         typ = s.get("type", "?")
-                        cnt = utils.break_text_at_length(
-                            s.get("content", ""), max_length=max_len
-                        )
+                        cnt = utils.break_text_at_length(s.get("content", ""))
                         # Note image IDs without re-injecting actual image data
                         image_ids = s.get("images")
                         img_note = f" [images: {', '.join(image_ids)}]" if image_ids else ""
@@ -388,14 +420,14 @@ class TinyPerson(JsonSerializableRegistry):
                     action = msg.get("content", {}).get("action", {}) or {}
                     typ = action.get("type", "?")
                     tgt = action.get("target") or ""
-                    cnt = utils.break_text_at_length(
-                        action.get("content", "") or "", max_length=max_len
-                    )
+                    cnt = utils.break_text_at_length(action.get("content", "") or "")
                     target_str = f" to {tgt}" if tgt else ""
                     lines.append(f"- [ACTION:{typ}]{target_str}{timestamp_str}: {cnt}")
                 # system messages are ignored in the episodic memory prompt
-            except Exception:
-                continue
+            except (AttributeError, KeyError, TypeError, ValueError) as error:
+                raise ValueError(
+                    f"The episodic memory is malformed while rendering {self.name}'s prompt."
+                ) from error
 
         return "\n".join(lines) if lines else "(No recent episodic memories available)"
 
@@ -677,11 +709,16 @@ class TinyPerson(JsonSerializableRegistry):
             pass
 
         # Helper to persist a single action and its side-effects
+        preserve_turn = self.action_generator.enable_action_sampling or (
+            self.action_generator.enable_quality_checks and self.action_generator.enable_grounding_checks
+        )
+
         def _commit_action(action, role, content):
             # check similarity quickly and replace by DONE if excessively repetitive
             next_action_similarity = utils.next_action_jaccard_similarity(self, action)
             if (
                 self.enable_basic_action_repetition_prevention
+                and not preserve_turn
                 and (TinyPerson.MAX_ACTION_SIMILARITY is not None)
                 and (next_action_similarity > TinyPerson.MAX_ACTION_SIMILARITY)
             ):
@@ -738,7 +775,7 @@ class TinyPerson(JsonSerializableRegistry):
                 self._update_cognitive_state(
                     goals=cognitive_state.get("goals", None),
                     context=cognitive_state.get("context", None),
-                    attention=cognitive_state.get("emotions", None),
+                    attention=cognitive_state.get("attention", None),
                     emotions=cognitive_state.get("emotions", None),
                 )
 
@@ -771,6 +808,7 @@ class TinyPerson(JsonSerializableRegistry):
 
             # count
             self.actions_count += 1
+            self.action_generator.on_action_committed(action)
 
         @repeat_on_error(retries=5, exceptions=[KeyError, TypeError])
         def aux_act_once_sequence():
@@ -789,20 +827,17 @@ class TinyPerson(JsonSerializableRegistry):
             #   short-term visual memory.
             #
             # The returned list is in chronological order so that the LLM
-            # sees older context first and the newest stimulus last.
+            # sees recalled images first and any new stimulus last.
             # ----------------------------------------------------------------
             def _stimuli_payloads_for_current_turn():
                 """Return a chronologically ordered list of stimulus payloads.
 
-                The list always ends with the latest stimulus (of any type).
-                Before it, up to ``MAX_IMAGE_STIMULI_TO_RECALL`` recent
-                image-bearing stimuli are included (unless the latest is
-                already one of them — no duplicates).
+                The list ends with the latest stimulus received since the last
+                completed turn, if any. Previously handled text is history, not
+                a new delivery. Recent image-bearing stimuli remain available
+                for visual recall, without duplicating a new latest stimulus.
                 """
-                try:
-                    recent = self.episodic_memory.retrieve_recent()
-                except Exception:
-                    return []
+                recent = self.episodic_memory.retrieve_recent()
 
                 if not recent:
                     return []
@@ -811,13 +846,16 @@ class TinyPerson(JsonSerializableRegistry):
                 latest_payload = None
                 latest_idx = None
                 for i, msg in enumerate(reversed(recent)):
+                    if (
+                        msg.get("role") == "assistant"
+                        and msg.get("type") == "action"
+                        and msg["content"]["action"]["type"] == "DONE"
+                    ):
+                        break
                     if msg.get("role") == "user" and msg.get("type") == "stimulus":
                         latest_payload = msg.get("content")
                         latest_idx = len(recent) - 1 - i
                         break
-
-                if latest_payload is None:
-                    return []
 
                 # --- collect image-bearing stimuli (chronological order) ---
                 max_recall = TinyPerson.MAX_IMAGE_STIMULI_TO_RECALL
@@ -845,8 +883,8 @@ class TinyPerson(JsonSerializableRegistry):
                     if idx != latest_idx and idx not in seen_indices:
                         payloads.append(payload)
                         seen_indices.add(idx)
-                # Latest always comes last
-                payloads.append(latest_payload)
+                if latest_payload is not None:
+                    payloads.append(latest_payload)
                 return payloads
 
             for payload in _stimuli_payloads_for_current_turn():
@@ -868,8 +906,32 @@ class TinyPerson(JsonSerializableRegistry):
                 else [actions_or_action]
             )
 
+            if (
+                preserve_turn
+                and self.enable_basic_action_repetition_prevention
+                and TinyPerson.MAX_ACTION_SIMILARITY is not None
+            ):
+                from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                similarities = utils.action_sequence_jaccard_similarities(self, actions)
+                if any(
+                    action["type"] != "DONE" and similarity > TinyPerson.MAX_ACTION_SIMILARITY
+                    for action, similarity in zip(actions, similarities)
+                ):
+                    raise TurnGroundingError(
+                        "A grounded turn violates repetition prevention; refusing partial commitment.",
+                        content, {"action_similarities": similarities},
+                    )
+
             # Enforce a reasonable cap per turn
             if len(actions) > 0 and len(actions) > TinyPerson.MAX_ACTIONS_BEFORE_DONE:
+                if preserve_turn:
+                    from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+                    raise TurnGroundingError(
+                        "A grounded turn exceeds MAX_ACTIONS_BEFORE_DONE; refusing partial commitment.",
+                        content, {"action_limit": TinyPerson.MAX_ACTIONS_BEFORE_DONE},
+                    )
                 actions = actions[: TinyPerson.MAX_ACTIONS_BEFORE_DONE]
                 if actions[-1] is not None and isinstance(actions[-1], dict) and actions[-1].get("type") != "DONE":
                     actions[-1] = {"type": "DONE", "content": "", "target": ""}
@@ -1371,6 +1433,11 @@ class TinyPerson(JsonSerializableRegistry):
         """
         if agent in self._accessible_agents:
             self._accessible_agents.remove(agent)
+            self._mental_state["accessible_agents"] = [
+                contact
+                for contact in self._mental_state["accessible_agents"]
+                if contact["name"] != agent.name
+            ]
         else:
             logger.warning(
                 f"[{self.name}] Agent {agent.name} is already inaccessible to {self.name}."
@@ -1639,9 +1706,16 @@ class TinyPerson(JsonSerializableRegistry):
         recent_memories_list = self.retrieve_memories(
             first_n=10, last_n=20, max_content_length=500
         )
-        recent_memories = "\n".join(
-            [f"  - {m.get('content', '')}" for m in recent_memories_list]
-        )
+        memory_previews = []
+        for memory in recent_memories_list:
+            content = memory.get("content", "")
+            if isinstance(content, dict):
+                content = {
+                    key: value for key, value in content.items()
+                    if key != "cognitive_state"
+                }
+            memory_previews.append(f"  - {content}")
+        recent_memories = "\n".join(memory_previews)
 
         # Build contextual target for memory retrieval using textwrap.dedent for cleaner formatting
         target = textwrap.dedent(
@@ -1654,6 +1728,22 @@ class TinyPerson(JsonSerializableRegistry):
         {recent_memories}
         """
         ).strip()
+
+        # OpenAI embedding models use cl100k_base and accept at most 8192 input tokens.
+        encoding = tiktoken.get_encoding("cl100k_base")
+        tokens = encoding.encode(target, disallowed_special=())
+        if len(tokens) > 8000:
+            logger.warning(
+                "[%s] Contextual retrieval cue has %s tokens; shortening only the "
+                "embedding query, not stored or model-visible episodic memories.",
+                self.name, len(tokens),
+            )
+            # Reserve room for the marker; retain current state and the latest event previews.
+            target = (
+                encoding.decode(tokens[:2000])
+                + "\n[Middle of retrieval cue omitted.]\n"
+                + encoding.decode(tokens[-6000:])
+            )
 
         logger.debug(
             f"[{self.name}] Retrieving relevant memories for contextual target: {target}"
@@ -1715,6 +1805,60 @@ class TinyPerson(JsonSerializableRegistry):
     # Communication display and action execution
     ###########################################################
 
+    def get_presentation_pipeline(self):
+        """Return the explicit agent pipeline, otherwise inherit its world's pipeline."""
+        if self.presentation_pipeline is not None:
+            return self.presentation_pipeline
+        return getattr(self.environment, "presentation_pipeline", None)
+
+    @config_manager.config_defaults(max_content_length="max_content_display_length")
+    def present_action(self, action: dict, max_content_length=None) -> str | None:
+        """Return a plain-text presentation, or None when filtered; leave the action intact."""
+        from tinytroupe.presentation import (
+            PresentationOutput, PresentationProcessingError, PresentationTruncator,
+        )
+
+        text = action.get("content", "")
+        if not isinstance(text, str):
+            text = json.dumps(text, indent=4)
+        output = PresentationOutput(
+            source=self.name, action_type=action["type"], target=action.get("target") or "",
+            original_text=text, text=text,
+        )
+        pipeline = self.get_presentation_pipeline()
+        try:
+            if pipeline is not None:
+                output = pipeline.process(output)
+            if output is None:
+                return None
+            return PresentationTruncator(max_content_length).process(output).display_text()
+        except PresentationProcessingError as error:
+            logger.error("Presentation failed for %s (%s): %s", self.name, action["type"], error, exc_info=True)
+            return f"Presentation error ({error.stage}); original retained internally."
+
+    @staticmethod
+    def _refresh_communication(communication):
+        """Re-render buffered original events with the currently attached presentation."""
+        kind = communication["kind"]
+        if kind not in {"action", "stimuli"}:
+            return
+        name = communication.get("presentation_person")
+        if name is None:
+            name = communication.get("source" if kind == "action" else "target")
+        person = TinyPerson.all_agents.get(name)
+        if person is None:
+            raise ValueError(f"Cannot render communication for unknown person {name!r}.")
+        render = person._pretty_action if kind == "action" else person._pretty_stimuli
+        communication["rendering"] = render(
+            role=communication.get("role", "assistant" if kind == "action" else "user"),
+            content=communication["content"],
+            simplified=communication.get("simplified", True),
+            max_content_length=communication.get(
+                "max_content_length", config_manager.get("max_content_display_length")
+            ),
+            presentation=True,
+        ) or None
+
     @config_manager.config_defaults(max_content_length="max_content_display_length")
     def _display_communication(
         self, role, content, kind, simplified=True, max_content_length=None
@@ -1722,62 +1866,30 @@ class TinyPerson(JsonSerializableRegistry):
         """
         Displays the current communication and stores it in a buffer for later use.
         """
-        # CONCURRENT PROTECTION, as we'll access shared display buffers
+        if kind == "stimuli":
+            source, target = content["stimuli"][0].get("source"), self.name
+        elif kind == "action":
+            source, target = self.name, content["action"].get("target")
+        else:
+            raise ValueError(f"Unknown communication kind: {kind}")
+        communication = {
+            "kind": kind, "content": content, "source": source, "target": target,
+            "presentation_person": self.name, "role": role,
+            "simplified": simplified, "max_content_length": max_content_length,
+        }
+        # Model calls must not hold the global display-buffer lock.
+        self._refresh_communication(communication)
         with concurrent_agent_action_lock:
-            if kind == "stimuli":
-                rendering = self._pretty_stimuli(
-                    role=role,
-                    content=content,
-                    simplified=simplified,
-                    max_content_length=max_content_length,
-                )
-                source = content["stimuli"][0].get("source", None)
-                target = self.name
-
-            elif kind == "action":
-                rendering = self._pretty_action(
-                    role=role,
-                    content=content,
-                    simplified=simplified,
-                    max_content_length=max_content_length,
-                )
-                source = self.name
-                target = content["action"].get("target", None)
-
-            else:
-                raise ValueError(f"Unknown communication kind: {kind}")
-
-            # if the agent has no parent environment, then it is a free agent and we can display the communication.
-            # otherwise, the environment will display the communication instead. This is important to make sure that
-            # the communication is displayed in the correct order, since environments control the flow of their underlying
-            # agents.
-            if self.environment is None:
-                self._push_and_display_latest_communication(
-                    {
-                        "kind": kind,
-                        "rendering": rendering,
-                        "content": content,
-                        "source": source,
-                        "target": target,
-                    }
-                )
-            else:
-                self.environment._push_and_display_latest_communication(
-                    {
-                        "kind": kind,
-                        "rendering": rendering,
-                        "content": content,
-                        "source": source,
-                        "target": target,
-                    }
-                )
+            destination = self if self.environment is None else self.environment
+            destination._push_and_display_latest_communication(communication)
 
     def _push_and_display_latest_communication(self, communication):
         """
         Pushes the latest communications to the agent's buffer.
         """
         self._displayed_communications_buffer.append(communication)
-        print(communication["rendering"])
+        if communication["rendering"] is not None:
+            print(communication["rendering"])
 
     def pop_and_display_latest_communications(self):
         """
@@ -1787,7 +1899,9 @@ class TinyPerson(JsonSerializableRegistry):
         self._displayed_communications_buffer = []
 
         for communication in communications:
-            print(communication["rendering"])
+            self._refresh_communication(communication)
+            if communication["rendering"] is not None:
+                print(communication["rendering"])
 
         return communications
 
@@ -1913,6 +2027,7 @@ class TinyPerson(JsonSerializableRegistry):
                 first_n=first_n,
                 last_n=last_n,
                 include_omission_info=include_omission_info,
+                presentation=True,
             )
         )
 
@@ -1936,6 +2051,7 @@ class TinyPerson(JsonSerializableRegistry):
                 first_n=None,
                 last_n=n,
                 include_omission_info=include_omission_info,
+                presentation=True,
             )
         )
 
@@ -1948,9 +2064,10 @@ class TinyPerson(JsonSerializableRegistry):
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         """
-        Returns a pretty, readable, string with the current messages.
+        Return readable history. Presentation is opt-in; model-facing callers keep originals.
         """
         lines = [f"**** BEGIN SIMULATION TRAJECTORY FOR {self.name} ****"]
         last_step = 0
@@ -1962,6 +2079,9 @@ class TinyPerson(JsonSerializableRegistry):
             )
         ):
             try:
+                if message == EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO:
+                    lines.append(f"[MEMORY GAP] {message['content']}")
+                    continue
                 if not (skip_system and message["role"] == "system"):
                     msg_simplified_type = ""
                     msg_simplified_content = ""
@@ -1971,7 +2091,7 @@ class TinyPerson(JsonSerializableRegistry):
                     lines.append(f"Agent simulation trajectory event #{i}:")
                     lines.append(
                         self._pretty_timestamp(
-                            message["role"], message["simulation_timestamp"]
+                            message["role"], message.get("simulation_timestamp")
                         )
                     )
 
@@ -1991,6 +2111,7 @@ class TinyPerson(JsonSerializableRegistry):
                                 content=message["content"],
                                 simplified=simplified,
                                 max_content_length=max_content_length,
+                                presentation=presentation,
                             )
                         )
 
@@ -2001,13 +2122,15 @@ class TinyPerson(JsonSerializableRegistry):
                                 content=message["content"],
                                 simplified=simplified,
                                 max_content_length=max_content_length,
+                                presentation=presentation,
                             )
                         )
                     else:
                         lines.append(f"{message['role']}: {message['content']}")
-            except:
-                # print(f"ERROR: {message}")
-                continue
+            except (KeyError, TypeError, AttributeError) as error:
+                raise ValueError(
+                    f"Cannot render memory event {i} for {self.name}; history is malformed."
+                ) from error
 
         lines.append(
             f"The last agent simulation trajectory event number was {last_step}, thus the current number of the NEXT POTENTIAL TRAJECTORY EVENT is {last_step + 1}."
@@ -2022,14 +2145,30 @@ class TinyPerson(JsonSerializableRegistry):
         content,
         simplified=True,
         max_content_length=None,
+        presentation=False,
     ) -> list:
         """
         Pretty prints stimuli.
         """
+        if not simplified and not presentation:
+            return f"{role}: {content}"
 
         lines = []
+        displayed_stimuli = []
         msg_simplified_actor = "USER"
         for stimus in content["stimuli"]:
+            text = None
+            source_person = TinyPerson.all_agents.get(stimus.get("source"))
+            if presentation and stimus["type"] == "CONVERSATION" and source_person is not None:
+                text = source_person.present_action(
+                    {"type": "TALK", "content": stimus["content"], "target": self.name},
+                    max_content_length=max_content_length,
+                )
+                if text is None:
+                    continue
+            if text is None:
+                text = utils.break_text_at_length(stimus["content"], max_length=max_content_length)
+            displayed_stimuli.append({**stimus, "content": text})
             if simplified:
                 if stimus["source"] != "":
                     msg_simplified_actor = stimus["source"]
@@ -2038,9 +2177,7 @@ class TinyPerson(JsonSerializableRegistry):
                     msg_simplified_actor = "USER"
 
                 msg_simplified_type = stimus["type"]
-                msg_simplified_content = utils.break_text_at_length(
-                    stimus["content"], max_length=max_content_length
-                )
+                msg_simplified_content = text
 
                 # Append image ID note if present
                 image_ids = stimus.get("images")
@@ -2049,11 +2186,15 @@ class TinyPerson(JsonSerializableRegistry):
                     msg_simplified_content += f"\n[+ {len(image_ids)} image(s): {ids_str}]"
 
                 indent = " " * len(msg_simplified_actor) + "      > "
-                msg_simplified_content = textwrap.fill(
-                    msg_simplified_content,
-                    width=TinyPerson.PP_TEXT_WIDTH,
-                    initial_indent=indent,
-                    subsequent_indent=indent,
+                preserve_lines = (
+                    presentation and source_person is not None
+                    and source_person.get_presentation_pipeline() is not None
+                )
+                paragraphs = msg_simplified_content.split("\n") if preserve_lines else [msg_simplified_content]
+                msg_simplified_content = "\n".join(
+                    textwrap.fill(paragraph, width=TinyPerson.PP_TEXT_WIDTH,
+                                  initial_indent=indent, subsequent_indent=indent)
+                    for paragraph in paragraphs
                 )
 
                 #
@@ -2063,12 +2204,16 @@ class TinyPerson(JsonSerializableRegistry):
                 rich_style = utils.RichTextStyle.get_style_for(
                     "stimulus", msg_simplified_type
                 )
+                if presentation:
+                    msg_simplified_content = escape(msg_simplified_content)
+                    msg_simplified_actor = escape(msg_simplified_actor)
+                    msg_simplified_type = escape(msg_simplified_type)
+                target_name = escape(self.name) if presentation else self.name
                 lines.append(
-                    f"[{rich_style}][underline]{msg_simplified_actor}[/] --> [{rich_style}][underline]{self.name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]"
+                    f"[{rich_style}][underline]{msg_simplified_actor}[/] --> [{rich_style}][underline]{target_name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]"
                 )
-            else:
-                lines.append(f"{role}: {content}")
-
+        if not simplified:
+            return escape(f"{role}: {dict(content, stimuli=displayed_stimuli)}") if displayed_stimuli else ""
         return "\n".join(lines)
 
     @config_manager.config_defaults(max_content_length="max_content_display_length")
@@ -2078,14 +2223,22 @@ class TinyPerson(JsonSerializableRegistry):
         content,
         simplified=True,
         max_content_length=None,
+        presentation=False,
     ) -> str:
         """
         Pretty prints an action.
         """
+        if presentation:
+            display_text = self.present_action(content["action"], max_content_length=max_content_length)
+            if display_text is None:
+                return ""
+            if not simplified:
+                displayed = dict(content, action=dict(content["action"], content=display_text))
+                return escape(f"{role}: {displayed}")
         if simplified:
             msg_simplified_actor = self.name
             msg_simplified_type = content["action"]["type"]
-            msg_simplified_content = utils.break_text_at_length(
+            msg_simplified_content = display_text if presentation else utils.break_text_at_length(
                 content["action"].get("content", ""), max_length=max_content_length
             )
 
@@ -2096,11 +2249,12 @@ class TinyPerson(JsonSerializableRegistry):
                 msg_simplified_content += f"\n[images: {ids_str}]"
 
             indent = " " * len(msg_simplified_actor) + "      > "
-            msg_simplified_content = textwrap.fill(
-                msg_simplified_content,
-                width=TinyPerson.PP_TEXT_WIDTH,
-                initial_indent=indent,
-                subsequent_indent=indent,
+            preserve_lines = presentation and self.get_presentation_pipeline() is not None
+            paragraphs = msg_simplified_content.split("\n") if preserve_lines else [msg_simplified_content]
+            msg_simplified_content = "\n".join(
+                textwrap.fill(paragraph, width=TinyPerson.PP_TEXT_WIDTH,
+                              initial_indent=indent, subsequent_indent=indent)
+                for paragraph in paragraphs
             )
 
             #
@@ -2109,6 +2263,10 @@ class TinyPerson(JsonSerializableRegistry):
             rich_style = utils.RichTextStyle.get_style_for(
                 "action", msg_simplified_type
             )
+            if presentation:
+                msg_simplified_actor = escape(msg_simplified_actor)
+                msg_simplified_content = escape(msg_simplified_content)
+                msg_simplified_type = escape(msg_simplified_type)
             return f"[{rich_style}][underline]{msg_simplified_actor}[/] acts: [{msg_simplified_type}] \n{msg_simplified_content}[/]"
 
         else:
@@ -2267,11 +2425,13 @@ class TinyPerson(JsonSerializableRegistry):
         This is meant for serialization and caching purposes, not for exporting the state to the user.
         """
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop("_prompt_template_path", None)
+        to_copy.pop("presentation_pipeline", None)
 
         # delete the logger and other attributes that cannot be serialized
         del to_copy["environment"]
         del to_copy["_mental_faculties"]
-        del to_copy["action_generator"]
+        to_copy["action_generator"] = self.action_generator.to_json()
 
         to_copy["_accessible_agents"] = [
             agent.name for agent in self._accessible_agents
@@ -2292,6 +2452,15 @@ class TinyPerson(JsonSerializableRegistry):
         and produces a new TinyPerson instance.
         """
         state = copy.deepcopy(state)
+        state.pop("_prompt_template_path", None)
+        from tinytroupe.agent.action_generator import ActionGenerator
+
+        if "action_generator" not in state:
+            raise ValueError(
+                "This checkpoint predates serialized action-generator state. "
+                "Use a fresh simulation cache to enable reproducible action sampling."
+            )
+        state["action_generator"] = ActionGenerator.from_json(state["action_generator"])
 
         self._accessible_agents = [
             TinyPerson.get_agent_by_name(name) for name in state["_accessible_agents"]

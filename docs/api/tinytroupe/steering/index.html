@@ -81,7 +81,7 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
 </summary>
 <pre><code class="python">class Intervention:
 
-    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]], 
+    def __init__(self, targets: Union[TinyPerson, TinyWorld, List[TinyPerson], List[TinyWorld]],
                  first_n:int=DEFAULT_FIRST_N, last_n:int=DEFAULT_LAST_N,
                  name: str = None):
         &#34;&#34;&#34;
@@ -93,9 +93,9 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
         &#34;&#34;&#34;
-        
+
         self.targets = targets
-        
+
         # initialize the possible preconditions
         self.text_precondition = None
         self.precondition_func = None
@@ -112,7 +112,7 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
             self.name = self.name = f&#34;Intervention {utils.fresh_id(self.__class__.__name__)}&#34;
         else:
             self.name = name
-        
+
         # the most recent precondition proposition used to check the precondition
         self._last_text_precondition_proposition = None
         self._last_functional_precondition_check = None
@@ -124,29 +124,29 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
 
     ################################################################################################
     # Intervention flow
-    ################################################################################################     
+    ################################################################################################
     @classmethod
     def create_for_each(cls, targets, first_n=DEFAULT_FIRST_N, last_n=DEFAULT_LAST_N, name=None):
         &#34;&#34;&#34;
         Create separate interventions for each target in the list.
-        
+
         Args:
             targets (list): List of targets (TinyPerson or TinyWorld instances)
             first_n (int): the number of first interactions to consider in the context
             last_n (int): the number of last interactions (most recent) to consider in the context
             name (str): the name of the intervention
-            
+
         Returns:
             InterventionBatch: A wrapper that allows chaining set_* methods that will apply to all interventions
         &#34;&#34;&#34;
         if not isinstance(targets, list):
             targets = [targets]
-            
-        interventions = [cls(target, first_n=first_n, last_n=last_n, 
-                            name=f&#34;{name}_{i}&#34; if name else None) 
+
+        interventions = [cls(target, first_n=first_n, last_n=last_n,
+                            name=f&#34;{name}_{i}&#34; if name else None)
                         for i, target in enumerate(targets)]
         return InterventionBatch(interventions)
-    
+
     def __call__(self):
         &#34;&#34;&#34;
         Execute the intervention.
@@ -169,7 +169,7 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
             self.apply_effect()
             logger.debug(f&#34;Precondition was true, intervention effect was applied.&#34;)
             return True
-        
+
         logger.debug(f&#34;Precondition was false, intervention effect was not applied.&#34;)
         return False
 
@@ -185,7 +185,7 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
             llm_precondition_check = self._last_text_precondition_proposition.check()
         else:
             llm_precondition_check = True
-        
+
         #
         # Functional precondition
         #
@@ -193,7 +193,7 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
             self._last_functional_precondition_check = self.precondition_func(self.targets)
         else:
             self._last_functional_precondition_check = True # default to True if no functional precondition is set
-        
+
         #
         # Propositional precondition
         #
@@ -212,11 +212,11 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
 
     def apply_effect(self):
         &#34;&#34;&#34;
-        Apply the intervention&#39;s effects. This won&#39;t check the precondition, 
+        Apply the intervention&#39;s effects. This won&#39;t check the precondition,
         so it should be called after check_precondition.
         &#34;&#34;&#34;
         self.effect_func(self.targets)
-    
+
 
     ################################################################################################
     # Pre and post conditions
@@ -231,18 +231,18 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
         &#34;&#34;&#34;
         self.text_precondition = text
         return self # for chaining
-    
+
     def set_functional_precondition(self, func):
         &#34;&#34;&#34;
         Set a precondition as a function, to be evaluated by the code.
 
         Args:
-            func (function): the function of the precondition. 
+            func (function): the function of the precondition.
               Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a list). Must return a boolean.
         &#34;&#34;&#34;
         self.precondition_func = func
         return self # for chaining
-    
+
     def set_effect(self, effect_func):
         &#34;&#34;&#34;
         Set the effect of the intervention.
@@ -252,13 +252,13 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
         &#34;&#34;&#34;
         self.effect_func = effect_func
         return self # for chaining
-    
+
     def set_propositional_precondition(self, proposition:Proposition, threshold:int=None):
         &#34;&#34;&#34;
         Set a propositional precondition using the Proposition class,
         optionally with a score threshold.
         &#34;&#34;&#34;
-        
+
         self.propositional_precondition = proposition
         self.propositional_precondition_threshold = threshold
         return self
@@ -276,15 +276,15 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
         # text precondition justification
         if self._last_text_precondition_proposition is not None:
             justification += f&#34;{self._last_text_precondition_proposition.justification} (confidence = {self._last_text_precondition_proposition.confidence})\n\n&#34;
-        
+
         # functional precondition justification
         if self.precondition_func is not None:
             if self._last_functional_precondition_check == True:
                 justification += f&#34;Functional precondition was met.\n\n&#34;
-            
+
             else:
                 justification += &#34;Preconditions do not appear to be met.\n\n&#34;
-        
+
         # propositional precondition justification
         if self.propositional_precondition is not None:
             if self._last_propositional_precondition_check == True:
@@ -327,21 +327,21 @@ __all__ = [&#34;TinyStory&#34;, &#34;Intervention&#34;]</code></pre>
 def create_for_each(cls, targets, first_n=DEFAULT_FIRST_N, last_n=DEFAULT_LAST_N, name=None):
     &#34;&#34;&#34;
     Create separate interventions for each target in the list.
-    
+
     Args:
         targets (list): List of targets (TinyPerson or TinyWorld instances)
         first_n (int): the number of first interactions to consider in the context
         last_n (int): the number of last interactions (most recent) to consider in the context
         name (str): the name of the intervention
-        
+
     Returns:
         InterventionBatch: A wrapper that allows chaining set_* methods that will apply to all interventions
     &#34;&#34;&#34;
     if not isinstance(targets, list):
         targets = [targets]
-        
-    interventions = [cls(target, first_n=first_n, last_n=last_n, 
-                        name=f&#34;{name}_{i}&#34; if name else None) 
+
+    interventions = [cls(target, first_n=first_n, last_n=last_n,
+                        name=f&#34;{name}_{i}&#34; if name else None)
                     for i, target in enumerate(targets)]
     return InterventionBatch(interventions)</code></pre>
 </details>
@@ -361,7 +361,7 @@ so it should be called after check_precondition.</p></div>
 </summary>
 <pre><code class="python">def apply_effect(self):
     &#34;&#34;&#34;
-    Apply the intervention&#39;s effects. This won&#39;t check the precondition, 
+    Apply the intervention&#39;s effects. This won&#39;t check the precondition,
     so it should be called after check_precondition.
     &#34;&#34;&#34;
     self.effect_func(self.targets)</code></pre>
@@ -388,7 +388,7 @@ so it should be called after check_precondition.</p></div>
         llm_precondition_check = self._last_text_precondition_proposition.check()
     else:
         llm_precondition_check = True
-    
+
     #
     # Functional precondition
     #
@@ -396,7 +396,7 @@ so it should be called after check_precondition.</p></div>
         self._last_functional_precondition_check = self.precondition_func(self.targets)
     else:
         self._last_functional_precondition_check = True # default to True if no functional precondition is set
-    
+
     #
     # Propositional precondition
     #
@@ -441,7 +441,7 @@ This is the simplest method to run the intervention.</p>
         self.apply_effect()
         logger.debug(f&#34;Precondition was true, intervention effect was applied.&#34;)
         return True
-    
+
     logger.debug(f&#34;Precondition was false, intervention effect was not applied.&#34;)
     return False</code></pre>
 </details>
@@ -464,15 +464,15 @@ This is the simplest method to run the intervention.</p>
     # text precondition justification
     if self._last_text_precondition_proposition is not None:
         justification += f&#34;{self._last_text_precondition_proposition.justification} (confidence = {self._last_text_precondition_proposition.confidence})\n\n&#34;
-    
+
     # functional precondition justification
     if self.precondition_func is not None:
         if self._last_functional_precondition_check == True:
             justification += f&#34;Functional precondition was met.\n\n&#34;
-        
+
         else:
             justification += &#34;Preconditions do not appear to be met.\n\n&#34;
-    
+
     # propositional precondition justification
     if self.propositional_precondition is not None:
         if self._last_propositional_precondition_check == True:
@@ -530,7 +530,7 @@ Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a
     Set a precondition as a function, to be evaluated by the code.
 
     Args:
-        func (function): the function of the precondition. 
+        func (function): the function of the precondition.
           Must have the a single argument, targets (either a TinyWorld or TinyPerson, or a list). Must return a boolean.
     &#34;&#34;&#34;
     self.precondition_func = func
@@ -552,7 +552,7 @@ optionally with a score threshold.</p></div>
     Set a propositional precondition using the Proposition class,
     optionally with a score threshold.
     &#34;&#34;&#34;
-    
+
     self.propositional_precondition = proposition
     self.propositional_precondition_threshold = threshold
     return self</code></pre>
@@ -711,8 +711,10 @@ specify simulation-related purposes.</p>
         include_plot_twist: bool = False,
     ) -&gt; str:
         &#34;&#34;&#34;
-        Propose a continuation of the story.
+        Propose a continuation within the positive ``number_of_words`` ceiling.
         &#34;&#34;&#34;
+        if type(number_of_words) is not int or number_of_words &lt; 1:
+            raise ValueError(&#34;number_of_words must be a positive integer.&#34;)
 
         rendering_configs = {
             &#34;purpose&#34;: self.purpose,
@@ -720,6 +722,8 @@ specify simulation-related purposes.</p>
             &#34;current_simulation_trace&#34;: self._current_story(),
             &#34;number_of_words&#34;: number_of_words,
             &#34;include_plot_twist&#34;: include_plot_twist,
+            &#34;target_min_words&#34;: max(1, int(number_of_words * 0.65)),
+            &#34;target_max_words&#34;: max(1, int(number_of_words * 0.8)),
         }
 
         messages = utils.compose_initial_LLM_messages_with_templates(
@@ -730,7 +734,11 @@ specify simulation-related purposes.</p>
         )
         next_message = client().send_message(messages)
 
+        if not next_message or not isinstance(next_message.get(&#34;content&#34;), str):
+            raise ValueError(&#34;Story continuation returned no text.&#34;)
         continuation = next_message[&#34;content&#34;]
+        if not continuation.strip() or len(continuation.split()) &gt; number_of_words:
+            raise ValueError(&#34;Story continuation is empty or exceeds number_of_words.&#34;)
 
         self.current_story += utils.dedent(
             f&#34;&#34;&#34;
@@ -752,12 +760,14 @@ specify simulation-related purposes.</p>
 
         if self.agent is not None:
             interaction_history += self.agent.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
             )
         elif self.environment is not None:
             interaction_history += self.environment.pretty_current_interactions(
+                simplified=False,
                 first_n=self.first_n,
                 last_n=self.last_n,
                 include_omission_info=self.include_omission_info,
@@ -782,7 +792,7 @@ specify simulation-related purposes.</p>
 <span>def <span class="ident">continue_story</span></span>(<span>self, requirements='Continue the story in an interesting way.', number_of_words: int = 100, include_plot_twist: bool = False) ‑> str</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Propose a continuation of the story.</p></div>
+<div class="desc"><p>Propose a continuation within the positive <code>number_of_words</code> ceiling.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -794,8 +804,10 @@ specify simulation-related purposes.</p>
     include_plot_twist: bool = False,
 ) -&gt; str:
     &#34;&#34;&#34;
-    Propose a continuation of the story.
+    Propose a continuation within the positive ``number_of_words`` ceiling.
     &#34;&#34;&#34;
+    if type(number_of_words) is not int or number_of_words &lt; 1:
+        raise ValueError(&#34;number_of_words must be a positive integer.&#34;)
 
     rendering_configs = {
         &#34;purpose&#34;: self.purpose,
@@ -803,6 +815,8 @@ specify simulation-related purposes.</p>
         &#34;current_simulation_trace&#34;: self._current_story(),
         &#34;number_of_words&#34;: number_of_words,
         &#34;include_plot_twist&#34;: include_plot_twist,
+        &#34;target_min_words&#34;: max(1, int(number_of_words * 0.65)),
+        &#34;target_max_words&#34;: max(1, int(number_of_words * 0.8)),
     }
 
     messages = utils.compose_initial_LLM_messages_with_templates(
@@ -813,7 +827,11 @@ specify simulation-related purposes.</p>
     )
     next_message = client().send_message(messages)
 
+    if not next_message or not isinstance(next_message.get(&#34;content&#34;), str):
+        raise ValueError(&#34;Story continuation returned no text.&#34;)
     continuation = next_message[&#34;content&#34;]
+    if not continuation.strip() or len(continuation.split()) &gt; number_of_words:
+        raise ValueError(&#34;Story continuation is empty or exceeds number_of_words.&#34;)
 
     self.current_story += utils.dedent(
         f&#34;&#34;&#34;

@@ -11,6 +11,15 @@ The type of the content is not specified, so please make your best guess about w
 ## Enrichment requirements
 {{requirements}}
 
+{{#min_length}}
+## Minimum output length
+The complete enriched content must contain at least {{min_length}} Unicode characters, including whitespace. Preserve the original facts, qualifications and format; add substantive, relevant detail rather than repeated filler.
+{{/min_length}}
+{{#revision}}
+## Revision required
+Your previous response contains {{previous_length}} characters, below the required minimum of {{min_length}}. Return the complete revised content, not just additions, while retaining all original requirements.
+{{/revision}}
+
 {{#contextual_information}}
 ## Contextual information (if any)
 {{contextual_information}}

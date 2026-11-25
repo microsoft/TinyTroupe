@@ -51,8 +51,8 @@ def correct_according_to_rule(observation, rules) -&gt; str:
 
     Args:
         observation: The observation that should be rephrased or changed. Something that is said or done, or a description of events or facts.
-        rules: The rules that specifies what the modidfied observation should comply with.        
-    
+        rules: The rules that specifies what the modidfied observation should comply with.
+
     Returns:
         str: The rephrased or corrected observation.
     &#34;&#34;&#34;
@@ -61,13 +61,13 @@ def correct_according_to_rule(observation, rules) -&gt; str:
 @llm()
 def restructure_as_observed_vs_expected(description) -&gt; str:
     &#34;&#34;&#34;
-    Given the description of something (either a real event or abstract concept), but that violates an expectation, this function 
+    Given the description of something (either a real event or abstract concept), but that violates an expectation, this function
     extracts the following elements from it:
 
         - OBSERVED: The observed event or statement.
         - BROKEN EXPECTATION: The expectation that was broken by the observed event.
         - REASONING: The reasoning behind the expectation that was broken.
-    
+
     If in reality the description does not mention any expectation violation, then the function should instead extract
     the following elements:
 
@@ -82,21 +82,21 @@ def restructure_as_observed_vs_expected(description) -&gt; str:
 
         Input: &#34;Ana mentions she loved the proposed new food, a spicier flavor of gazpacho. However, this goes agains her known dislike
                 of spicy food.&#34;
-        Output: 
+        Output:
             &#34;OBSERVED: Ana mentions she loved the proposed new food, a spicier flavor of gazpacho.
              BROKEN EXPECTATION: Ana should have mentioned that she disliked the proposed spicier gazpacho.
              REASONING: Ana has a known dislike of spicy food.&#34;
 
-             
+
         Input: &#34;Carlos traveled to Firenzi and was amazed by the beauty of the city. This was in line with his love for art and architecture.&#34;
-        Output: 
+        Output:
             &#34;OBSERVED: Carlos traveled to Firenzi and was amazed by the beauty of the city.
              MET EXPECTATION: Carlos should have been amazed by the beauty of the city.
              REASONING: Carlos loves art and architecture.&#34;
 
     Args:
         description (str): A description of an event or concept that either violates or meets an expectation.
-    
+
     Returns:
         str: The restructured description.
     &#34;&#34;&#34;
@@ -113,7 +113,7 @@ def extract_observed_vs_expected_rules(description):
         * The actual observation. If this does not match the expected observation, this should be made very clear.
         * A proposed correction to the observation, if possible.
 
-    
+
     # Example:
          **Description:**
              ```
@@ -123,14 +123,14 @@ def extract_observed_vs_expected_rules(description):
                     {&#39;type&#39;: &#39;TALK&#39;, &#39;content&#39;: &#34;I might consider buying bottled gazpacho, although I prefer making it fresh at home, and I find that most pre-packaged products don&#39;t meet my expectations in terms of quality. &#34;, &#39;target&#39;: &#39;Michael Thompson&#39;}
 
                 Unfortunately, the action failed to pass the quality checks. The following problems were detected.
-                
+
                 Problem: The action does not adhere to the persona specification.
                 Score = 5 (out of 9). Justification = The next action of Emily Carter, which involves expressing her opinion on bottled gazpacho, aligns with her persona specification of being critical and having high standards for products. She articulates her preferences and concerns about quality, which is consistent with her persona traits of being overly critical and rarely satisfied. However, she seems too ready to consider it, going against her strong rejection of new products and services. Therefore, it deviates substantially from her persona, leading to a score of 5.
-                
+
                 Problem: The action is not suitable to the situation or task.
                 Score = 5 (out of 9). Justification = The next action, where Emily expresses her consideration about buying bottled gazpacho, aligns with the task of discussing her opinion on the product. However, it fails to give a clear &#34;yes&#34; or &#34;no&#34; answer, that was requested by her interviewer.
               ```
-    
+
           **Output:**
               ```
                 {
@@ -152,16 +152,16 @@ def extract_observed_vs_expected_rules(description):
                     ]
                 }
               ```
-    
+
     &#34;&#34;&#34;
     # llm decorator will handle the body of this function
 
 @llm()
 def formulate_corrective_rule(feedback) -&gt; str:
     &#34;&#34;&#34;
-    Given the feedback about something (either a real event or abstract concept) that violated an expectation, 
+    Given the feedback about something (either a real event or abstract concept) that violated an expectation,
     this function transforms it into a general rule that must be followed in the future to avoid breaking the expectation again.
-    
+
     The feedback always refers to some actual behavior, fact or event, and some broken expectation. The abstracted rule should
     specify that this expectation should not be violated in the future, and the behavior, fact or event not repeated. The idea is
     to learn from past mistakes, so that the rule is a way to avoid them in the future.
@@ -170,13 +170,13 @@ def formulate_corrective_rule(feedback) -&gt; str:
     expectation is a good or bad one. This is critical, because the rule will be refered in the future as a guideline
     about what must happen or be done.
 
-    For instance, if the feedback is of the form (modulo grammatical adjustments): 
+    For instance, if the feedback is of the form (modulo grammatical adjustments):
         OBSERVED BEHAVIOR, but EXPECTED BEHAVIOR, because REASONING.
     then the rule would be of the form:
         &#34;I should have EXPECTED BEHAVIOR, because REASONING, and never OBSERVED BEHAVIOR.&#34;
 
-    DO NOT make moral judgements about the expectation or the behavior, fact or event. Even if the expectation is bad, 
-    the correct rule remains important, since there are legitimate cases where this is necessary (e.g., a simulation of 
+    DO NOT make moral judgements about the expectation or the behavior, fact or event. Even if the expectation is bad,
+    the correct rule remains important, since there are legitimate cases where this is necessary (e.g., a simulation of
     a person with a negative behavior, in the context of psychological research; or an evil character in a movie script).
 
     ## Examples
@@ -205,7 +205,7 @@ def combine_texts(*texts) -&gt; str:
 
     Args:
         *texts: A list of input texts to be combined.
-    
+
     Returns:
         str: The combined text.
     &#34;&#34;&#34;
@@ -223,7 +223,7 @@ def extract_information_from_text(query: str, text: str, context:str=None) -&gt;
     Args:
         query (str): The query that specifies what information to extract.
         text (str): The text from which to extract information.
-        context (str, optional): Additional context that might help in extracting the information. This can be used to provide 
+        context (str, optional): Additional context that might help in extracting the information. This can be used to provide
           background information or specify expectations about the input/output.
 
     Returns:
@@ -235,32 +235,32 @@ def extract_information_from_text(query: str, text: str, context:str=None) -&gt;
 def accumulate_based_on_query(query: str, new_entry:str, current_accumulation:str, context=None) -&gt; str:
     &#34;&#34;&#34;
     This function accumulates information that is relevant to a given query. It takes a new entry and updates the current accumulation of information
-    such that the final accumulation preserves its original information and in addition integrates the new entry in a way that addresses the query or provides related information. 
+    such that the final accumulation preserves its original information and in addition integrates the new entry in a way that addresses the query or provides related information.
     Details are **never** suppressed, but rather expanded upon, while mantaining the coherence and structure of the overall accumulation.
     In other words, it is a monotonic accumulation process that builds on the current accumulation, **minimally** adjusts it to maintain coherence,
     while ensuring that the new entry is integrated in a way that is relevant to the query.
     The query itself specifies the problem that the accumulation is trying to address, and the new entry is a piece of information that might be relevant to that problem.
-    
+
     The function should ensure that the accumulation is coherent, well-written, and that it does not contain redundant information. More precisely:
-      - INTEGRATES NEW ENTRIES: The accumulation process is not a simple concatenation of the new entry and the current accumulation. Rather, it should intelligently integrate 
+      - INTEGRATES NEW ENTRIES: The accumulation process is not a simple concatenation of the new entry and the current accumulation. Rather, it should intelligently integrate
         the new entry into the current accumulation, even if this requires rephrasing, restructuring or rewriting the resulting accumulation.
       - EXPAND ON DETAILS: When integrating the new entry, always try to expand the level of detail rather than reduce it.
       - AVOID OBVIOUS REDUNDANCY: The integration of the new entry should be done in a way to avoid obvious redundancy and ensure that the resulting accumulation is coherent and well-structured. However,
         it **must** preserve nuances that might be somewhat redundant.
-      - ALWAYS PRESERVE INFORMATION: Previous information should **never** be lost. Previous emphasis or details are **never** lost. Rather, the accumulation is suitably expanded to include the new entry, 
+      - ALWAYS PRESERVE INFORMATION: Previous information should **never** be lost. Previous emphasis or details are **never** lost. Rather, the accumulation is suitably expanded to include the new entry,
         while preserving the previous information and maintaining the coherence of the overall accumulation.
       - INTEGRATE ONLY IF RELEVANT: The new entry should be integrated into the current accumulation only if it is relevant to the query. Otherwise, the accumulation should remain unchanged.
-      - TOLERATE CONTRADICTIONS: If the new entry contradicts the current accumulation, it should be integrated in a way that mentions the fact that there are 
+      - TOLERATE CONTRADICTIONS: If the new entry contradicts the current accumulation, it should be integrated in a way that mentions the fact that there are
         divergent pieces of information, and that the accumulation reflects this divergence. That is to say, the contradiction is not discarded, but rather acknowledged and preserved.
       - MAINTAIN COHERENCE: The resulting accumulation should be coherent and well-structured, with a clear flow of information.
-      - CONSIDER CONTEXT: If a context is provided, it should be used to help in understanding the query or the new entry, and to provide additional background 
+      - CONSIDER CONTEXT: If a context is provided, it should be used to help in understanding the query or the new entry, and to provide additional background
         information or expectations about the input/output. Make sure any requests in the context are respected and enforced in the output.
 
     Args:
         query (str): The query that specifies the problem that the accumulation is trying to address.
         new_entry (str): The new entry of information to be considered for accumulation.
         current_accumulation (str): The current accumulation of information.
-        context (str, optional): Additional context that might help in understanding the query or the new entry. This can be used to provide 
+        context (str, optional): Additional context that might help in understanding the query or the new entry. This can be used to provide
           background information or specify expectations about the input/output.
 
     Returns:
@@ -284,7 +284,7 @@ def compute_semantic_proximity(text1: str, text2: str, context: str = None) -&gt
 
     Returns:
         float
-    
+
     Example:
         &gt;&gt;&gt; result = compute_semantic_proximity(
         ...     &#34;I prefer luxury travel because I enjoy comfort and high-quality service&#34;,
@@ -351,32 +351,32 @@ background information or specify expectations about the input/output.</dd>
 def accumulate_based_on_query(query: str, new_entry:str, current_accumulation:str, context=None) -&gt; str:
     &#34;&#34;&#34;
     This function accumulates information that is relevant to a given query. It takes a new entry and updates the current accumulation of information
-    such that the final accumulation preserves its original information and in addition integrates the new entry in a way that addresses the query or provides related information. 
+    such that the final accumulation preserves its original information and in addition integrates the new entry in a way that addresses the query or provides related information.
     Details are **never** suppressed, but rather expanded upon, while mantaining the coherence and structure of the overall accumulation.
     In other words, it is a monotonic accumulation process that builds on the current accumulation, **minimally** adjusts it to maintain coherence,
     while ensuring that the new entry is integrated in a way that is relevant to the query.
     The query itself specifies the problem that the accumulation is trying to address, and the new entry is a piece of information that might be relevant to that problem.
-    
+
     The function should ensure that the accumulation is coherent, well-written, and that it does not contain redundant information. More precisely:
-      - INTEGRATES NEW ENTRIES: The accumulation process is not a simple concatenation of the new entry and the current accumulation. Rather, it should intelligently integrate 
+      - INTEGRATES NEW ENTRIES: The accumulation process is not a simple concatenation of the new entry and the current accumulation. Rather, it should intelligently integrate
         the new entry into the current accumulation, even if this requires rephrasing, restructuring or rewriting the resulting accumulation.
       - EXPAND ON DETAILS: When integrating the new entry, always try to expand the level of detail rather than reduce it.
       - AVOID OBVIOUS REDUNDANCY: The integration of the new entry should be done in a way to avoid obvious redundancy and ensure that the resulting accumulation is coherent and well-structured. However,
         it **must** preserve nuances that might be somewhat redundant.
-      - ALWAYS PRESERVE INFORMATION: Previous information should **never** be lost. Previous emphasis or details are **never** lost. Rather, the accumulation is suitably expanded to include the new entry, 
+      - ALWAYS PRESERVE INFORMATION: Previous information should **never** be lost. Previous emphasis or details are **never** lost. Rather, the accumulation is suitably expanded to include the new entry,
         while preserving the previous information and maintaining the coherence of the overall accumulation.
       - INTEGRATE ONLY IF RELEVANT: The new entry should be integrated into the current accumulation only if it is relevant to the query. Otherwise, the accumulation should remain unchanged.
-      - TOLERATE CONTRADICTIONS: If the new entry contradicts the current accumulation, it should be integrated in a way that mentions the fact that there are 
+      - TOLERATE CONTRADICTIONS: If the new entry contradicts the current accumulation, it should be integrated in a way that mentions the fact that there are
         divergent pieces of information, and that the accumulation reflects this divergence. That is to say, the contradiction is not discarded, but rather acknowledged and preserved.
       - MAINTAIN COHERENCE: The resulting accumulation should be coherent and well-structured, with a clear flow of information.
-      - CONSIDER CONTEXT: If a context is provided, it should be used to help in understanding the query or the new entry, and to provide additional background 
+      - CONSIDER CONTEXT: If a context is provided, it should be used to help in understanding the query or the new entry, and to provide additional background
         information or expectations about the input/output. Make sure any requests in the context are respected and enforced in the output.
 
     Args:
         query (str): The query that specifies the problem that the accumulation is trying to address.
         new_entry (str): The new entry of information to be considered for accumulation.
         current_accumulation (str): The current accumulation of information.
-        context (str, optional): Additional context that might help in understanding the query or the new entry. This can be used to provide 
+        context (str, optional): Additional context that might help in understanding the query or the new entry. This can be used to provide
           background information or specify expectations about the input/output.
 
     Returns:
@@ -431,7 +431,7 @@ def combine_texts(*texts) -&gt; str:
 
     Args:
         *texts: A list of input texts to be combined.
-    
+
     Returns:
         str: The combined text.
     &#34;&#34;&#34;
@@ -485,7 +485,7 @@ def compute_semantic_proximity(text1: str, text2: str, context: str = None) -&gt
 
     Returns:
         float
-    
+
     Example:
         &gt;&gt;&gt; result = compute_semantic_proximity(
         ...     &#34;I prefer luxury travel because I enjoy comfort and high-quality service&#34;,
@@ -548,8 +548,8 @@ def correct_according_to_rule(observation, rules) -&gt; str:
 
     Args:
         observation: The observation that should be rephrased or changed. Something that is said or done, or a description of events or facts.
-        rules: The rules that specifies what the modidfied observation should comply with.        
-    
+        rules: The rules that specifies what the modidfied observation should comply with.
+
     Returns:
         str: The rephrased or corrected observation.
     &#34;&#34;&#34;
@@ -596,7 +596,7 @@ def extract_information_from_text(query: str, text: str, context:str=None) -&gt;
     Args:
         query (str): The query that specifies what information to extract.
         text (str): The text from which to extract information.
-        context (str, optional): Additional context that might help in extracting the information. This can be used to provide 
+        context (str, optional): Additional context that might help in extracting the information. This can be used to provide
           background information or specify expectations about the input/output.
 
     Returns:
@@ -670,7 +670,7 @@ def extract_observed_vs_expected_rules(description):
         * The actual observation. If this does not match the expected observation, this should be made very clear.
         * A proposed correction to the observation, if possible.
 
-    
+
     # Example:
          **Description:**
              ```
@@ -680,14 +680,14 @@ def extract_observed_vs_expected_rules(description):
                     {&#39;type&#39;: &#39;TALK&#39;, &#39;content&#39;: &#34;I might consider buying bottled gazpacho, although I prefer making it fresh at home, and I find that most pre-packaged products don&#39;t meet my expectations in terms of quality. &#34;, &#39;target&#39;: &#39;Michael Thompson&#39;}
 
                 Unfortunately, the action failed to pass the quality checks. The following problems were detected.
-                
+
                 Problem: The action does not adhere to the persona specification.
                 Score = 5 (out of 9). Justification = The next action of Emily Carter, which involves expressing her opinion on bottled gazpacho, aligns with her persona specification of being critical and having high standards for products. She articulates her preferences and concerns about quality, which is consistent with her persona traits of being overly critical and rarely satisfied. However, she seems too ready to consider it, going against her strong rejection of new products and services. Therefore, it deviates substantially from her persona, leading to a score of 5.
-                
+
                 Problem: The action is not suitable to the situation or task.
                 Score = 5 (out of 9). Justification = The next action, where Emily expresses her consideration about buying bottled gazpacho, aligns with the task of discussing her opinion on the product. However, it fails to give a clear &#34;yes&#34; or &#34;no&#34; answer, that was requested by her interviewer.
               ```
-    
+
           **Output:**
               ```
                 {
@@ -709,7 +709,7 @@ def extract_observed_vs_expected_rules(description):
                     ]
                 }
               ```
-    
+
     &#34;&#34;&#34;
     # llm decorator will handle the body of this function</code></pre>
 </details>
@@ -745,9 +745,9 @@ Rule: "Whenever I'm proposed spicy foods, I should reject the proposal, because 
 <pre><code class="python">@llm()
 def formulate_corrective_rule(feedback) -&gt; str:
     &#34;&#34;&#34;
-    Given the feedback about something (either a real event or abstract concept) that violated an expectation, 
+    Given the feedback about something (either a real event or abstract concept) that violated an expectation,
     this function transforms it into a general rule that must be followed in the future to avoid breaking the expectation again.
-    
+
     The feedback always refers to some actual behavior, fact or event, and some broken expectation. The abstracted rule should
     specify that this expectation should not be violated in the future, and the behavior, fact or event not repeated. The idea is
     to learn from past mistakes, so that the rule is a way to avoid them in the future.
@@ -756,13 +756,13 @@ def formulate_corrective_rule(feedback) -&gt; str:
     expectation is a good or bad one. This is critical, because the rule will be refered in the future as a guideline
     about what must happen or be done.
 
-    For instance, if the feedback is of the form (modulo grammatical adjustments): 
+    For instance, if the feedback is of the form (modulo grammatical adjustments):
         OBSERVED BEHAVIOR, but EXPECTED BEHAVIOR, because REASONING.
     then the rule would be of the form:
         &#34;I should have EXPECTED BEHAVIOR, because REASONING, and never OBSERVED BEHAVIOR.&#34;
 
-    DO NOT make moral judgements about the expectation or the behavior, fact or event. Even if the expectation is bad, 
-    the correct rule remains important, since there are legitimate cases where this is necessary (e.g., a simulation of 
+    DO NOT make moral judgements about the expectation or the behavior, fact or event. Even if the expectation is bad,
+    the correct rule remains important, since there are legitimate cases where this is necessary (e.g., a simulation of
     a person with a negative behavior, in the context of psychological research; or an evil character in a movie script).
 
     ## Examples
@@ -795,14 +795,14 @@ modify system outputs, for example.</p>
 <h2 id="examples">Examples</h2>
 <pre><code>Input: "Ana mentions she loved the proposed new food, a spicier flavor of gazpacho. However, this goes agains her known dislike
         of spicy food."
-Output: 
+Output:
     "OBSERVED: Ana mentions she loved the proposed new food, a spicier flavor of gazpacho.
      BROKEN EXPECTATION: Ana should have mentioned that she disliked the proposed spicier gazpacho.
      REASONING: Ana has a known dislike of spicy food."
 
 
 Input: "Carlos traveled to Firenzi and was amazed by the beauty of the city. This was in line with his love for art and architecture."
-Output: 
+Output:
     "OBSERVED: Carlos traveled to Firenzi and was amazed by the beauty of the city.
      MET EXPECTATION: Carlos should have been amazed by the beauty of the city.
      REASONING: Carlos loves art and architecture."
@@ -824,13 +824,13 @@ Output:
 <pre><code class="python">@llm()
 def restructure_as_observed_vs_expected(description) -&gt; str:
     &#34;&#34;&#34;
-    Given the description of something (either a real event or abstract concept), but that violates an expectation, this function 
+    Given the description of something (either a real event or abstract concept), but that violates an expectation, this function
     extracts the following elements from it:
 
         - OBSERVED: The observed event or statement.
         - BROKEN EXPECTATION: The expectation that was broken by the observed event.
         - REASONING: The reasoning behind the expectation that was broken.
-    
+
     If in reality the description does not mention any expectation violation, then the function should instead extract
     the following elements:
 
@@ -845,21 +845,21 @@ def restructure_as_observed_vs_expected(description) -&gt; str:
 
         Input: &#34;Ana mentions she loved the proposed new food, a spicier flavor of gazpacho. However, this goes agains her known dislike
                 of spicy food.&#34;
-        Output: 
+        Output:
             &#34;OBSERVED: Ana mentions she loved the proposed new food, a spicier flavor of gazpacho.
              BROKEN EXPECTATION: Ana should have mentioned that she disliked the proposed spicier gazpacho.
              REASONING: Ana has a known dislike of spicy food.&#34;
 
-             
+
         Input: &#34;Carlos traveled to Firenzi and was amazed by the beauty of the city. This was in line with his love for art and architecture.&#34;
-        Output: 
+        Output:
             &#34;OBSERVED: Carlos traveled to Firenzi and was amazed by the beauty of the city.
              MET EXPECTATION: Carlos should have been amazed by the beauty of the city.
              REASONING: Carlos loves art and architecture.&#34;
 
     Args:
         description (str): A description of an event or concept that either violates or meets an expectation.
-    
+
     Returns:
         str: The restructured description.
     &#34;&#34;&#34;
