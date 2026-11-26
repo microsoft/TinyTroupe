@@ -22,7 +22,8 @@ classifiers = [
 ]
 
 dependencies = [
-    "pandas", 
+    "pandas",
+    "openpyxl>=3.1",
     "pytest", "pytest-cov", "pytest-timeout", "pytest-html",
     "openai >= 1.65", 
     "httpx",

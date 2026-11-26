@@ -110,6 +110,24 @@ The study stops before analysis if an interview fails technically; saved
 participant state includes memory and cognitive state for diagnosis. Such
 failures must not be counted as ordinary survey nonresponses.
 
+## Cheese study
+
+[Parmigiano Reggiano Market Research](<Parmigiano Reggiano Market Research.ipynb>)
+uses the CC BY 4.0 RADIANT workbook: 50 synthetic consumers drawn from the
+170-person Italian control group answer their six original product-choice
+cards. Products vary in price, ageing, feed, mountain certification, purchase
+channel and environmental impact; the third option is no purchase.
+
+The notebook retains its executed outputs in `examples/`. It uses GPT-6 Luna /
+medium with quality checks and incurs model costs. Excel import uses `openpyxl`,
+included in the project dependencies. Supporting artifacts and caches are under
+`outputs/luna/medium/cheese_market_research/`.
+
+Comparisons preserve respondent clusters, distinguish missing speech from
+technical failures, and report per-card disagreement as well as pooled shares.
+This is a text reconstruction of stated choices, not an exact reproduction of
+the graphical survey or an estimate of real purchases or causal price effects.
+
 ## Gazpacho
 
 The single active Gazpacho example is
