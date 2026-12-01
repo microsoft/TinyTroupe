@@ -111,6 +111,7 @@ class ConfigManager:
         self._config[&#34;azure_api_version&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;AZURE_API_VERSION&#34;, &#34;2024-10-21&#34;
         )
+        self._config[&#34;azure_chat_deployment&#34;] = config[&#34;OpenAI&#34;].get(&#34;AZURE_CHAT_DEPLOYMENT&#34;)
         self._config[&#34;base_url&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;BASE_URL&#34;, None
         )  # by default, we will not use a custom base URL
@@ -704,6 +705,7 @@ Provides dynamic access to the latest config values.</p></div>
         self._config[&#34;azure_api_version&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;AZURE_API_VERSION&#34;, &#34;2024-10-21&#34;
         )
+        self._config[&#34;azure_chat_deployment&#34;] = config[&#34;OpenAI&#34;].get(&#34;AZURE_CHAT_DEPLOYMENT&#34;)
         self._config[&#34;base_url&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;BASE_URL&#34;, None
         )  # by default, we will not use a custom base URL

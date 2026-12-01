@@ -301,7 +301,7 @@ class OpenAIClient(LLMCacheBase):
 
         # We need to adapt the parameters to the API type, so we create a dictionary with them first
         chat_api_params = {
-            "model": model,
+            "model": self._chat_deployment(model),
             "messages": current_messages,
             "temperature": temperature,
             "max_completion_tokens": max_completion_tokens,
@@ -446,6 +446,10 @@ class OpenAIClient(LLMCacheBase):
 
         logger.error(f"Failed to get response after {max_attempts} attempts.")
         return None
+
+    def _chat_deployment(self, model: str) -> str:
+        """Return the wire request's model name, which Azure may override."""
+        return model
 
     def _raw_model_call(self, model, chat_api_params):
         """

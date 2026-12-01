@@ -329,7 +329,7 @@ class OpenAIClient(LLMCacheBase):
 
         # We need to adapt the parameters to the API type, so we create a dictionary with them first
         chat_api_params = {
-            &#34;model&#34;: model,
+            &#34;model&#34;: self._chat_deployment(model),
             &#34;messages&#34;: current_messages,
             &#34;temperature&#34;: temperature,
             &#34;max_completion_tokens&#34;: max_completion_tokens,
@@ -474,6 +474,10 @@ class OpenAIClient(LLMCacheBase):
 
         logger.error(f&#34;Failed to get response after {max_attempts} attempts.&#34;)
         return None
+
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Return the wire request&#39;s model name, which Azure may override.&#34;&#34;&#34;
+        return model
 
     def _raw_model_call(self, model, chat_api_params):
         &#34;&#34;&#34;
@@ -1179,7 +1183,7 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 
         # We need to adapt the parameters to the API type, so we create a dictionary with them first
         chat_api_params = {
-            &#34;model&#34;: model,
+            &#34;model&#34;: self._chat_deployment(model),
             &#34;messages&#34;: current_messages,
             &#34;temperature&#34;: temperature,
             &#34;max_completion_tokens&#34;: max_completion_tokens,
@@ -1324,6 +1328,10 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 
         logger.error(f&#34;Failed to get response after {max_attempts} attempts.&#34;)
         return None
+
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Return the wire request&#39;s model name, which Azure may override.&#34;&#34;&#34;
+        return model
 
     def _raw_model_call(self, model, chat_api_params):
         &#34;&#34;&#34;
@@ -1963,7 +1971,7 @@ def send_message(
 
     # We need to adapt the parameters to the API type, so we create a dictionary with them first
     chat_api_params = {
-        &#34;model&#34;: model,
+        &#34;model&#34;: self._chat_deployment(model),
         &#34;messages&#34;: current_messages,
         &#34;temperature&#34;: temperature,
         &#34;max_completion_tokens&#34;: max_completion_tokens,

@@ -56,17 +56,17 @@ We are releasing *TinyTroupe* at a relatively early stage, with considerable wor
 ## LATEST NEWS
 
 <details open>
-<summary><b>Upcoming 0.8.1: GPT-6 Luna, external action sampling and translated presentation</b></summary>
+<summary><b>0.9.0: GPT-6 Luna is the default model</b></summary>
 
 - GPT-6 Luna is the default model for generation, evaluation and analysis, with `medium` reasoning effort; selected straightforward notebooks explicitly use `low`.
-- TinyPerson separates private behavioral probabilities, external sampling and ordinary action realization.
+- A normal sampled TinyPerson turn now uses two model calls: one to propose possible actions and their probabilities, and one to realize the externally sampled choice. Memory work, retries and optional checks can add calls.
 - Optional action verification includes distribution, turn and sampled-choice checks; structural validation always runs. Bounded repairs preserve the selected choice and fail explicitly on exhaustion.
 - Optional [presentation pipelines](./docs/guides/presentation.md) translate displayed agent speech and thoughts without changing simulation inputs, memory or evaluation. Translation is off by default because it adds model calls; the monk example enables it.
 - [Population sampling](./docs/guides/population-sampling.md) preserves probability mass and applies cohort eligibility before planning. The travel and Colombia examples use sourced fine-grained age references and opt into exact sampled-age enforcement.
 - All 22 maintained example notebooks have saved Luna executions, including result tables and charts. The examples include the new coupon and Parmigiano Reggiano empirical comparisons. Saved runs are demonstrations, not a uniformly matched benchmark or proof of calibrated human prediction.
 - Read the [sampler guide](./docs/guides/action-sampling.md) and [consolidated study](./studies/luna-migration.md) for the contract, adopted fixes and accepted limitations. Adoption is not a claim of universal Mini parity or calibrated human prediction.
 
-**Upgrading from 0.7:** this update changes the default model and action-generation
+**Upgrading from 0.8.1 or earlier:** this update changes the default model and action-generation
 path, not just the model name. Review local `config.ini` overrides: installing the
 package does not replace them. Start a fresh kernel and select a new simulation
 cache path when changing models, reasoning effort or sampling behavior; preserve
@@ -74,6 +74,21 @@ old caches as historical evidence. To use semantic verification, explicitly set
 `ENABLE_QUALITY_CHECKS=True` and select its subchecks. Existing model/API access
 requirements still apply. See the [examples guide](./examples/README.md) for the
 current effort profiles and execution provenance.
+
+Remove `REASONING_MODEL` from local configurations and `use_reasoning_model`
+from `Proposition(...)` calls: evaluations now use `MODEL`. If you passed the
+old Boolean positionally, remove it and pass any `precondition_function` by keyword.
+For Azure deployments with custom names, set `MODEL` to the underlying model ID
+and `AZURE_CHAT_DEPLOYMENT` to the deployment name.
+
+</details>
+
+<details>
+<summary><b>[2026-10-23] 0.8.1: web grounding security</b></summary>
+
+[0.8.1 on `main`](https://github.com/microsoft/TinyTroupe/pull/174) enabled
+hostname and network-address restrictions for webpage grounding by default.
+It still used GPT-5 Mini.
 
 </details>
 
@@ -1037,8 +1052,9 @@ Models used by default:
 - `EMBEDDING_MODEL=text-embedding-3-small`: For text similarity tasks
 
 `REASONING_EFFORT=medium` is the shared default for `gpt-6-luna`.
-`low`, `high` and `xhigh` remain available through the OpenAI API; the API does
-not accept `max`. Higher effort may increase latency and token usage.
+[OpenAI's Luna model reference](https://developers.openai.com/api/docs/models/gpt-6-luna)
+lists `none`, `low`, `medium`, `high`, `xhigh` and `max`. Higher effort may
+increase latency and token usage; the maintained notebooks use `low` or `medium`.
 `TIMEOUT=1200` gives large reasoning requests a
 20-minute response-read budget per attempt; a response that arrives sooner
 does not wait for that budget. This is not a wall-clock limit for the simulation:
@@ -1047,6 +1063,22 @@ explicitly when a shorter response budget is appropriate.
 The vision model also defaults to the main model unless
 `VISION_MODEL` is set explicitly. When choosing a different model, select a
 reasoning effort supported by its endpoint.
+
+For a custom Azure chat deployment, keep the canonical model ID separate from
+the name Azure routes to. For example, in your local `config.ini`:
+
+```ini
+[OpenAI]
+API_TYPE=azure
+MODEL=gpt-6-luna
+AZURE_CHAT_DEPLOYMENT=research-luna
+REASONING_EFFORT=medium
+```
+
+Omit `AZURE_CHAT_DEPLOYMENT` if the deployment is named `gpt-6-luna`. The
+override applies only to the main chat model (including vision when it uses
+that model), not to a different `VISION_MODEL` or to embeddings.
+
 Historical publication configurations retain their original model selections.
 The library, repository-root and shared examples configurations all use
 `medium`. Ordinary Product Brainstorming, Simple Chat, Interview with Customer
