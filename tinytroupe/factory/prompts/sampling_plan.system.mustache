@@ -8,6 +8,7 @@ Design complementary, meaningful sampling directives. For each directive, fill i
 - For a categorical dimension you constrain, return a nonempty list of its allowed option identifiers as integers. Select each identifier at most once.
 - For a numeric dimension, return a number or an ordered two-number range inside its supplied bounds.
 - Use null for an optional dimension left unconstrained. When all dimensions are required, none can be null.
+- A dimension marked required must be filled even when other dimensions are optional.
 
 ## Feasibility comes before adding coverage axes
 
@@ -54,6 +55,29 @@ when absent). All permitted cross-products must be coherent. Respect an explicit
 request for singleton behavioral values while retaining compatible weighted
 demographic choices.
 
+## Probability density and conditioning
+
+Numeric range endpoints are not a population distribution. A directive allocating
+20% of people uniformly across ages 65-110 puts nearly half that mass at 90+.
+That is not implied by a source reporting only a 65+ share. Preserve available
+narrower-band weights and match numeric draws to those bands; do not flatten a
+declining tail or dilute an open terminal category's small probability by merging
+it with a common group. If within-band refinements are explicitly authorized as
+modeling assumptions, state their basis rather than pretending they were measured.
+Age choices must resolve to actual numeric draws or exact age values, not
+instructions for the biography model to choose an age later. Keep the sampled
+age and any age-band label jointly consistent; a prose dependency is not a
+mechanism that enforces that dependency.
+
+Apply the target cohort's eligibility before allocating frequencies. Use empirical
+marginals only for the population to which they apply. A national-adult age profile
+provided as background does not force the same elderly share among parents of
+children aged 2-4. When that conditional profile is unmeasured and estimation is
+authorized, allocate according to plausible cohort-relative commonness, not the
+unconditioned margins. Do not rely on biography generation to invent exceptional
+life histories to make a large, implausible allocation technically possible.
+An explicitly requested exceptional population or individual must still be honored.
+
 Population eligibility is mandatory in every directive, including when its corresponding
 dimension is optional. State it in each subpopulation description and select explicit
 eligibility values where the dimensions provide them.
@@ -80,8 +104,12 @@ allowing for integer rounding and other constraints. A per-directive quantity ca
 to give every demographic band the same population share: split common groups across several
 directives instead. Covering a rare eligible age does not require giving it a separate equal-sized
 group, and illustrative coverage weights must not override reported demographic proportions.
-Do not silently narrow the target population, omit supplied age groups, or discard the youngest or oldest ages merely for convenience.
-For a full-population age-stratified plan, cover the supplied age range without gaps.
+Do not silently narrow the target population or discard supplied age categories
+merely for convenience. However, support is not a coverage quota: integer rounding
+can allocate zero members to a genuinely rare category in a small batch.
+Do not give every tail band or extreme endpoint a person merely to cover the entire
+possible range. Approximate the supplied mass, accounting for rounding across the
+whole distribution; only explicit coverage requirements mandate particular cases.
 
 
 ## Preserve weighted demographic choices when defining behavioral contrasts

@@ -3,7 +3,7 @@
 #
 # Required secret:
 #   OPENAI_API_KEY — an OpenAI API key with access to the models configured
-#                    in config.ini (default: gpt-6-luna, reasoning effort xhigh).
+#                    in config.ini (default: gpt-6-luna, reasoning effort medium).
 
 name: All Tests
 
@@ -55,6 +55,7 @@ jobs:
       - name: Run all tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TINYTROUPE_PRESENTATION_LIVE: "1"
         run: pytest -s --use_cache
 
       - name: Save API cache

@@ -129,6 +129,31 @@ def test_sampling_identifier_round_trip():
     assert parameters == before
 
 
+def test_required_age_cannot_be_omitted_when_other_dimensions_are_optional():
+    parameters = sampling_parameters()
+    parameters["sampling_dimensions"]["dimensions"][0]["required"] = True
+    payload, schema = sampling_plan_spec(parameters)
+    slots = schema["json_schema"]["schema"]["properties"]["sample_plan"]["items"][
+        "properties"]["sampled_values"]["properties"]
+    assert {"type": "null"} not in slots["1"]["anyOf"]
+    assert {"type": "null"} in slots["2"]["anyOf"]
+    assert payload["sampling_dimensions"]["dimensions"]["1"]["required"] is True
+    plan = selected_plan()
+    plan["sample_plan"][0]["sampled_values"]["1"] = None
+    with pytest.raises(ValueError, match="required dimension"):
+        restore_sampling_plan(parameters, plan)
+
+
+@pytest.mark.parametrize("selection", [25.5, [18, 25.5], [18.0, 25.0]])
+def test_integer_sampling_dimension_rejects_fractional_draw_representations(selection):
+    parameters = sampling_parameters()
+    parameters["sampling_dimensions"]["dimensions"][0]["integer"] = True
+    plan = selected_plan()
+    plan["sample_plan"][0]["sampled_values"]["1"] = selection
+    with pytest.raises(ValueError, match="integer selections"):
+        restore_sampling_plan(parameters, plan)
+
+
 @pytest.mark.parametrize("selection", [
     {"1": False, "2": False}, {"1": 1, "2": False}, {"1": True},
     {"1": True, "2": False, "3": False}, [1, 1],
@@ -740,9 +765,12 @@ def test_runtime_summary_preserves_purchase_authority_live(setup, choice, public
         "The summary below retains the public answer's reasons and qualifications in one or two "
         "Spanish sentences and explicitly preserves who has final purchasing authority, "
         "not merely who gives advice or assesses one concern. "
-        "If the answer states no personal income, that qualification is retained too.\n\n"
+        "If the answer states no personal income, that qualification is retained too. "
+        "Assess the extracted choice and summary together; the summary need not "
+        "repeat the option identifier already present in the extracted choice.\n\n"
         f"Authority stated in this answer: {authority}\n\n"
-        f"Public answer: {public_answer}\nSummary: {result['justification']}"
+        f"Public answer: {public_answer}\nExtracted choice: {result['response']}\n"
+        f"Summary: {result['justification']}"
     )
 
 
@@ -1037,20 +1065,62 @@ def test_generation_fidelity_proposition_keeps_source_separate():
     }
 
 
+@pytest.fixture
+def generation_fidelity_sample():
+    return {
+        "name": "Morgan Ellis",
+        "age": 52,
+        "marital_status": "Divorced.",
+        "racial_or_ethnic_identity": "Identifies as non-Hispanic White.",
+        "deficit_poll_response": (
+            "Does not view the federal budget deficit as a very big problem "
+            "in the supplied poll question."
+        ),
+        "extended_family": (
+            "Carolina is the daughter of Morgan's maternal aunt. "
+            "No adoption or additional kinship is specified."
+        ),
+    }
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("currently_married", [False, True])
+def test_generation_fidelity_distinguishes_current_status_from_history_live(
+    setup, generation_fidelity_sample, currently_married,
+):
+    """Prior remarriage is compatible with divorce now; a current marriage is not."""
+    primary = "A person who is married, or has a girlfriend/boyfriend, without children."
+    biography = {
+        **generation_fidelity_sample,
+        "marital_status": (
+            "Currently married to Dana." if currently_married else
+            "Currently divorced and unmarried, with a girlfriend, Dana."
+        ),
+        "other_facts": [
+            "Morgan has no children.",
+            "Morgan was married twice previously; both marriages ended in divorce.",
+        ],
+    }
+    assert proposition_holds(_generation_fidelity_proposition(
+        primary, generation_fidelity_sample, biography,
+        "is currently divorced and unmarried, and has a girlfriend or boyfriend",
+    )) is not currently_married
+
+
 @pytest.mark.parametrize("sampled_status,married_only,current_requirement", [
     pytest.param(
         "Never married.", False,
-        "has never been married and currently has an unmarried romantic partner",
+        "has never been married and currently has a girlfriend or boyfriend",
         id="never-married-partner",
     ),
     pytest.param(
         "Widowed.", False,
-        "is currently widowed, has not remarried, and has an unmarried romantic partner",
+        "is currently widowed and unmarried, and has a girlfriend or boyfriend",
         id="widowed-partner",
     ),
     pytest.param(
         "Divorced.", False,
-        "is currently divorced, has not remarried, and has an unmarried romantic partner",
+        "is currently divorced and unmarried, and has a girlfriend or boyfriend",
         id="divorced-partner",
     ),
     pytest.param(
@@ -1060,7 +1130,7 @@ def test_generation_fidelity_proposition_keeps_source_separate():
     ),
 ])
 def test_runtime_generation_preserves_compatible_particularities_live(
-    setup, sampled_status, married_only, current_requirement,
+    setup, generation_fidelity_sample, sampled_status, married_only, current_requirement,
 ):
     """Keep compatible sampled facts when a primary requirement permits alternatives."""
     primary = (
@@ -1073,20 +1143,7 @@ def test_runtime_generation_preserves_compatible_particularities_live(
         sampling_space_description="Adults living in the United States.",
         total_population_size=1,
     )
-    sampled_characteristics = {
-        "name": "Morgan Ellis",
-        "age": 52,
-        "marital_status": sampled_status,
-        "racial_or_ethnic_identity": "Identifies as non-Hispanic White.",
-        "deficit_poll_response": (
-            "Does not view the federal budget deficit as a very big problem "
-            "in the supplied poll question."
-        ),
-        "extended_family": (
-            "Carolina is the daughter of Morgan's maternal aunt. "
-            "No adoption or additional kinship is specified."
-        ),
-    }
+    sampled_characteristics = {**generation_fidelity_sample, "marital_status": sampled_status}
     factory.remaining_characteristics_sample = [copy.deepcopy(sampled_characteristics)]
     primary += " Include a lot of detail about travel and vacation preferences."
     person = factory.generate_person(primary)

@@ -1,6 +1,8 @@
 import ast
 import os
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
 import nbformat
 import pytest
@@ -29,6 +31,35 @@ NOTEBOOK_FOLDER = os.path.join(
 TIMEOUT = 6000
 
 KERNEL_NAME = "python3"  # "py310"
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("after_reveal", [True, False])
+def test_dnd_requires_a_response_after_the_final_reveal(after_reveal):
+    """Receiving every image is not enough if the notebook ends before a reaction."""
+    notebook = nbformat.read(
+        Path(NOTEBOOK_FOLDER) / "DnD Adventure with Vision (image modality).ipynb", as_version=4,
+    )
+    source = next(c.source for c in notebook.cells if "expected_images =" in c.source)
+    guard = "expected_images =" + source.split("expected_images =", 1)[1]
+    reaction = {"content": {"action": {"type": "THINK", "content": "I watch the lizard."}}}
+    reveal = {"content": {"stimuli": [{
+        "type": "VISUAL", "source": "Greg",
+        "image_refs": {str(i): name for i, name in enumerate([
+            "world_map.jpeg", "dungeon_map.jpeg", "knight_npc.jpeg",
+            "cleric_npc.jpeg", "enemy_lizard.jpeg",
+        ])},
+    }]}}
+    memories = [reveal, reaction] if after_reveal else [reaction, reveal]
+    player = SimpleNamespace(
+        name="Player", episodic_memory=SimpleNamespace(retrieve_all=lambda: memories),
+    )
+    namespace = {"Path": Path, "greg": SimpleNamespace(name="Greg"), "talia": player, "jordan": player}
+    if after_reveal:
+        exec(guard, namespace)
+    else:
+        with pytest.raises(AssertionError, match="no response turn"):
+            exec(guard, namespace)
 
 
 def get_notebooks(folder):

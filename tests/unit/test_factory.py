@@ -29,6 +29,94 @@ def complete_generated_specification():
 
 
 @pytest.mark.core
+@pytest.mark.parametrize("sampled_age", [25, "25"])
+@pytest.mark.parametrize("wrong_age", [27, "25", 25.0])
+def test_age_locked_generation_repairs_drift_before_registration(
+    setup, monkeypatch, complete_generated_specification, sampled_age, wrong_age,
+):
+    """Preserve a compiled numeric or categorical age draw, not a nearby plausible age."""
+    factory = TinyPersonFactory(total_population_size=1, enforce_sampled_age=True)
+    sample = {"name": "Age Fidelity Respondent", "age": sampled_age}
+    factory.remaining_characteristics_sample = [sample.copy()]
+    calls = []
+
+    def generate(messages, temperature):
+        calls.append(copy.deepcopy(messages))
+        assert sample["name"] not in TinyPerson.all_agents
+        return {"content": json.dumps({
+            **complete_generated_specification, "name": sample["name"],
+            "age": wrong_age if len(calls) == 1 else 25,
+        })}
+
+    monkeypatch.setattr(factory, "_aux_model_call", generate)
+    monkeypatch.setattr(TinyPerson, "minibio", lambda self: self.name)
+    person = factory.generate_person(attempts=2)
+    assert person.get("age") == 25 and type(person.get("age")) is int
+    assert "Sampled age must remain exactly 25" in calls[1][-1]["content"]
+    assert factory.generated_names == [sample["name"]]
+
+
+@pytest.mark.core
+def test_age_locked_exhaustion_restores_the_same_draw(
+    setup, monkeypatch, complete_generated_specification,
+):
+    factory = TinyPersonFactory(total_population_size=1, enforce_sampled_age=True)
+    sample = {"name": "Unchanged Draw", "age": "25"}
+    factory.remaining_characteristics_sample = [sample.copy()]
+    monkeypatch.setattr(factory, "_aux_model_call", lambda **kwargs: {"content": json.dumps({
+        **complete_generated_specification, "name": sample["name"], "age": 27,
+    })})
+    with pytest.raises(RuntimeError, match="after 2 attempts"):
+        factory.generate_person(attempts=2)
+    assert factory.remaining_characteristics_sample == [sample]
+    assert sample["name"] not in TinyPerson.all_agents
+
+
+@pytest.mark.core
+def test_age_locked_planning_requires_age_but_not_every_dimension(setup, monkeypatch):
+    factory = TinyPersonFactory(
+        sampling_space_description="Adults in a reading group.",
+        total_population_size=2, enforce_sampled_age=True,
+    )
+    seen = []
+    compiled_dimensions = {"dimensions": [
+        {"name": "age", "range": [20, 30]},
+        {"name": "interest", "values": ["Fiction", "Nonfiction"]},
+    ]}
+    original_dimensions = copy.deepcopy(compiled_dimensions)
+
+    def dimensions(sampling_space_description):
+        assert "dimension named age" in sampling_space_description or "named age" in sampling_space_description
+        return compiled_dimensions
+
+    def plan(**kwargs):
+        seen.append(kwargs)
+        return {"sample_plan": [{
+            "quantity": 2, "sampled_values": {"age": [20, 30]},
+            "subpopulation_description": "Adults in a reading group.",
+        }]}
+
+    monkeypatch.setattr(factory, "_compute_sampling_dimensions", dimensions)
+    monkeypatch.setattr(factory, "_compute_sample_plan", plan)
+    monkeypatch.setattr(factory, "_generate_name_for_sample",
+                        lambda sample_characteristics, already_generated_names: f"Reader {len(already_generated_names)}")
+    factory.initialize_sampling_plan()
+    assert compiled_dimensions == original_dimensions
+    assert seen[0]["sampling_dimensions"]["dimensions"][0]["required"] is True
+    assert seen[0]["sampling_dimensions"]["dimensions"][0]["integer"] is True
+    assert "required" not in seen[0]["sampling_dimensions"]["dimensions"][1]
+    assert seen[0]["enforce_usage_of_all_dimensions"] is False
+    assert all(20 <= sample["age"] <= 30 for sample in factory.remaining_characteristics_sample)
+
+
+@pytest.mark.core
+def test_age_lock_cannot_silently_ignore_an_unplanned_population(setup):
+    factory = TinyPersonFactory(enforce_sampled_age=True)
+    with pytest.raises(ValueError, match="requires a planned population"):
+        factory.generate_person("An adult respondent.")
+
+
+@pytest.mark.core
 @pytest.mark.parametrize("invalid", [None, "Not applicable", {"status": "No adult beliefs"}, [{"nested": []}]])
 def test_generation_retries_invalid_beliefs_before_registration(
     setup, monkeypatch, invalid, complete_generated_specification

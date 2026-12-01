@@ -56,13 +56,24 @@ We are releasing *TinyTroupe* at a relatively early stage, with considerable wor
 ## LATEST NEWS
 
 <details open>
-<summary><b>[2026-11-18] GPT-6 Luna defaults and external action sampling</b></summary>
+<summary><b>Upcoming 0.8.1: GPT-6 Luna, external action sampling and translated presentation</b></summary>
 
 - GPT-6 Luna is the default model for generation, evaluation and analysis, with `medium` reasoning effort; selected straightforward notebooks explicitly use `low`.
 - TinyPerson separates private behavioral probabilities, external sampling and ordinary action realization.
 - Optional action verification includes distribution, turn and sampled-choice checks; structural validation always runs. Bounded repairs preserve the selected choice and fail explicitly on exhaustion.
-- Active examples are prepared for manual Luna execution with cleared historical outputs; they have not been rerun as part of this cleanup.
+- Optional [presentation pipelines](./docs/guides/presentation.md) translate displayed agent speech and thoughts without changing simulation inputs, memory or evaluation. Translation is off by default because it adds model calls; the monk example enables it.
+- [Population sampling](./docs/guides/population-sampling.md) preserves probability mass and applies cohort eligibility before planning. The travel and Colombia examples use sourced fine-grained age references and opt into exact sampled-age enforcement.
+- All 22 maintained example notebooks have saved Luna executions, including result tables and charts. The examples include the new coupon and Parmigiano Reggiano empirical comparisons. Saved runs are demonstrations, not a uniformly matched benchmark or proof of calibrated human prediction.
 - Read the [sampler guide](./docs/guides/action-sampling.md) and [consolidated study](./studies/luna-migration.md) for the contract, adopted fixes and accepted limitations. Adoption is not a claim of universal Mini parity or calibrated human prediction.
+
+**Upgrading from 0.7:** this update changes the default model and action-generation
+path, not just the model name. Review local `config.ini` overrides: installing the
+package does not replace them. Start a fresh kernel and select a new simulation
+cache path when changing models, reasoning effort or sampling behavior; preserve
+old caches as historical evidence. To use semantic verification, explicitly set
+`ENABLE_QUALITY_CHECKS=True` and select its subchecks. Existing model/API access
+requirements still apply. See the [examples guide](./examples/README.md) for the
+current effort profiles and execution provenance.
 
 </details>
 
@@ -504,6 +515,13 @@ constructs people from supplied population requirements and sampled traits;
 already-defined person. Neither mechanism guarantees empirical calibration.
 The [Luna study](./studies/luna-migration.md) records the findings and known
 limitations without mixing experimental history into this API reference.
+
+Put cohort eligibility into the factory's sampling description **before planning**.
+Adding “parent of young children” only to `generate_people(agent_particularities=...)`
+does not recondition an already drawn national-adult age distribution.
+Numeric intervals are uniform draws, not merely possible-value bounds: use
+weighted, appropriately narrow strata for skewed variables and preserve the
+small mass of rare tails. See the [population-sampling guide](./docs/guides/population-sampling.md).
 
 ```python
 from tinytroupe.factory import TinyPersonFactory

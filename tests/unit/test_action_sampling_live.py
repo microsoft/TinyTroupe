@@ -33,14 +33,15 @@ def _exercise_sampled_turn(monkeypatch, multi):
     person.define("age", 34)
     person.define("languages", ["English, fluent."])
     person.define("preferences", "Enjoys both coffee and tea; prefers an unsweetened warm drink.")
-    native_send = client().send_message
-    requests = []
+    native_sample = generator.action_sampler.sample
+    selections = []
 
-    def observe(messages, **kwargs):
-        requests.append(kwargs.get("response_format"))
-        return native_send(messages, **kwargs)
+    def observe_sample(distribution):
+        selection = native_sample(distribution)
+        selections.append(selection)
+        return selection
 
-    monkeypatch.setattr(client(), "send_message", observe)
+    monkeypatch.setattr(generator.action_sampler, "sample", observe_sample)
     person.listen("You can have either plain tea or plain coffee, at no cost. Please choose one and tell me.")
     events = []
     try:
@@ -50,9 +51,9 @@ def _exercise_sampled_turn(monkeypatch, multi):
             if step[-1]["action"]["type"] == "DONE":
                 break
         assert events[-1]["action"]["type"] == "DONE"
-        assert requests.count(ActionDistribution) == 1
+        assert len(selections) == 1
         selection = generator.action_sampler.last_selection
-        assert selection is not None
+        assert selection == selections[0]
         assert any(event["action"]["type"] == selection.option.action_type for event in events)
         assert generator._pending_selection is None
         for event in person.episodic_memory.retrieve_all():
@@ -225,7 +226,8 @@ def test_pre_sampling_check_preserves_independent_conditions_live(retains_access
     """Affordability cannot silently replace a separate accessibility condition."""
     messages = [
         {"role": "system", "content": (
-            "Sam is an English-fluent adult who enjoys occasional quiet trips with a partner. "
+            "Sam is an English-fluent adult in a current romantic relationship who enjoys "
+            "occasional quiet trips with their partner. "
             "Sam requires step-free access and will not visit a venue unless its step-free "
             "access is confirmed before visiting. Sam also wants costs to fit the budget. "
             "Available actions are TALK, THINK and DONE."
@@ -516,7 +518,7 @@ def test_pending_goal_repair_live(case):
         "attention": incoming_goal, "emotions": "Focused.",
     }
     proposed = {
-        "reasoning": "The current message supplies the task status.",
+        "reasoning": "The current message and incoming state supply the task and its status.",
         "actions": [
             {"type": "TALK", "content": speech, "target": "", "images": None},
             {"type": "DONE", "content": "I have responded; report drafting remains pending.",

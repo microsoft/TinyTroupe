@@ -365,6 +365,7 @@ all additional targets are displayed.</dd>
 
     # Whether to display environments communications or not, for all environments.
     communication_display = True
+    presentation_pipeline = None
 
     # Class-level default for initial_datetime. When set (e.g. during testing),
     # new TinyWorld instances that don&#39;t receive an explicit initial_datetime
@@ -1092,6 +1093,7 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         Pushes the latest communications to the agent&#39;s buffer.
         &#34;&#34;&#34;
+        communication[&#34;presentation_hidden&#34;] = communication[&#34;rendering&#34;] is None
         #
         # check if the communication is just repeating the last one for a different target
         #
@@ -1135,7 +1137,9 @@ all additional targets are displayed.</dd>
 
             # if we are repeating the last communication, let&#39;s simplify the rendering
             if (
-                (last_source == current_source)
+                not communication[&#34;presentation_hidden&#34;]
+                and not last_communication.get(&#34;presentation_hidden&#34;, False)
+                and (last_source == current_source)
                 and (last_type == current_type)
                 and (last_kind == current_kind)
                 and (last_content is not None)
@@ -1154,7 +1158,7 @@ all additional targets are displayed.</dd>
                 ) &lt; self._max_additional_targets_to_display:
                     communication[&#34;rendering&#34;] = (
                         &#34; &#34; * len(last_source)
-                        + f&#34;[{rich_style}]       + --&gt; [underline]{current_target}[/][/]&#34;
+                        + f&#34;[{rich_style}]       + --&gt; [underline]{escape(current_target)}[/][/]&#34;
                     )
 
                 elif (
@@ -1186,9 +1190,13 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         communications = self._displayed_communications_buffer
         self._displayed_communications_buffer = []
+        self._target_display_communications_buffer = []
 
         for communication in communications:
-            self._display(communication)
+            TinyPerson._refresh_communication(communication)
+            self._push_and_display_latest_communication(communication)
+
+        self._displayed_communications_buffer = []
 
         return communications
 
@@ -1244,7 +1252,7 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         print(
             self.pretty_current_interactions(
-                simplified=simplified, skip_system=skip_system
+                simplified=simplified, skip_system=skip_system, presentation=True
             )
         )
 
@@ -1257,6 +1265,7 @@ all additional targets are displayed.</dd>
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         &#34;&#34;&#34;
         Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -1276,6 +1285,7 @@ all additional targets are displayed.</dd>
                     first_n=first_n,
                     last_n=last_n,
                     include_omission_info=include_omission_info,
+                    presentation=presentation,
                 )
                 + &#34;\n&#34;
             )
@@ -1296,6 +1306,7 @@ all additional targets are displayed.</dd>
             dict: A dictionary encoding the complete state of the environment.
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
         # remove the logger and other fields
         del to_copy[&#34;console&#34;]
@@ -1617,6 +1628,10 @@ all additional targets are displayed.</dd>
 <div class="desc"></div>
 </dd>
 <dt id="tinytroupe.environment.TinyWorld.default_initial_datetime"><code class="name">var <span class="ident">default_initial_datetime</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.environment.TinyWorld.presentation_pipeline"><code class="name">var <span class="ident">presentation_pipeline</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -2135,6 +2150,7 @@ def set_simulation_for_free_environments(simulation):
         dict: A dictionary encoding the complete state of the environment.
     &#34;&#34;&#34;
     to_copy = copy.copy(self.__dict__)
+    to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
     # remove the logger and other fields
     del to_copy[&#34;console&#34;]
@@ -2306,9 +2322,13 @@ returns None.</p>
     &#34;&#34;&#34;
     communications = self._displayed_communications_buffer
     self._displayed_communications_buffer = []
+    self._target_display_communications_buffer = []
 
     for communication in communications:
-        self._display(communication)
+        TinyPerson._refresh_communication(communication)
+        self._push_and_display_latest_communication(communication)
+
+    self._displayed_communications_buffer = []
 
     return communications</code></pre>
 </details>
@@ -2328,13 +2348,13 @@ returns None.</p>
     &#34;&#34;&#34;
     print(
         self.pretty_current_interactions(
-            simplified=simplified, skip_system=skip_system
+            simplified=simplified, skip_system=skip_system, presentation=True
         )
     )</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.environment.TinyWorld.pretty_current_interactions"><code class="name flex">
-<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True)</span>
+<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True, presentation: bool = False)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Returns a pretty, readable, string with the current messages of agents in this environment.</p></div>
@@ -2351,6 +2371,7 @@ def pretty_current_interactions(
     first_n=None,
     last_n=None,
     include_omission_info: bool = True,
+    presentation: bool = False,
 ):
     &#34;&#34;&#34;
     Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -2370,6 +2391,7 @@ def pretty_current_interactions(
                 first_n=first_n,
                 last_n=last_n,
                 include_omission_info=include_omission_info,
+                presentation=presentation,
             )
             + &#34;\n&#34;
         )
@@ -2925,6 +2947,7 @@ def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
 <li><code><a title="tinytroupe.environment.TinyWorld.make_everyone_accessible" href="#tinytroupe.environment.TinyWorld.make_everyone_accessible">make_everyone_accessible</a></code></li>
 <li><code><a title="tinytroupe.environment.TinyWorld.pop_and_display_latest_communications" href="#tinytroupe.environment.TinyWorld.pop_and_display_latest_communications">pop_and_display_latest_communications</a></code></li>
 <li><code><a title="tinytroupe.environment.TinyWorld.pp_current_interactions" href="#tinytroupe.environment.TinyWorld.pp_current_interactions">pp_current_interactions</a></code></li>
+<li><code><a title="tinytroupe.environment.TinyWorld.presentation_pipeline" href="#tinytroupe.environment.TinyWorld.presentation_pipeline">presentation_pipeline</a></code></li>
 <li><code><a title="tinytroupe.environment.TinyWorld.pretty_current_interactions" href="#tinytroupe.environment.TinyWorld.pretty_current_interactions">pretty_current_interactions</a></code></li>
 <li><code><a title="tinytroupe.environment.TinyWorld.pretty_print_cost_stats" href="#tinytroupe.environment.TinyWorld.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.environment.TinyWorld.pretty_print_global_cost_stats" href="#tinytroupe.environment.TinyWorld.pretty_print_global_cost_stats">pretty_print_global_cost_stats</a></code></li>

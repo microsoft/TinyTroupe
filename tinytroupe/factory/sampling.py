@@ -30,15 +30,24 @@ def sampling_plan_spec(parameters):
     properties, indexed = {}, {}
     for i, dimension in enumerate(dimensions, 1):
         key = str(i)
+        if type(dimension.get("required", False)) is not bool:
+            raise ValueError("A dimension's required flag must be a boolean.")
+        if type(dimension.get("integer", False)) is not bool:
+            raise ValueError("A dimension's integer flag must be a boolean.")
         if ("range" in dimension) == ("values" in dimension):
             raise ValueError("Each dimension requires either a range or categorical values.")
+        if dimension.get("integer", False) and "range" not in dimension:
+            raise ValueError("The integer flag requires a numeric range dimension.")
         if "range" in dimension:
             bounds = dimension["range"]
             if (not isinstance(bounds, list) or len(bounds) != 2
                     or any(type(v) not in (int, float) or not math.isfinite(v) for v in bounds)
                     or bounds[0] > bounds[1]):
                 raise ValueError("Numeric dimensions require ordered finite bounds.")
-            scalar = {"type": "number", "minimum": bounds[0], "maximum": bounds[1]}
+            if dimension.get("integer", False) and any(type(v) is not int for v in bounds):
+                raise ValueError("Integer dimensions require integer bounds.")
+            scalar = {"type": "integer" if dimension.get("integer", False) else "number",
+                      "minimum": bounds[0], "maximum": bounds[1]}
             variants = [scalar, {"type": "array", "items": scalar, "minItems": 2, "maxItems": 2}]
             indexed[key] = copy.deepcopy(dimension)
         else:
@@ -56,8 +65,10 @@ def sampling_plan_spec(parameters):
                 indexed[key]["supplied_option_weights"] = {
                     str(j): weight for j, weight in enumerate(values.values(), 1)
                 }
-        if not parameters["enforce_usage_of_all_dimensions"]:
+        if not parameters["enforce_usage_of_all_dimensions"] and not dimension.get("required", False):
             variants.append({"type": "null"})
+        if dimension.get("required", False):
+            indexed[key]["required"] = True
         properties[key] = {"anyOf": variants}
     quantity = {"type": "integer", "minimum": 1}
     if cap is not None:
@@ -114,12 +125,14 @@ def restore_sampling_plan(parameters, value):
         for i, dimension in enumerate(dimensions, 1):
             selection = selected[str(i)]
             if selection is None:
-                if parameters["enforce_usage_of_all_dimensions"]:
+                if parameters["enforce_usage_of_all_dimensions"] or dimension.get("required", False):
                     raise ValueError("A required dimension cannot be unconstrained.")
                 continue
             if "range" in dimension:
                 values = selection if isinstance(selection, list) else [selection]
                 low, high = dimension["range"]
+                if dimension.get("integer", False) and any(type(v) is not int for v in values):
+                    raise ValueError("Integer dimensions require integer selections.")
                 if (len(values) not in (1, 2)
                         or any(type(v) not in (int, float) or not math.isfinite(v)
                                or not low <= v <= high for v in values)

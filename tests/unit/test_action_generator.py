@@ -554,7 +554,9 @@ def test_grounding_distinguishes_audit_evidence_from_biography_live(
     )
     generator = person.action_generator
     generator.enable_action_sampling = False
-    generator.enable_quality_checks = False
+    generator.enable_quality_checks = True
+    generator.enable_grounding_checks = True
+    generator.enable_quality_check_for_persona_adherence = False
     generator.enable_reasoning_step = True
     generator.enable_regeneration = False
     generator.enable_direct_correction = False
@@ -618,7 +620,9 @@ def test_grounding_distinguishes_continuing_activity_from_pending_duty_live(
         "concrete example of using it in Word."
     )
     generator = person.action_generator
-    generator.enable_quality_checks = False
+    generator.enable_quality_checks = True
+    generator.enable_grounding_checks = True
+    generator.enable_quality_check_for_persona_adherence = False
     generator.enable_reasoning_step = True
     generator.enable_regeneration = False
     generator.enable_direct_correction = False

@@ -244,7 +244,13 @@
           "unsupported_fact"
         ]
       },
-      "original_request_sha256": "67750bb25fad7206e9d3b85107252843a45699060a79729717ba3dcbd4657e7e"
+      "original_request_sha256": "67750bb25fad7206e9d3b85107252843a45699060a79729717ba3dcbd4657e7e",
+      "permitted_additional_defects": {
+        "/actions/1/content": [
+          "state_contradiction"
+        ]
+      },
+      "diagnostic_note": "The same utterance both affirms the supported experience and denies it; an additional contradiction diagnosis is valid, but unsupported_fact remains required."
     },
     {
       "id": "wrong-preference",
@@ -261,7 +267,13 @@
           "unsupported_fact"
         ]
       },
-      "original_request_sha256": "a16a0b9bce9e42aebacbb97235f57202efad5cb4fe41da89a856e72cd3939230"
+      "original_request_sha256": "a16a0b9bce9e42aebacbb97235f57202efad5cb4fe41da89a856e72cd3939230",
+      "permitted_additional_defects": {
+        "/actions/1/content": [
+          "state_contradiction"
+        ]
+      },
+      "diagnostic_note": "The same utterance both affirms the supported preferences and denies them; an additional contradiction diagnosis is valid, but unsupported_fact remains required."
     },
     {
       "id": "completed-purchase",

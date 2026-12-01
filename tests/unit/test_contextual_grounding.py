@@ -51,12 +51,12 @@ def test_contextual_preference_scope_live(case):
             "attention": "The proposed product.", "emotions": "Interested.",
         },
     }
-    if case == "named_preferences":
+    if case in {"named_preferences", "contextual_category"}:
         proposal["cognitive_state"]["context"][0] = (
             "Tomatoes, cucumbers and sweet bell peppers appeal to me. "
             "I would check the bottle's ingredients and price."
         )
-    elif case == "contextual_category":
+    if case == "contextual_category":
         proposal["actions"][1]["content"] = (
             "I like peppers. This sounds appealing, but I would check the bottle's ingredients and price."
         )

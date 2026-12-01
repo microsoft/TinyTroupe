@@ -8,10 +8,12 @@ The library and repository-root defaults also use `medium`.
 Vision inherits the main model; embeddings remain `text-embedding-3-small`.
 The separate `ollama/` examples retain their explicit provider-specific purpose.
 
-**Prepared, not rerun by consolidation:** active notebooks were originally
-cleared for manual execution. Subsequent user-run outputs are preserved and
-may describe older settings. Historical outputs were preserved in the local
-study archive before the original clearing.
+**Saved execution status (November 26, 2026):** all 22 maintained top-level
+notebooks contain executed cells and Luna outputs, with no saved error outputs.
+Results, tables and charts are saved in the notebooks themselves. These runs
+were completed across several revisions, not as one frozen-version benchmark;
+inspect each notebook's settings and execution notes before comparing results.
+Historical outputs from before the migration remain preserved separately.
 
 ## Reasoning-effort profiles
 
@@ -80,14 +82,45 @@ to the monk before validation. Only displayed speech and thoughts are translated
 the evaluator still receives the original speech. Translation is otherwise off.
 Set the translator's `show_original=True` to show both languages. See the
 [presentation guide](../docs/guides/presentation.md) for composition, costs,
-filtering, and failure handling. Existing saved outputs are historical; rerun
-the monk cells to exercise the new view.
+filtering, and failure handling. The saved notebook was rerun with this pipeline.
+If the monk already answers in English, no translation label is added; a native
+language response displays its detected source language beside the translation.
 
 ## Maintained example versions
 
 Keep notebooks in the root of `examples/` saved with their executed outputs,
 including result tables and charts. Supporting data and caches belong under
 `outputs/`; they are not a substitute for visible results in the example itself.
+
+The travel-product and Colombian ecommerce studies now restrict respondents to
+adults aged 18 or older who participate in the relevant purchasing decisions.
+Their notebook-local age references now use fine-grained 2025 counts from the
+US Census Bureau and DANE, with sources and derivations recorded in
+[`usa_age_2025.json`](information/populations/usa_age_2025.json) and
+[`colombia_age_2025.json`](information/populations/colombia_age_2025.json).
+These preserve the declining older-age tail instead of treating 65+ as a
+uniform 65-100 or 65-110 interval. The terminal 100+ category retains its small
+source probability; it is not a mandatory member of every small sample.
+All-age medians and totals are omitted; the older shared national
+reference files remain unchanged. Eligibility appears in
+both planning and individual-generation briefings, and invalid generated ages
+stop execution rather than being dropped or silently increased.
+Both factories also enable `enforce_sampled_age`: a biography must preserve its
+exact compiled age, not merely return another eligible adult age.
+Travel cohort requirements are supplied to each factory before dimensions and
+plans are created, not only to biography generation afterward. National adult
+age weights are background, not mandatory margins for parents of toddlers or
+other relationship cohorts; unknown conditional frequencies remain modeled
+assumptions. The studies use new `*age2025.cache.json` / `*-edad2025.cache.json`
+cache names so earlier populations and priors cannot be replayed.
+See the [population-sampling guide](../docs/guides/population-sampling.md) for
+distribution semantics and interpretation limits.
+
+Use **AI-enabled Children Story Telling Market Research 2** for the maintained
+storytelling study; its unnumbered predecessor remains in `archive/` for history.
+For synthetic data, use **Synthetic Data Generation 1** or
+**Synthetic Data Generation 2 (tool usage)**. The redundant unnumbered copy was
+removed because its code and Markdown duplicated version 1.
 
 ## Coupon study
 

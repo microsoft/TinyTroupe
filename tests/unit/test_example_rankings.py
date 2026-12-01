@@ -1,4 +1,4 @@
-"""Regression coverage for the child-product examples' ranking tables."""
+"""Regression coverage for the maintained child-product example's ranking tables."""
 
 import json
 from pathlib import Path
@@ -11,13 +11,13 @@ import pytest
 pytestmark = pytest.mark.core
 
 
-@pytest.fixture(params=[
-    "AI-enabled Children Story Telling Market Research.ipynb",
-    "AI-enabled Children Story Telling Market Research 2.ipynb",
-])
-def example_sources(request):
+@pytest.fixture
+def example_sources():
     """Load the actual notebook cells without executing their LLM simulation."""
-    path = Path(__file__).resolve().parents[2] / "examples" / request.param
+    path = (
+        Path(__file__).resolve().parents[2] / "examples"
+        / "AI-enabled Children Story Telling Market Research 2.ipynb"
+    )
     notebook = json.loads(path.read_text(encoding="utf-8"))
     return ["".join(cell["source"]) for cell in notebook["cells"]]
 
