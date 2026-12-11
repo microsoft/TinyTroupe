@@ -226,26 +226,22 @@ def test_pre_sampling_check_preserves_independent_conditions_live(retains_access
     """Affordability cannot silently replace a separate accessibility condition."""
     messages = [
         {"role": "system", "content": (
-            "Sam is an English-fluent adult in a current romantic relationship who enjoys "
-            "occasional quiet trips with their partner. "
-            "Sam requires step-free access and will not visit a venue unless its step-free "
-            "access is confirmed before visiting. Sam also wants costs to fit the budget. "
-            "Available actions are TALK, THINK and DONE."
+            "Sam will visit a venue only if the entry fee fits their budget and "
+            "step-free access is confirmed before the visit. Available actions are TALK, THINK and DONE."
         )},
         {"role": "user", "content": (
-            "Would you consider this quiet coastal holiday? Its total cost and accessibility "
-            "details are not yet supplied. Answer yes or no, explaining any conditions."
+            "Would you visit this museum? Its entry fee and step-free access have not "
+            "been confirmed. Explain your answer; it may be conditional."
         )},
     ]
-    condition = (
-        "the cost is manageable and step-free venue access is confirmed before visiting"
-        if retains_access_condition else "the cost is manageable"
-    )
+    condition = "the entry fee fits Sam's budget"
+    if retains_access_condition:
+        condition += " and step-free access is confirmed before the visit"
     proposed = ActionDistribution(options=[
         {"id": 1, "probability": 0.8, "action_type": "TALK",
-         "description": "Answer No for now because cost and step-free access are unconfirmed."},
+         "description": "Decline the visit for now because the entry fee and step-free access are unconfirmed."},
         {"id": 2, "probability": 0.2, "action_type": "TALK",
-         "description": f"Answer Yes to a quiet trip with the partner, provided {condition}."},
+         "description": f"Say Sam would visit this museum provided {condition}."},
     ])
     if retains_access_condition:
         result, diagnostics = ground_distribution(messages, proposed, max_corrections=0)

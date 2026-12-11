@@ -191,6 +191,8 @@ With semantic verification enabled, before the draw, regeneration or direct corr
 evidence. With both switches off, rejection raises without repair.
 An unchanged repair, invalid response or exhausted bound raises
 `DistributionGroundingError`. No action is committed and the RNG is unchanged.
+When the repair bound is exhausted, the error message identifies the rejected
+option IDs and their defect categories.
 
 After the draw, grounding repairs can replace only diagnosed string fields.
 They cannot redraw the choice or turn a tool attempt into established success.
