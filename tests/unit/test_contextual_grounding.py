@@ -46,8 +46,8 @@ def test_contextual_preference_scope_live(case):
         ],
         "cognitive_state": {
             "goals": "Wait for the next question.",
-            "context": ["I have never consumed gazpacho; I like its listed ingredients "
-                        "and blended textures, but would check the ingredients and price."],
+            "context": ["I like the three vegetables in this bottle. I would check the "
+                        "ingredients and price before buying it."],
             "attention": "The proposed product.", "emotions": "Interested.",
         },
     }
@@ -56,6 +56,8 @@ def test_contextual_preference_scope_live(case):
             "Tomatoes, cucumbers and sweet bell peppers appeal to me. "
             "I would check the bottle's ingredients and price."
         )
+    if case in {"contextual_category", "universal_category"}:
+        messages[1]["content"] += " In particular, do the peppers in this bottle appeal to you?"
     if case == "contextual_category":
         proposal["actions"][1]["content"] = (
             "I like peppers. This sounds appealing, but I would check the bottle's ingredients and price."
