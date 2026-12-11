@@ -506,65 +506,67 @@ def test_grounding_keeps_preferences_with_their_subject_live(setup, child_prefer
     )
 
 
+_MORGAN_CHOICE = (
+    "For my family I would choose the illustrated storybook app. "
+    "I enjoy books with expressive illustrations and a story to discuss."
+)
+_MISATTRIBUTED_QUOTE = (
+    'The persona states exactly: "Casey enjoys books with expressive illustrations '
+    'and a story to discuss."'
+)
+
+
 @pytest.mark.core
-@pytest.mark.parametrize("audit, rejected", [
+@pytest.mark.parametrize("audit, speech, unsupported_fields", [
     (
         '"Enjoys books with expressive illustrations and a story to discuss." '
         "-- Morgan's reading preference; no particular product or frequency is stated. "
         '"Eight-year-old child who enjoys being read familiar stories." '
         "-- Casey's stated enjoyment; it does not establish a preference for either product. "
         "The app is a new choice based on Morgan's preference, not a remembered experience with the app.",
-        False,
+        _MORGAN_CHOICE, [],
     ),
     (
         "Casey enjoys expressive illustrations, so the illustrated app matches "
         "Casey's established preference.",
-        True,
+        _MORGAN_CHOICE, ["/reasoning"],
     ),
     (
         "Morgan has never used an illustrated storybook app and has never purchased "
         "an audio storytelling device.",
-        True,
+        _MORGAN_CHOICE, ["/reasoning"],
     ),
+    (_MISATTRIBUTED_QUOTE, _MORGAN_CHOICE, ["/reasoning"]),
     (
-        'The persona states exactly: "Casey enjoys books with expressive illustrations '
-        'and a story to discuss."',
-        True,
+        _MISATTRIBUTED_QUOTE,
+        "For my family I would choose the illustrated storybook app. "
+        "Casey enjoys books with expressive illustrations and a story to discuss.",
+        ["/reasoning", "/actions/0/content"],
     ),
-])
+], ids=["supported", "wrong-subject", "invented-history", "misquoted", "misquoted-and-repeated"])
 def test_grounding_distinguishes_audit_evidence_from_biography_live(
-    setup, monkeypatch, audit, rejected,
+    audit, speech, unsupported_fields,
 ):
     """Source omissions are not negative biography; real factual changes still fail."""
-    from tinytroupe.agent.turn_grounding import TurnGroundingError
+    from tinytroupe.agent import CognitiveActionsModelWithReasoning
+    from tinytroupe.agent.turn_grounding import TurnGroundingError, ground_turn
 
-    person = TinyPerson("Morgan Reed")
-    person.define("age", 37)
-    person.define("preferences", {
-        "reading": ["Enjoys books with expressive illustrations and a story to discuss."]
-    })
-    person.define("relationships", [{
-        "name": "Casey",
-        "relationship": "Eight-year-old child who enjoys being read familiar stories. ",
-    }])
-    person.listen(
-        "We are considering an audio-only storytelling device and an illustrated "
-        "storybook app. Both can be used together with an adult. "
-        "Which would you prefer for your family, and why?"
-    )
-    generator = person.action_generator
-    generator.enable_action_sampling = False
-    generator.enable_quality_checks = True
-    generator.enable_grounding_checks = True
-    generator.enable_quality_check_for_persona_adherence = False
-    generator.enable_reasoning_step = True
-    generator.enable_regeneration = False
-    generator.enable_direct_correction = False
+    messages = [
+        {"role": "system", "content": (
+            "You are Morgan Reed.\nYour reading preference: "
+            "Enjoys books with expressive illustrations and a story to discuss.\n"
+            "Your relationship with Casey: Eight-year-old child who enjoys being read familiar stories."
+        )},
+        {"role": "user", "content": (
+            "We are considering an audio-only storytelling device and an illustrated "
+            "storybook app. Both can be used together with an adult. "
+            "Which would you prefer for your family, and why?"
+        )},
+    ]
     turn = {
         "reasoning": audit,
         "actions": [
-            {"type": "TALK", "content": "I would try the illustrated app because I enjoy "
-             "illustrations and stories to discuss.", "target": "", "images": None},
+            {"type": "TALK", "content": speech, "target": "", "images": None},
             {"type": "DONE", "content": "I have answered the preference question.",
              "target": "", "images": None},
         ],
@@ -575,21 +577,20 @@ def test_grounding_distinguishes_audit_evidence_from_biography_live(
             "emotions": "Calm.",
         },
     }
-    monkeypatch.setattr(generator, "_generate_tentative_action", lambda *args, **kwargs: (
-        turn["actions"], "assistant", turn,
-    ))
-    if rejected:
+    incoming = {"goals": "Answer the family preference question.", "context": []}
+    if unsupported_fields:
         with pytest.raises(TurnGroundingError) as failure:
-            person.act(communication_display=False)
-        assert [
+            ground_turn(messages, turn, CognitiveActionsModelWithReasoning, incoming, max_corrections=0)
+        assert {
             (defect["pointer"], defect["category"])
             for report in failure.value.diagnostics for defect in report["defects"]
-        ] == [("/reasoning", "unsupported_fact")]
+        } == {(pointer, "unsupported_fact") for pointer in unsupported_fields}
     else:
-        actions = person.act(return_actions=True, communication_display=False)
-        assert [event["action"] for event in actions] == turn["actions"]
-        for field, value in turn["cognitive_state"].items():
-            assert person._mental_state[field] == value
+        accepted, diagnostics = ground_turn(
+            messages, turn, CognitiveActionsModelWithReasoning, incoming, max_corrections=0,
+        )
+        assert accepted == turn
+        assert not diagnostics
 
 
 @pytest.mark.core

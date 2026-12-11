@@ -106,9 +106,10 @@ def test_interview_quality_criterion_controls(setup, question, expected):
         "for a director position. The CEO alone decides the appointment. Alex is "
         "ambitious, competitive and organized, and wants more time for family."
     )
-    assert proposition_holds(
-        interview_quality_criterion(biography) + "BEHAVIORAL QUESTIONS:\n" + question
-    ) is expected
+    # Hold the ordinary-scenario requirement constant when testing whether a
+    # second question prescribes the response or changes appointment authority.
+    interview = "A routine team meeting ends early. How would you use the remaining time?\n" + question
+    assert proposition_holds(interview_quality_criterion(biography) + interview) is expected
 
 
 @pytest.mark.core

@@ -87,7 +87,8 @@ The proposal prompt asks for substantive alternatives, persona-conditioned
 probabilities and population-informed uncertainty where the persona is silent.
 Explicit individual facts take precedence over broad population tendencies.
 Missing information is not permission to invent biography, omit independent
-requirements or substitute a different question.
+requirements or substitute a different question. A speaker's knowledge of a
+subject is separate from their ability to explain it in the requested language.
 
 ## Three different kinds of checks
 
@@ -113,8 +114,12 @@ different profile. To check grounding and sampling without quality scores,
 enable the master and disable the `ENABLE_QUALITY_CHECK_FOR_*` subchecks.
 
 All semantic checks are model judgments and can miss defects or reject valid
-choices. The distribution checker does not assess calibration against human
-frequencies. Accepting a check is not scientific validation.
+choices. The turn checker evaluates each field against the actor's sources:
+a mistaken attribution in the private audit does not, by itself, invalidate
+correctly attributed speech. For quotations in the audit, the checker receives
+literal source matches as lookup aids, not proof of attribution. The distribution
+checker does not assess calibration against human frequencies. Accepting a
+check is not scientific validation.
 
 ## Configuration
 

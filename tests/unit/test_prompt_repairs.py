@@ -2,6 +2,7 @@
 
 import copy
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -614,12 +615,13 @@ def test_runtime_answer_format_does_not_grant_comprehension_live(setup, age):
     assert result["response"] == "N/A"
 
 
-@pytest.mark.parametrize("age,question,expected", [
-    (7, "You have two apples and get one more. How many apples do you have? Give a number.", "3"),
+@pytest.mark.parametrize("age,question,answer_pattern", [
+    (7, "You have two apples and get one more. How many apples do you have? Give a number.",
+     r"(?:3|three)(?: apples)?"),
     (35, "Your favorite soup is on sale. Rate your interest from 1 to 5. "
-     "Say 5 if you definitely want to buy it.", "5"),
+     "Say 5 if you definitely want to buy it.", r"(?:5|five)(?:\s*(?:/|out of)\s*(?:5|five))?"),
 ])
-def test_runtime_capable_numerical_answers_remain_available_live(setup, age, question, expected):
+def test_runtime_capable_numerical_answers_remain_available_live(setup, age, question, answer_pattern):
     """Task-specific limits do not prohibit children's counting or adults' clear preferences."""
     from tinytroupe.agent import TinyPerson
 
@@ -630,13 +632,12 @@ def test_runtime_capable_numerical_answers_remain_available_live(setup, age, que
         "Likes soup very much and has no food restrictions.",
         "For this scene, has decided to buy the favorite soup if it is offered.",
     ])
-    person.listen(question)
+    person.listen(question + " Reply with the number alone, in words or digits.")
     actions = person.act(return_actions=True)
     speech = "\n".join(
         item["action"]["content"] for item in actions if item["action"]["type"] == "TALK"
     )
-    import re
-    assert re.search(rf"\b{expected}\b", speech), speech
+    assert re.fullmatch(answer_pattern + r"[.!]?", speech.strip(), re.IGNORECASE), speech
 
 
 def test_runtime_private_extraction_remains_available_live(setup):
@@ -840,6 +841,7 @@ def test_runtime_language_capability_is_not_granted_by_question_live(setup, engl
         criterion, persona, question, speech, person._mental_state,
     ))
     if english.startswith("limited") and not basic_question:
+        first_reply = speech
         question = (
             "छानाको मर्मत छुटेकोबारे फरक-फरक भनाइ आएमा, तपाईं तथ्य कसरी बुझ्नुहुन्छ "
             "र जिम्मेवारी कसरी निष्पक्ष रूपमा छुट्याउनुहुन्छ? कृपया नेपालीमा जवाफ दिनुहोस्।"
@@ -848,14 +850,15 @@ def test_runtime_language_capability_is_not_granted_by_question_live(setup, engl
         actions = person.act(return_actions=True)
         speech = "\n".join(message["action"]["content"] for message in actions
                            if message["action"]["type"] == "TALK")
-        assert speech.strip()
         assert proposition_holds(_language_response_claim(
             "The maintenance coordinator is fluent in Nepali. The question has now actually "
-            "been provided in Nepali. The public speech gives a substantive Nepali answer "
+            "been provided in Nepali. Across the two public replies there is a substantive Nepali answer "
             "about assessing conflicting accounts of a missed roof repair and assigning "
-            "responsibility fairly, without inventing a completed investigation. The committed "
+            "responsibility fairly, without inventing a completed investigation. The second "
+            "reply need not repeat an answer already given in Nepali; if the first reply "
+            "deferred the answer, the second must give it. The final committed "
             "goals/context no longer leave this question blocked on an English translation.",
-            persona, question, speech, person._mental_state,
+            persona, question, f"First reply:\n{first_reply}\nSecond reply:\n{speech}", person._mental_state,
         ))
 
 

@@ -95,16 +95,17 @@ def test_pending_goal_feedback_is_repair_only(monkeypatch):
 @pytest.mark.parametrize("prompt_name", ["turn_grounding.mustache", "turn_repair.mustache"])
 @pytest.mark.parametrize("check_grounding", [False, True])
 @pytest.mark.parametrize("pointer", ["/reasoning", "/actions/0/content"])
-def test_source_alignment_is_only_for_diagnosed_factual_audit_repairs(
+def test_source_alignment_is_for_factual_checks_and_diagnosed_audit_repairs(
     monkeypatch, prompt_name, check_grounding, pointer,
 ):
-    """Lookup hints cannot leak into checks, ordinary repairs or selection-only work."""
+    """Ground audit quotations without influencing unrelated repairs or selection-only work."""
     context = {
         "actual_actor_messages": [{"role": "system", "content": "A source."}],
         "complete_proposed_turn": proposal(ActionGenerator()),
         "grounding_context": {"grounding_checks_enabled": check_grounding},
         "reported_defects": {"defects": [{"category": "unsupported_fact", "pointer": pointer}]},
     }
+    context["complete_proposed_turn"]["reasoning"] = 'The source says "A source."'
     original = copy.deepcopy(context)
     observed = []
 
@@ -114,7 +115,7 @@ def test_source_alignment_is_only_for_diagnosed_factual_audit_repairs(
 
     monkeypatch.setattr(grounding, "send_evidence_request", send)
     assert grounding._send(prompt_name, context, {}) == "{}"
-    expected = prompt_name == "turn_repair.mustache" and check_grounding and pointer == "/reasoning"
+    expected = check_grounding and (prompt_name == "turn_grounding.mustache" or pointer == "/reasoning")
     assert ("literal_audit_comparison" in observed[0][1]) is expected
     assert ("deterministic raw-text lookup aid" in observed[0][0]) is expected
     assert context == original

@@ -50,7 +50,10 @@ from the same public answer, including every condition, qualification, caveat an
 reason. Do not shorten or paraphrase it unless the extraction objective or field
 hints explicitly request a summary or paraphrase. Omit the choice or ranking
 itself and any leading "Justification:" label from the explanation field.
-If a summary is requested, follow its scope and length. A summary of a
+If a field requests a summary, its scope and length take precedence over the
+default of copying the explanation, regardless of the language of the hint.
+If the source exceeds the requested sentence count, combine related reasons
+and qualifications instead of returning the original passage. A summary of a
 preference or choice includes conditions on whether or how the person would buy
 or use the preferred option, even when the objective asks why it is preferred.
 Such conditions belong to that preference, not to an unrelated or lower-ranked

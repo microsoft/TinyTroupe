@@ -258,15 +258,16 @@ def _send(prompt_name, context, schema):
         prompt += (PROMPTS / "turn_grounding_materiality.mustache").read_text(
             encoding="utf-8", errors="replace",
         )
-        if prompt_name == "turn_repair.mustache" and any(
+        if prompt_name == "turn_grounding.mustache" or any(
             defect["pointer"] == "/reasoning" and defect["category"] == "unsupported_fact"
             for defect in context.get("reported_defects", {}).get("defects", [])
         ):
-            context = copy.deepcopy(context)
-            context["literal_audit_comparison"] = audit_source_hints(context)
-            prompt += "\n\n" + (PROMPTS / "audit_alignment.mustache").read_text(
-                encoding="utf-8", errors="replace",
-            ).strip()
+            hints = audit_source_hints(context)
+            if hints["comparisons"]:
+                context = {**context, "literal_audit_comparison": hints}
+                prompt += "\n\n" + (PROMPTS / "audit_alignment.mustache").read_text(
+                    encoding="utf-8", errors="replace",
+                ).strip()
     response = send_evidence_request(prompt, context, schema)
     if not isinstance(response, dict) or not isinstance(response.get("content"), str):
         raise TurnGroundingError(

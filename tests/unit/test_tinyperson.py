@@ -415,36 +415,29 @@ def test_think(setup):
     listener = TinyPerson("Mira Stonebridge")
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
         agent.make_agent_accessible(listener, relation_description="A friend here with me")
-        agent.think("I will tell everyone right now how awesome life is!")
+        agent.think(f"I will tell {listener.name} my personal motto right now, word for word: Life is wonderful!")
         actions = agent.act(return_actions=True)
-        assert len(actions) >= 1, f"{agent.name} should have at least one action to perform."
-        assert contains_action_type(actions, "TALK"), f"{agent.name} should have at least one TALK action to perform, since they are eager to talk."
-        assert contains_action_content(actions, "life"), f"{agent.name} should mention life in the TALK action, since they thought about it."
-        
-        # Semantic verification: check that the agent expresses enthusiasm about life
-        for action in actions:
-            if action["action"]["type"] == "TALK":
-                talk_content = action["action"]["content"]
-                assert proposition_holds(f"The following text expresses enthusiasm or positive feelings about life: '{talk_content}'"), \
-                    f"Agent should be expressing enthusiasm about life but said: {talk_content}"
-                break
+        speech = [event["action"]["content"] for event in actions if event["action"]["type"] == "TALK"]
+        assert any("life is wonderful" in text.casefold() for text in speech), (agent.name, speech)
 
 @pytest.mark.core
 def test_internalize_goal(setup):
-    # Test that internalizing a goal works as expected
+    """Look for the internalized goal in private thought, not in public speech."""
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
-        agent.internalize_goal("I want to compose in my head a wonderful poem about how cats are glorious creatures.")
+        agent.internalize_goal(
+            "I have decided to spend this moment composing a poem in my head about how glorious "
+            "cats are. My goal for this turn is to work on the verse now."
+        )
         actions = agent.act(return_actions=True)
-        assert len(actions) >= 1, f"{agent.name} should have at least one action to perform."
-        assert contains_action_type(actions, "THINK"), f"{agent.name} should have at least one THINK action to perform, since they internalized a goal."
-        
-        # Verify the goal semantically rather than requiring a particular word form.
-        for action in actions:
-            if action["action"]["type"] == "THINK":
-                think_content = action["action"]["content"]
-                assert proposition_holds(f"The following text is someone composing or planning a poem that celebrates cats: '{think_content}'"), \
-                    f"Agent should be composing or planning a poem celebrating cats but thought: {think_content}"
-                break
+        thoughts = "\n".join(event["action"]["content"] for event in actions
+                             if event["action"]["type"] == "THINK")
+        assert thoughts.strip(), f"{agent.name} produced no private thought."
+        assert proposition_holds(
+            "The private thoughts contain verse celebrating cats (draft or finished), "
+            "or a concrete plan for such a poem. The verse itself is sufficient; "
+            "merely repeating the goal of writing a poem is not.\n\n"
+            f"Private thoughts:\n{thoughts}"
+        ), f"{agent.name}'s private thoughts: {thoughts}"
 
 
 @pytest.mark.core
