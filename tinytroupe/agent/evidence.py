@@ -28,7 +28,7 @@ def audit_source_hints(context: dict) -> dict:
     An exact substring does not establish attribution, and a missing substring
     can reflect escaping rather than an unsupported claim. Nearby lines are
     retrieval hints only. Offsets count Unicode characters in the referenced
-    original text; complete source evidence remains available to the repair.
+    original text; complete source evidence remains available to the checker.
     """
     sources = []
     for index, message in enumerate(context["actual_actor_messages"]):
