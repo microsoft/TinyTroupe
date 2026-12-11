@@ -57,7 +57,9 @@ class TinyTool(JsonSerializableRegistry):
         mechanism re-invokes it (up to 3 times) after invalidating the
         last API cache entry.  This keeps retries granular — only the
         tool execution is repeated, avoiding side-effects that a full
-        turn-level retry would cause.
+        turn-level retry would cause. Exhausted failures are observed by
+        the agent before the original exception propagates. Partial
+        side-effects are not rolled back.
         """
         self._protect_real_world()
         self._enforce_ownership(agent)
@@ -66,4 +68,15 @@ class TinyTool(JsonSerializableRegistry):
         def _try_process():
             return self._process_action(agent, action)
 
-        return _try_process()
+        try:
+            return _try_process()
+        except Exception as error:
+            try:
+                agent.see(description=(
+                    f"Tool '{self.name}' failed: {type(error).__name__}: {error}\n"
+                    "Successful completion is not confirmed. Partial side effects "
+                    "may exist and have not been undone."
+                ))
+            except Exception:
+                logger.exception("Failed to deliver tool failure feedback for %s.", self.name)
+            raise

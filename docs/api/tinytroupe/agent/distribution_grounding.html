@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.agent.distribution_grounding API documentation</title>
+<meta name="description" content="Bounded semantic checks of all alternatives, before consuming a random draw." />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.agent.distribution_grounding</code></h1>
+</header>
+<section id="section-intro">
+<p>Bounded semantic checks of all alternatives, before consuming a random draw.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Bounded semantic checks of all alternatives, before consuming a random draw.&#34;&#34;&#34;
+
+import copy
+import logging
+from pathlib import Path
+from typing import Literal
+
+from pydantic import ConfigDict, ValidationError, create_model
+
+from tinytroupe.agent.action_sampler import ActionDistribution, ActionSamplingError
+from tinytroupe.agent.evidence import grounding_boundary_prompt, send_evidence_request
+
+
+logger = logging.getLogger(&#34;tinytroupe&#34;)
+PROMPTS = Path(__file__).parent / &#34;prompts&#34;
+Category = Literal[
+    &#34;unsupported_fact&#34;, &#34;persona_conflict&#34;, &#34;constraint_omission&#34;,
+    &#34;unsupported_action&#34;, &#34;task_substitution&#34;, &#34;incoherent_option&#34;,
+]
+RULES = {
+    &#34;unsupported_fact&#34;: &#34;Remove or qualify the unsupported premise without inventing biography or product attributes.&#34;,
+    &#34;persona_conflict&#34;: &#34;Keep the behavior compatible with the authoritative persona and unchanged commitments.&#34;,
+    &#34;constraint_omission&#34;: &#34;Explicitly retain independent decision-changing conditions, including their timing.&#34;,
+    &#34;unsupported_action&#34;: &#34;Use an available action within the person&#39;s actual capabilities.&#34;,
+    &#34;task_substitution&#34;: &#34;Preserve the actual decision or task without inventing a blocker; retain genuine limitations and refusals.&#34;,
+    &#34;incoherent_option&#34;: &#34;Make the decision, scale anchor, ranking and explanation mutually consistent.&#34;,
+}
+
+
+class DistributionGroundingError(ActionSamplingError):
+    &#34;&#34;&#34;Retain the unselected distribution and diagnostics when qualification fails.&#34;&#34;&#34;
+
+    def __init__(self, message, distribution, diagnostics):
+        super().__init__(message)
+        self.distribution = distribution.model_copy(deep=True)
+        self.diagnostics = copy.deepcopy(diagnostics)
+
+
+def response_model(distribution):
+    &#34;&#34;&#34;Require one typed verdict for every option, including low-probability ones.&#34;&#34;&#34;
+    return create_model(
+        &#34;ActionDistributionGrounding&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{str(option.id): (list[Category], ...) for option in distribution.options},
+    )
+
+
+def _send(prompt_name, context, schema, distribution, diagnostics):
+    &#34;&#34;&#34;Keep transport failures explicit and outside malformed-action retries.&#34;&#34;&#34;
+    prompt = (PROMPTS / prompt_name).read_text(encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;)
+    prompt += grounding_boundary_prompt(for_correction=prompt_name == &#34;distribution_repair.mustache&#34;)
+    response = send_evidence_request(prompt, context, schema)
+    if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
+        raise DistributionGroundingError(
+            &#34;The distribution check returned no structured response; no choice was sampled.&#34;,
+            distribution, diagnostics,
+        )
+    return response[&#34;content&#34;]
+
+
+def ground_distribution(messages, distribution, max_corrections=2):
+    &#34;&#34;&#34;Check all options and repair the full distribution within a fixed bound.
+
+    No sampler is consulted here. Corrections can change support and probabilities
+    before the one eventual draw; they cannot reroll an already selected outcome.
+    &#34;&#34;&#34;
+    if type(max_corrections) is not int or max_corrections &lt; 0:
+        raise ValueError(&#34;max_corrections must be a nonnegative integer.&#34;)
+    candidate = distribution.model_copy(deep=True)
+    diagnostics = []
+    for attempt in range(max_corrections + 1):
+        context = {
+            &#34;actual_actor_messages&#34;: copy.deepcopy(messages),
+            &#34;proposed_distribution&#34;: candidate.model_dump(),
+        }
+        schema = response_model(candidate)
+        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics)
+        try:
+            decisions = schema.model_validate_json(content).model_dump()
+            if any(len(categories) != len(set(categories)) for categories in decisions.values()):
+                raise ValueError(&#34;Duplicate distribution defect category.&#34;)
+        except (ValidationError, ValueError) as error:
+            raise DistributionGroundingError(
+                f&#34;Invalid distribution assessment; no choice was sampled: {error}&#34;,
+                candidate, diagnostics,
+            ) from error
+        if not any(decisions.values()):
+            return candidate, diagnostics
+        report = {
+            &#34;distribution&#34;: candidate.model_dump(),
+            &#34;defects&#34;: [
+                {&#34;option_id&#34;: option.id, &#34;category&#34;: category, &#34;repair_rule&#34;: RULES[category]}
+                for option in candidate.options for category in decisions[str(option.id)]
+            ],
+        }
+        diagnostics.append(report)
+        logger.warning(&#34;Distribution grounding rejected %s option diagnoses.&#34;, len(report[&#34;defects&#34;]))
+        if attempt == max_corrections:
+            raise DistributionGroundingError(
+                f&#34;Distribution grounding failed after {max_corrections} corrections; no choice was sampled.&#34;,
+                candidate, diagnostics,
+            )
+        content = _send(
+            &#34;distribution_repair.mustache&#34;, {**context, &#34;reported_defects&#34;: report},
+            ActionDistribution, candidate, diagnostics,
+        )
+        try:
+            revised = ActionDistribution.model_validate_json(content)
+        except ValidationError as error:
+            raise DistributionGroundingError(
+                f&#34;Invalid repaired distribution; no choice was sampled: {error}&#34;,
+                candidate, diagnostics,
+            ) from error
+        if sorted(revised.options, key=lambda option: option.id) == sorted(
+            candidate.options, key=lambda option: option.id,
+        ):
+            raise DistributionGroundingError(
+                &#34;Distribution repair made no change; no choice was sampled.&#34;,
+                candidate, diagnostics,
+            )
+        candidate = revised</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.agent.distribution_grounding.ground_distribution"><code class="name flex">
+<span>def <span class="ident">ground_distribution</span></span>(<span>messages, distribution, max_corrections=2)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Check all options and repair the full distribution within a fixed bound.</p>
+<p>No sampler is consulted here. Corrections can change support and probabilities
+before the one eventual draw; they cannot reroll an already selected outcome.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def ground_distribution(messages, distribution, max_corrections=2):
+    &#34;&#34;&#34;Check all options and repair the full distribution within a fixed bound.
+
+    No sampler is consulted here. Corrections can change support and probabilities
+    before the one eventual draw; they cannot reroll an already selected outcome.
+    &#34;&#34;&#34;
+    if type(max_corrections) is not int or max_corrections &lt; 0:
+        raise ValueError(&#34;max_corrections must be a nonnegative integer.&#34;)
+    candidate = distribution.model_copy(deep=True)
+    diagnostics = []
+    for attempt in range(max_corrections + 1):
+        context = {
+            &#34;actual_actor_messages&#34;: copy.deepcopy(messages),
+            &#34;proposed_distribution&#34;: candidate.model_dump(),
+        }
+        schema = response_model(candidate)
+        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics)
+        try:
+            decisions = schema.model_validate_json(content).model_dump()
+            if any(len(categories) != len(set(categories)) for categories in decisions.values()):
+                raise ValueError(&#34;Duplicate distribution defect category.&#34;)
+        except (ValidationError, ValueError) as error:
+            raise DistributionGroundingError(
+                f&#34;Invalid distribution assessment; no choice was sampled: {error}&#34;,
+                candidate, diagnostics,
+            ) from error
+        if not any(decisions.values()):
+            return candidate, diagnostics
+        report = {
+            &#34;distribution&#34;: candidate.model_dump(),
+            &#34;defects&#34;: [
+                {&#34;option_id&#34;: option.id, &#34;category&#34;: category, &#34;repair_rule&#34;: RULES[category]}
+                for option in candidate.options for category in decisions[str(option.id)]
+            ],
+        }
+        diagnostics.append(report)
+        logger.warning(&#34;Distribution grounding rejected %s option diagnoses.&#34;, len(report[&#34;defects&#34;]))
+        if attempt == max_corrections:
+            raise DistributionGroundingError(
+                f&#34;Distribution grounding failed after {max_corrections} corrections; no choice was sampled.&#34;,
+                candidate, diagnostics,
+            )
+        content = _send(
+            &#34;distribution_repair.mustache&#34;, {**context, &#34;reported_defects&#34;: report},
+            ActionDistribution, candidate, diagnostics,
+        )
+        try:
+            revised = ActionDistribution.model_validate_json(content)
+        except ValidationError as error:
+            raise DistributionGroundingError(
+                f&#34;Invalid repaired distribution; no choice was sampled: {error}&#34;,
+                candidate, diagnostics,
+            ) from error
+        if sorted(revised.options, key=lambda option: option.id) == sorted(
+            candidate.options, key=lambda option: option.id,
+        ):
+            raise DistributionGroundingError(
+                &#34;Distribution repair made no change; no choice was sampled.&#34;,
+                candidate, diagnostics,
+            )
+        candidate = revised</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.distribution_grounding.response_model"><code class="name flex">
+<span>def <span class="ident">response_model</span></span>(<span>distribution)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Require one typed verdict for every option, including low-probability ones.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def response_model(distribution):
+    &#34;&#34;&#34;Require one typed verdict for every option, including low-probability ones.&#34;&#34;&#34;
+    return create_model(
+        &#34;ActionDistributionGrounding&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{str(option.id): (list[Category], ...) for option in distribution.options},
+    )</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.agent.distribution_grounding.DistributionGroundingError"><code class="flex name class">
+<span>class <span class="ident">DistributionGroundingError</span></span>
+<span>(</span><span>message, distribution, diagnostics)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Retain the unselected distribution and diagnostics when qualification fails.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class DistributionGroundingError(ActionSamplingError):
+    &#34;&#34;&#34;Retain the unselected distribution and diagnostics when qualification fails.&#34;&#34;&#34;
+
+    def __init__(self, message, distribution, diagnostics):
+        super().__init__(message)
+        self.distribution = distribution.model_copy(deep=True)
+        self.diagnostics = copy.deepcopy(diagnostics)</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.agent.action_sampler.ActionSamplingError" href="action_sampler.html#tinytroupe.agent.action_sampler.ActionSamplingError">ActionSamplingError</a></li>
+<li>builtins.RuntimeError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.agent" href="index.html">tinytroupe.agent</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="">
+<li><code><a title="tinytroupe.agent.distribution_grounding.ground_distribution" href="#tinytroupe.agent.distribution_grounding.ground_distribution">ground_distribution</a></code></li>
+<li><code><a title="tinytroupe.agent.distribution_grounding.response_model" href="#tinytroupe.agent.distribution_grounding.response_model">response_model</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.agent.distribution_grounding.DistributionGroundingError" href="#tinytroupe.agent.distribution_grounding.DistributionGroundingError">DistributionGroundingError</a></code></h4>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

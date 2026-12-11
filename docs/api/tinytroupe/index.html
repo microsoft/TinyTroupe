@@ -43,8 +43,8 @@ from tinytroupe import utils  # now we can import our utils
 print(
     &#34;&#34;&#34;
 !!!!
-DISCLAIMER: TinyTroupe relies on Artificial Intelligence (AI) models to generate content. 
-The AI models are not perfect and may produce inappropriate or inacurate results. 
+DISCLAIMER: TinyTroupe relies on Artificial Intelligence (AI) models to generate content.
+The AI models are not perfect and may produce inappropriate or inaccurate results.
 For any serious or consequential use, please review the generated content before using it.
 !!!!
 &#34;&#34;&#34;
@@ -111,11 +111,12 @@ class ConfigManager:
         self._config[&#34;azure_api_version&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;AZURE_API_VERSION&#34;, &#34;2024-10-21&#34;
         )
+        self._config[&#34;azure_chat_deployment&#34;] = config[&#34;OpenAI&#34;].get(&#34;AZURE_CHAT_DEPLOYMENT&#34;)
         self._config[&#34;base_url&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;BASE_URL&#34;, None
         )  # by default, we will not use a custom base URL
 
-        self._config[&#34;model&#34;] = config[&#34;OpenAI&#34;].get(&#34;MODEL&#34;, &#34;gpt-4o&#34;)
+        self._config[&#34;model&#34;] = config[&#34;OpenAI&#34;].get(&#34;MODEL&#34;, &#34;gpt-6-luna&#34;)
         self._config[&#34;embedding_model&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;EMBEDDING_MODEL&#34;, &#34;text-embedding-3-small&#34;
         )
@@ -123,9 +124,12 @@ class ConfigManager:
             self._config[&#34;azure_embedding_model_api_version&#34;] = config[&#34;OpenAI&#34;].get(
                 &#34;AZURE_EMBEDDING_MODEL_API_VERSION&#34;, &#34;2023-05-15&#34;
             )
-        self._config[&#34;reasoning_model&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;REASONING_MODEL&#34;, &#34;o3-mini&#34;
-        )
+        # Vision model: used for image understanding. Falls back to MODEL if not set.
+        _vision_model_raw = config[&#34;OpenAI&#34;].get(&#34;VISION_MODEL&#34;, None)
+        self._config[&#34;vision_model&#34;] = _vision_model_raw if _vision_model_raw else None
+
+        # Vision detail level: auto, low, or high (controls token cost for images)
+        self._config[&#34;vision_detail&#34;] = config[&#34;OpenAI&#34;].get(&#34;VISION_DETAIL&#34;, &#34;auto&#34;)
 
         self._config[&#34;max_completion_tokens&#34;] = int(
             config[&#34;OpenAI&#34;].get(&#34;MAX_COMPLETION_TOKENS&#34;, &#34;1024&#34;)
@@ -139,12 +143,12 @@ class ConfigManager:
             &#34;PRESENCE_PENALTY&#34;, None
         )
         self._config[&#34;reasoning_effort&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;REASONING_EFFORT&#34;, &#34;high&#34;
+            &#34;REASONING_EFFORT&#34;, &#34;medium&#34;
         )
 
         self._config[&#34;num_ctx&#34;] = int(config[&#34;OpenAI&#34;].get(&#34;NUM_CTX&#34;, &#34;32000&#34;))
 
-        self._config[&#34;timeout&#34;] = float(config[&#34;OpenAI&#34;].get(&#34;TIMEOUT&#34;, &#34;30.0&#34;))
+        self._config[&#34;timeout&#34;] = float(config[&#34;OpenAI&#34;].get(&#34;TIMEOUT&#34;, &#34;1200.0&#34;))
         self._config[&#34;max_attempts&#34;] = float(
             config[&#34;OpenAI&#34;].get(&#34;MAX_ATTEMPTS&#34;, &#34;0.0&#34;)
         )
@@ -162,7 +166,7 @@ class ConfigManager:
             &#34;CACHE_API_CALLS&#34;, False
         )
         self._config[&#34;cache_file_name&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;CACHE_FILE_NAME&#34;, &#34;openai_api_cache.pickle&#34;
+            &#34;CACHE_FILE_NAME&#34;, &#34;openai_api_cache.json&#34;
         )
 
         self._config[&#34;max_content_display_length&#34;] = config[&#34;OpenAI&#34;].getint(
@@ -201,6 +205,17 @@ class ConfigManager:
         self._config[&#34;action_generator_enable_quality_checks&#34;] = config[
             &#34;ActionGenerator&#34;
         ].getboolean(&#34;ENABLE_QUALITY_CHECKS&#34;, False)
+        self._config[&#34;action_generator_enable_grounding_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_GROUNDING_CHECKS&#34;, True)
+        self._config[&#34;action_generator_enable_action_sampling&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_ACTION_SAMPLING&#34;, True)
+        self._config[&#34;action_generator_enable_distribution_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DISTRIBUTION_CHECKS&#34;, True)
+        sampling_seed = config[&#34;ActionGenerator&#34;].get(&#34;SAMPLING_SEED&#34;, &#34;&#34;).strip()
+        self._config[&#34;action_generator_sampling_seed&#34;] = int(sampling_seed) if sampling_seed else None
         self._config[&#34;action_generator_enable_regeneration&#34;] = config[
             &#34;ActionGenerator&#34;
         ].getboolean(&#34;ENABLE_REGENERATION&#34;, False)
@@ -235,6 +250,19 @@ class ConfigManager:
             &#34;ActionGenerator&#34;
         ].getint(&#34;QUALITY_THRESHOLD&#34;, 2)
 
+        self._config[&#34;web_grounding_enforce_security&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ENFORCE_SECURITY&#34;, fallback=True
+        )
+        self._config[&#34;web_grounding_allowed_hosts&#34;] = config.get(
+            &#34;WebGrounding&#34;, &#34;ALLOWED_HOSTS&#34;, fallback=&#34;&#34;
+        )
+        self._config[&#34;web_grounding_allow_localhost&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_LOCALHOST&#34;, fallback=False
+        )
+        self._config[&#34;web_grounding_allow_private_networks&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_PRIVATE_NETWORKS&#34;, fallback=False
+        )
+
         # LOGLEVELS
         default_loglevel = config[&#34;Logging&#34;].get(&#34;LOGLEVEL&#34;, &#34;INFO&#34;).upper()
         loglevel_console = (
@@ -265,6 +293,21 @@ class ConfigManager:
         # make sure the key is always lowercase
         if isinstance(key, str):
             key = key.lower()
+
+        if key in (
+            &#34;web_grounding_enforce_security&#34;,
+            &#34;web_grounding_allow_localhost&#34;,
+            &#34;web_grounding_allow_private_networks&#34;,
+        ):
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                    raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+                value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+            if not isinstance(value, bool):
+                raise ValueError(f&#34;{key} must be a boolean&#34;)
+        elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+            raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
 
         if key in self._config:
             self._config[key] = value
@@ -341,10 +384,28 @@ class ConfigManager:
 
         return self._config.get(key, default)
 
+    def get_with_fallback(self, key, fallback_key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value, falling back to another key if the primary key is absent or None.
+
+        Args:
+            key (str): The primary configuration key to try first.
+            fallback_key (str): The fallback configuration key if the primary is not set.
+            default: The default value if neither key is found.
+
+        Returns:
+            The configuration value.
+        &#34;&#34;&#34;
+        value = self.get(key)
+        if value is not None:
+            return value
+        return self.get(fallback_key, default)
+
     def reset(self):
         &#34;&#34;&#34;Reset all configuration values to their original values from the config file.&#34;&#34;&#34;
         self._initialize_from_config()
         logging.info(&#34;All configuration values have been reset to defaults&#34;)
+
     def __getitem__(self, key):
         &#34;&#34;&#34;Allow dictionary-like access to configuration values.&#34;&#34;&#34;
         return self.get(key)
@@ -364,6 +425,7 @@ class ConfigManager:
         &#34;&#34;&#34;
         import functools
         import inspect
+
         def decorator(func):
             @functools.wraps(func)
             def wrapper(*args, **kwargs):
@@ -498,6 +560,10 @@ agents interact with each other as well as external entities (e.g., search …</
 <dt><code class="name"><a title="tinytroupe.factory" href="factory/index.html">tinytroupe.factory</a></code></dt>
 <dd>
 <div class="desc"></div>
+</dd>
+<dt><code class="name"><a title="tinytroupe.presentation" href="presentation/index.html">tinytroupe.presentation</a></code></dt>
+<dd>
+<div class="desc"><p>Experimenter-facing views that never modify simulated actions.</p></div>
 </dd>
 <dt><code class="name"><a title="tinytroupe.profiling" href="profiling.html">tinytroupe.profiling</a></code></dt>
 <dd>
@@ -639,11 +705,12 @@ Provides dynamic access to the latest config values.</p></div>
         self._config[&#34;azure_api_version&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;AZURE_API_VERSION&#34;, &#34;2024-10-21&#34;
         )
+        self._config[&#34;azure_chat_deployment&#34;] = config[&#34;OpenAI&#34;].get(&#34;AZURE_CHAT_DEPLOYMENT&#34;)
         self._config[&#34;base_url&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;BASE_URL&#34;, None
         )  # by default, we will not use a custom base URL
 
-        self._config[&#34;model&#34;] = config[&#34;OpenAI&#34;].get(&#34;MODEL&#34;, &#34;gpt-4o&#34;)
+        self._config[&#34;model&#34;] = config[&#34;OpenAI&#34;].get(&#34;MODEL&#34;, &#34;gpt-6-luna&#34;)
         self._config[&#34;embedding_model&#34;] = config[&#34;OpenAI&#34;].get(
             &#34;EMBEDDING_MODEL&#34;, &#34;text-embedding-3-small&#34;
         )
@@ -651,9 +718,12 @@ Provides dynamic access to the latest config values.</p></div>
             self._config[&#34;azure_embedding_model_api_version&#34;] = config[&#34;OpenAI&#34;].get(
                 &#34;AZURE_EMBEDDING_MODEL_API_VERSION&#34;, &#34;2023-05-15&#34;
             )
-        self._config[&#34;reasoning_model&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;REASONING_MODEL&#34;, &#34;o3-mini&#34;
-        )
+        # Vision model: used for image understanding. Falls back to MODEL if not set.
+        _vision_model_raw = config[&#34;OpenAI&#34;].get(&#34;VISION_MODEL&#34;, None)
+        self._config[&#34;vision_model&#34;] = _vision_model_raw if _vision_model_raw else None
+
+        # Vision detail level: auto, low, or high (controls token cost for images)
+        self._config[&#34;vision_detail&#34;] = config[&#34;OpenAI&#34;].get(&#34;VISION_DETAIL&#34;, &#34;auto&#34;)
 
         self._config[&#34;max_completion_tokens&#34;] = int(
             config[&#34;OpenAI&#34;].get(&#34;MAX_COMPLETION_TOKENS&#34;, &#34;1024&#34;)
@@ -667,12 +737,12 @@ Provides dynamic access to the latest config values.</p></div>
             &#34;PRESENCE_PENALTY&#34;, None
         )
         self._config[&#34;reasoning_effort&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;REASONING_EFFORT&#34;, &#34;high&#34;
+            &#34;REASONING_EFFORT&#34;, &#34;medium&#34;
         )
 
         self._config[&#34;num_ctx&#34;] = int(config[&#34;OpenAI&#34;].get(&#34;NUM_CTX&#34;, &#34;32000&#34;))
 
-        self._config[&#34;timeout&#34;] = float(config[&#34;OpenAI&#34;].get(&#34;TIMEOUT&#34;, &#34;30.0&#34;))
+        self._config[&#34;timeout&#34;] = float(config[&#34;OpenAI&#34;].get(&#34;TIMEOUT&#34;, &#34;1200.0&#34;))
         self._config[&#34;max_attempts&#34;] = float(
             config[&#34;OpenAI&#34;].get(&#34;MAX_ATTEMPTS&#34;, &#34;0.0&#34;)
         )
@@ -690,7 +760,7 @@ Provides dynamic access to the latest config values.</p></div>
             &#34;CACHE_API_CALLS&#34;, False
         )
         self._config[&#34;cache_file_name&#34;] = config[&#34;OpenAI&#34;].get(
-            &#34;CACHE_FILE_NAME&#34;, &#34;openai_api_cache.pickle&#34;
+            &#34;CACHE_FILE_NAME&#34;, &#34;openai_api_cache.json&#34;
         )
 
         self._config[&#34;max_content_display_length&#34;] = config[&#34;OpenAI&#34;].getint(
@@ -729,6 +799,17 @@ Provides dynamic access to the latest config values.</p></div>
         self._config[&#34;action_generator_enable_quality_checks&#34;] = config[
             &#34;ActionGenerator&#34;
         ].getboolean(&#34;ENABLE_QUALITY_CHECKS&#34;, False)
+        self._config[&#34;action_generator_enable_grounding_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_GROUNDING_CHECKS&#34;, True)
+        self._config[&#34;action_generator_enable_action_sampling&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_ACTION_SAMPLING&#34;, True)
+        self._config[&#34;action_generator_enable_distribution_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DISTRIBUTION_CHECKS&#34;, True)
+        sampling_seed = config[&#34;ActionGenerator&#34;].get(&#34;SAMPLING_SEED&#34;, &#34;&#34;).strip()
+        self._config[&#34;action_generator_sampling_seed&#34;] = int(sampling_seed) if sampling_seed else None
         self._config[&#34;action_generator_enable_regeneration&#34;] = config[
             &#34;ActionGenerator&#34;
         ].getboolean(&#34;ENABLE_REGENERATION&#34;, False)
@@ -763,6 +844,19 @@ Provides dynamic access to the latest config values.</p></div>
             &#34;ActionGenerator&#34;
         ].getint(&#34;QUALITY_THRESHOLD&#34;, 2)
 
+        self._config[&#34;web_grounding_enforce_security&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ENFORCE_SECURITY&#34;, fallback=True
+        )
+        self._config[&#34;web_grounding_allowed_hosts&#34;] = config.get(
+            &#34;WebGrounding&#34;, &#34;ALLOWED_HOSTS&#34;, fallback=&#34;&#34;
+        )
+        self._config[&#34;web_grounding_allow_localhost&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_LOCALHOST&#34;, fallback=False
+        )
+        self._config[&#34;web_grounding_allow_private_networks&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_PRIVATE_NETWORKS&#34;, fallback=False
+        )
+
         # LOGLEVELS
         default_loglevel = config[&#34;Logging&#34;].get(&#34;LOGLEVEL&#34;, &#34;INFO&#34;).upper()
         loglevel_console = (
@@ -793,6 +887,21 @@ Provides dynamic access to the latest config values.</p></div>
         # make sure the key is always lowercase
         if isinstance(key, str):
             key = key.lower()
+
+        if key in (
+            &#34;web_grounding_enforce_security&#34;,
+            &#34;web_grounding_allow_localhost&#34;,
+            &#34;web_grounding_allow_private_networks&#34;,
+        ):
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                    raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+                value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+            if not isinstance(value, bool):
+                raise ValueError(f&#34;{key} must be a boolean&#34;)
+        elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+            raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
 
         if key in self._config:
             self._config[key] = value
@@ -869,10 +978,28 @@ Provides dynamic access to the latest config values.</p></div>
 
         return self._config.get(key, default)
 
+    def get_with_fallback(self, key, fallback_key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value, falling back to another key if the primary key is absent or None.
+
+        Args:
+            key (str): The primary configuration key to try first.
+            fallback_key (str): The fallback configuration key if the primary is not set.
+            default: The default value if neither key is found.
+
+        Returns:
+            The configuration value.
+        &#34;&#34;&#34;
+        value = self.get(key)
+        if value is not None:
+            return value
+        return self.get(fallback_key, default)
+
     def reset(self):
         &#34;&#34;&#34;Reset all configuration values to their original values from the config file.&#34;&#34;&#34;
         self._initialize_from_config()
         logging.info(&#34;All configuration values have been reset to defaults&#34;)
+
     def __getitem__(self, key):
         &#34;&#34;&#34;Allow dictionary-like access to configuration values.&#34;&#34;&#34;
         return self.get(key)
@@ -892,6 +1019,7 @@ Provides dynamic access to the latest config values.</p></div>
         &#34;&#34;&#34;
         import functools
         import inspect
+
         def decorator(func):
             @functools.wraps(func)
             def wrapper(*args, **kwargs):
@@ -970,6 +1098,7 @@ def generate(prompt, model=None, temp=None):
     &#34;&#34;&#34;
     import functools
     import inspect
+
     def decorator(func):
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
@@ -1030,6 +1159,44 @@ def generate(prompt, model=None, temp=None):
     return self._config.get(key, default)</code></pre>
 </details>
 </dd>
+<dt id="tinytroupe.ConfigManager.get_with_fallback"><code class="name flex">
+<span>def <span class="ident">get_with_fallback</span></span>(<span>self, key, fallback_key, default=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Get a configuration value, falling back to another key if the primary key is absent or None.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The primary configuration key to try first.</dd>
+<dt><strong><code>fallback_key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The fallback configuration key if the primary is not set.</dd>
+<dt><strong><code>default</code></strong></dt>
+<dd>The default value if neither key is found.</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>The configuration value.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_with_fallback(self, key, fallback_key, default=None):
+    &#34;&#34;&#34;
+    Get a configuration value, falling back to another key if the primary key is absent or None.
+
+    Args:
+        key (str): The primary configuration key to try first.
+        fallback_key (str): The fallback configuration key if the primary is not set.
+        default: The default value if neither key is found.
+
+    Returns:
+        The configuration value.
+    &#34;&#34;&#34;
+    value = self.get(key)
+    if value is not None:
+        return value
+    return self.get(fallback_key, default)</code></pre>
+</details>
+</dd>
 <dt id="tinytroupe.ConfigManager.reset"><code class="name flex">
 <span>def <span class="ident">reset</span></span>(<span>self)</span>
 </code></dt>
@@ -1077,6 +1244,21 @@ def generate(prompt, model=None, temp=None):
     # make sure the key is always lowercase
     if isinstance(key, str):
         key = key.lower()
+
+    if key in (
+        &#34;web_grounding_enforce_security&#34;,
+        &#34;web_grounding_allow_localhost&#34;,
+        &#34;web_grounding_allow_private_networks&#34;,
+    ):
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+            value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+        if not isinstance(value, bool):
+            raise ValueError(f&#34;{key} must be a boolean&#34;)
+    elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+        raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
 
     if key in self._config:
         self._config[key] = value
@@ -1176,6 +1358,7 @@ def generate(prompt, model=None, temp=None):
 <li><code><a title="tinytroupe.experimentation" href="experimentation/index.html">tinytroupe.experimentation</a></code></li>
 <li><code><a title="tinytroupe.extraction" href="extraction/index.html">tinytroupe.extraction</a></code></li>
 <li><code><a title="tinytroupe.factory" href="factory/index.html">tinytroupe.factory</a></code></li>
+<li><code><a title="tinytroupe.presentation" href="presentation/index.html">tinytroupe.presentation</a></code></li>
 <li><code><a title="tinytroupe.profiling" href="profiling.html">tinytroupe.profiling</a></code></li>
 <li><code><a title="tinytroupe.steering" href="steering/index.html">tinytroupe.steering</a></code></li>
 <li><code><a title="tinytroupe.tools" href="tools/index.html">tinytroupe.tools</a></code></li>
@@ -1200,6 +1383,7 @@ def generate(prompt, model=None, temp=None):
 <li><code><a title="tinytroupe.ConfigManager.LOG_INCLUDE_THREAD_ID_KEY" href="#tinytroupe.ConfigManager.LOG_INCLUDE_THREAD_ID_KEY">LOG_INCLUDE_THREAD_ID_KEY</a></code></li>
 <li><code><a title="tinytroupe.ConfigManager.config_defaults" href="#tinytroupe.ConfigManager.config_defaults">config_defaults</a></code></li>
 <li><code><a title="tinytroupe.ConfigManager.get" href="#tinytroupe.ConfigManager.get">get</a></code></li>
+<li><code><a title="tinytroupe.ConfigManager.get_with_fallback" href="#tinytroupe.ConfigManager.get_with_fallback">get_with_fallback</a></code></li>
 <li><code><a title="tinytroupe.ConfigManager.reset" href="#tinytroupe.ConfigManager.reset">reset</a></code></li>
 <li><code><a title="tinytroupe.ConfigManager.update" href="#tinytroupe.ConfigManager.update">update</a></code></li>
 <li><code><a title="tinytroupe.ConfigManager.update_multiple" href="#tinytroupe.ConfigManager.update_multiple">update_multiple</a></code></li>

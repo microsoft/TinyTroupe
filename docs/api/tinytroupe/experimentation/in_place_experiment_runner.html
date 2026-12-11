@@ -57,7 +57,7 @@ class InPlaceExperimentRunner:
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name] = {}
             self._save_config()
-    
+
     def activate_next_experiment(self):
         &#34;&#34;&#34;
         Activate the next experiment in the list.
@@ -66,20 +66,20 @@ class InPlaceExperimentRunner:
             experiments = list(self.experiment_config[&#34;experiments&#34;].keys())
             if not experiments:
                 raise ValueError(&#34;No experiments available to activate.&#34;)
-            
+
             # Initialize finished_experiments if it doesn&#39;t exist
             if &#34;finished_experiments&#34; not in self.experiment_config:
                 self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
             current_experiment = self.experiment_config.get(&#34;active_experiment&#34;)
             if current_experiment:
                 # Auto-finish current experiment if not already finished
                 if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
                     self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
-                
+
                 current_index = experiments.index(current_experiment)
                 next_index = current_index + 1
-                
+
                 # Find the next unfinished experiment
                 while next_index &lt; len(experiments):
                     next_experiment = experiments[next_index]
@@ -87,7 +87,7 @@ class InPlaceExperimentRunner:
                         self.experiment_config[&#34;active_experiment&#34;] = next_experiment
                         break
                     next_index += 1
-                
+
                 # If we didn&#39;t find an unfinished experiment, mark all as finished
                 if next_index &gt;= len(experiments):
                     self.experiment_config[&#34;active_experiment&#34;] = None
@@ -102,9 +102,9 @@ class InPlaceExperimentRunner:
                     # If all experiments are finished
                     self.experiment_config[&#34;active_experiment&#34;] = None
                     self.experiment_config[&#34;finished_all_experiments&#34;] = True
-            
+
             self._save_config()
-        
+
         else:
             logger.info(&#34;All experiments have been finished. No more experiments to activate.&#34;)
 
@@ -117,7 +117,7 @@ class InPlaceExperimentRunner:
         &#34;&#34;&#34;
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         self.experiment_config[&#34;active_experiment&#34;] = experiment_name
         self.experiment_config[&#34;finished_all_experiments&#34;] = False
         self._save_config()
@@ -164,20 +164,20 @@ class InPlaceExperimentRunner:
             experiment_name = self.get_active_experiment()
             if experiment_name is None:
                 raise ValueError(&#34;No active experiment exists to add results to.&#34;)
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         if &#34;results&#34; not in self.experiment_config[&#34;experiments&#34;][experiment_name]:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = {}
-        
+
         if merge:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = \
                 merge_dicts(self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;], results, remove_duplicates=False)
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;].update(results)
         self._save_config()
-    
+
     def get_experiment_results(self, experiment_name: str = None):
         &#34;&#34;&#34;
         Get the results of a specific experiment or all experiments if no name is provided.
@@ -186,24 +186,24 @@ class InPlaceExperimentRunner:
             experiment_name (str): Name of the experiment. If None, returns results for all experiments.
 
         Returns:
-            dict or list: A dictionary of all experiment results if experiment_name is None, 
+            dict or list: A dictionary of all experiment results if experiment_name is None,
                           otherwise a list of results for the specified experiment.
         &#34;&#34;&#34;
         if experiment_name is None:
             return {name: data.get(&#34;results&#34;, []) for name, data in self.experiment_config[&#34;experiments&#34;].items()}
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         return self.experiment_config[&#34;experiments&#34;][experiment_name].get(&#34;results&#34;, [])
-    
+
     def run_statistical_tests(self, control_experiment_name: str):
         &#34;&#34;&#34;
         Run statistical tests on the results of experiments, comparing one selected as control to the others,
         which are considered treatments.
-        
+
         Args:
-            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments 
+            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments
                 and compared to this one.
 
         Returns:
@@ -211,26 +211,26 @@ class InPlaceExperimentRunner:
         &#34;&#34;&#34;
         if not self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(&#34;No experiments available to run statistical tests.&#34;)
-        
+
         # pop control from cloned list of experiment results
         experiment_results = self.experiment_config[&#34;experiments&#34;].copy()
         control_experiment_results = {control_experiment_name: experiment_results.pop(control_experiment_name, None)}
 
-        tester = StatisticalTester(control_experiment_data=control_experiment_results, 
+        tester = StatisticalTester(control_experiment_data=control_experiment_results,
                                    treatments_experiment_data=experiment_results,
                                    results_key=&#34;results&#34;)
-        
+
         results = tester.run_test()
         self.experiment_config[&#34;experiments&#34;][control_experiment_name][&#34;statistical_test_results_vs_others&#34;] = results
         self._save_config()
-        
+
         return results
-       
+
     def finish_active_experiment(self):
         &#34;&#34;&#34;
         Mark the current active experiment as finished without activating the next one.
         If this was the last unfinished experiment, mark all experiments as finished.
-        
+
         Returns:
             bool: True if an experiment was marked as finished, False if no active experiment exists.
         &#34;&#34;&#34;
@@ -238,23 +238,23 @@ class InPlaceExperimentRunner:
         if not current_experiment:
             logger.info(&#34;No active experiment to finish.&#34;)
             return False
-        
+
         if &#34;finished_experiments&#34; not in self.experiment_config:
             self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
         if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
             self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
             self.experiment_config[&#34;active_experiment&#34;] = None
             logger.info(f&#34;Experiment &#39;{current_experiment}&#39; marked as finished.&#34;)
-            
+
             # Check if all experiments are now finished
             all_experiments = set(self.experiment_config[&#34;experiments&#34;].keys())
             finished_experiments = set(self.experiment_config[&#34;finished_experiments&#34;])
-            
+
             if all_experiments.issubset(finished_experiments):
                 self.experiment_config[&#34;finished_all_experiments&#34;] = True
                 logger.info(&#34;All experiments have been finished.&#34;)
-            
+
             self._save_config()
             return True
         return False
@@ -273,7 +273,7 @@ class InPlaceExperimentRunner:
             config = self._load_config(config_file_path)
             logger.warning(f&#34;Configuration file &#39;{config_file_path}&#39; exists and was loaded successfully. If you are trying to fully rerun the experiments, delete it first.&#34;)
             return config
-        
+
         except FileNotFoundError:
             return self._create_default_config(config_file_path)
 
@@ -298,7 +298,7 @@ class InPlaceExperimentRunner:
         with open(config_file_path, &#39;r&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
             config = json.load(file)
         return config
-    
+
     def _save_config(self):
         import json
         with open(self.config_file_path, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
@@ -351,7 +351,7 @@ class InPlaceExperimentRunner:
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name] = {}
             self._save_config()
-    
+
     def activate_next_experiment(self):
         &#34;&#34;&#34;
         Activate the next experiment in the list.
@@ -360,20 +360,20 @@ class InPlaceExperimentRunner:
             experiments = list(self.experiment_config[&#34;experiments&#34;].keys())
             if not experiments:
                 raise ValueError(&#34;No experiments available to activate.&#34;)
-            
+
             # Initialize finished_experiments if it doesn&#39;t exist
             if &#34;finished_experiments&#34; not in self.experiment_config:
                 self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
             current_experiment = self.experiment_config.get(&#34;active_experiment&#34;)
             if current_experiment:
                 # Auto-finish current experiment if not already finished
                 if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
                     self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
-                
+
                 current_index = experiments.index(current_experiment)
                 next_index = current_index + 1
-                
+
                 # Find the next unfinished experiment
                 while next_index &lt; len(experiments):
                     next_experiment = experiments[next_index]
@@ -381,7 +381,7 @@ class InPlaceExperimentRunner:
                         self.experiment_config[&#34;active_experiment&#34;] = next_experiment
                         break
                     next_index += 1
-                
+
                 # If we didn&#39;t find an unfinished experiment, mark all as finished
                 if next_index &gt;= len(experiments):
                     self.experiment_config[&#34;active_experiment&#34;] = None
@@ -396,9 +396,9 @@ class InPlaceExperimentRunner:
                     # If all experiments are finished
                     self.experiment_config[&#34;active_experiment&#34;] = None
                     self.experiment_config[&#34;finished_all_experiments&#34;] = True
-            
+
             self._save_config()
-        
+
         else:
             logger.info(&#34;All experiments have been finished. No more experiments to activate.&#34;)
 
@@ -411,7 +411,7 @@ class InPlaceExperimentRunner:
         &#34;&#34;&#34;
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         self.experiment_config[&#34;active_experiment&#34;] = experiment_name
         self.experiment_config[&#34;finished_all_experiments&#34;] = False
         self._save_config()
@@ -458,20 +458,20 @@ class InPlaceExperimentRunner:
             experiment_name = self.get_active_experiment()
             if experiment_name is None:
                 raise ValueError(&#34;No active experiment exists to add results to.&#34;)
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         if &#34;results&#34; not in self.experiment_config[&#34;experiments&#34;][experiment_name]:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = {}
-        
+
         if merge:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = \
                 merge_dicts(self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;], results, remove_duplicates=False)
         else:
             self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;].update(results)
         self._save_config()
-    
+
     def get_experiment_results(self, experiment_name: str = None):
         &#34;&#34;&#34;
         Get the results of a specific experiment or all experiments if no name is provided.
@@ -480,24 +480,24 @@ class InPlaceExperimentRunner:
             experiment_name (str): Name of the experiment. If None, returns results for all experiments.
 
         Returns:
-            dict or list: A dictionary of all experiment results if experiment_name is None, 
+            dict or list: A dictionary of all experiment results if experiment_name is None,
                           otherwise a list of results for the specified experiment.
         &#34;&#34;&#34;
         if experiment_name is None:
             return {name: data.get(&#34;results&#34;, []) for name, data in self.experiment_config[&#34;experiments&#34;].items()}
-        
+
         if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-        
+
         return self.experiment_config[&#34;experiments&#34;][experiment_name].get(&#34;results&#34;, [])
-    
+
     def run_statistical_tests(self, control_experiment_name: str):
         &#34;&#34;&#34;
         Run statistical tests on the results of experiments, comparing one selected as control to the others,
         which are considered treatments.
-        
+
         Args:
-            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments 
+            control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments
                 and compared to this one.
 
         Returns:
@@ -505,26 +505,26 @@ class InPlaceExperimentRunner:
         &#34;&#34;&#34;
         if not self.experiment_config[&#34;experiments&#34;]:
             raise ValueError(&#34;No experiments available to run statistical tests.&#34;)
-        
+
         # pop control from cloned list of experiment results
         experiment_results = self.experiment_config[&#34;experiments&#34;].copy()
         control_experiment_results = {control_experiment_name: experiment_results.pop(control_experiment_name, None)}
 
-        tester = StatisticalTester(control_experiment_data=control_experiment_results, 
+        tester = StatisticalTester(control_experiment_data=control_experiment_results,
                                    treatments_experiment_data=experiment_results,
                                    results_key=&#34;results&#34;)
-        
+
         results = tester.run_test()
         self.experiment_config[&#34;experiments&#34;][control_experiment_name][&#34;statistical_test_results_vs_others&#34;] = results
         self._save_config()
-        
+
         return results
-       
+
     def finish_active_experiment(self):
         &#34;&#34;&#34;
         Mark the current active experiment as finished without activating the next one.
         If this was the last unfinished experiment, mark all experiments as finished.
-        
+
         Returns:
             bool: True if an experiment was marked as finished, False if no active experiment exists.
         &#34;&#34;&#34;
@@ -532,23 +532,23 @@ class InPlaceExperimentRunner:
         if not current_experiment:
             logger.info(&#34;No active experiment to finish.&#34;)
             return False
-        
+
         if &#34;finished_experiments&#34; not in self.experiment_config:
             self.experiment_config[&#34;finished_experiments&#34;] = []
-            
+
         if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
             self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
             self.experiment_config[&#34;active_experiment&#34;] = None
             logger.info(f&#34;Experiment &#39;{current_experiment}&#39; marked as finished.&#34;)
-            
+
             # Check if all experiments are now finished
             all_experiments = set(self.experiment_config[&#34;experiments&#34;].keys())
             finished_experiments = set(self.experiment_config[&#34;finished_experiments&#34;])
-            
+
             if all_experiments.issubset(finished_experiments):
                 self.experiment_config[&#34;finished_all_experiments&#34;] = True
                 logger.info(&#34;All experiments have been finished.&#34;)
-            
+
             self._save_config()
             return True
         return False
@@ -567,7 +567,7 @@ class InPlaceExperimentRunner:
             config = self._load_config(config_file_path)
             logger.warning(f&#34;Configuration file &#39;{config_file_path}&#39; exists and was loaded successfully. If you are trying to fully rerun the experiments, delete it first.&#34;)
             return config
-        
+
         except FileNotFoundError:
             return self._create_default_config(config_file_path)
 
@@ -592,7 +592,7 @@ class InPlaceExperimentRunner:
         with open(config_file_path, &#39;r&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
             config = json.load(file)
         return config
-    
+
     def _save_config(self):
         import json
         with open(self.config_file_path, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as file:
@@ -617,20 +617,20 @@ class InPlaceExperimentRunner:
         experiments = list(self.experiment_config[&#34;experiments&#34;].keys())
         if not experiments:
             raise ValueError(&#34;No experiments available to activate.&#34;)
-        
+
         # Initialize finished_experiments if it doesn&#39;t exist
         if &#34;finished_experiments&#34; not in self.experiment_config:
             self.experiment_config[&#34;finished_experiments&#34;] = []
-        
+
         current_experiment = self.experiment_config.get(&#34;active_experiment&#34;)
         if current_experiment:
             # Auto-finish current experiment if not already finished
             if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
                 self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
-            
+
             current_index = experiments.index(current_experiment)
             next_index = current_index + 1
-            
+
             # Find the next unfinished experiment
             while next_index &lt; len(experiments):
                 next_experiment = experiments[next_index]
@@ -638,7 +638,7 @@ class InPlaceExperimentRunner:
                     self.experiment_config[&#34;active_experiment&#34;] = next_experiment
                     break
                 next_index += 1
-            
+
             # If we didn&#39;t find an unfinished experiment, mark all as finished
             if next_index &gt;= len(experiments):
                 self.experiment_config[&#34;active_experiment&#34;] = None
@@ -653,9 +653,9 @@ class InPlaceExperimentRunner:
                 # If all experiments are finished
                 self.experiment_config[&#34;active_experiment&#34;] = None
                 self.experiment_config[&#34;finished_all_experiments&#34;] = True
-        
+
         self._save_config()
-    
+
     else:
         logger.info(&#34;All experiments have been finished. No more experiments to activate.&#34;)</code></pre>
 </details>
@@ -716,13 +716,13 @@ class InPlaceExperimentRunner:
         experiment_name = self.get_active_experiment()
         if experiment_name is None:
             raise ValueError(&#34;No active experiment exists to add results to.&#34;)
-    
+
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     if &#34;results&#34; not in self.experiment_config[&#34;experiments&#34;][experiment_name]:
         self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = {}
-    
+
     if merge:
         self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;] = \
             merge_dicts(self.experiment_config[&#34;experiments&#34;][experiment_name][&#34;results&#34;], results, remove_duplicates=False)
@@ -750,7 +750,7 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     &#34;&#34;&#34;
     Mark the current active experiment as finished without activating the next one.
     If this was the last unfinished experiment, mark all experiments as finished.
-    
+
     Returns:
         bool: True if an experiment was marked as finished, False if no active experiment exists.
     &#34;&#34;&#34;
@@ -758,23 +758,23 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     if not current_experiment:
         logger.info(&#34;No active experiment to finish.&#34;)
         return False
-    
+
     if &#34;finished_experiments&#34; not in self.experiment_config:
         self.experiment_config[&#34;finished_experiments&#34;] = []
-        
+
     if current_experiment not in self.experiment_config[&#34;finished_experiments&#34;]:
         self.experiment_config[&#34;finished_experiments&#34;].append(current_experiment)
         self.experiment_config[&#34;active_experiment&#34;] = None
         logger.info(f&#34;Experiment &#39;{current_experiment}&#39; marked as finished.&#34;)
-        
+
         # Check if all experiments are now finished
         all_experiments = set(self.experiment_config[&#34;experiments&#34;].keys())
         finished_experiments = set(self.experiment_config[&#34;finished_experiments&#34;])
-        
+
         if all_experiments.issubset(finished_experiments):
             self.experiment_config[&#34;finished_all_experiments&#34;] = True
             logger.info(&#34;All experiments have been finished.&#34;)
-        
+
         self._save_config()
         return True
     return False</code></pre>
@@ -803,7 +803,7 @@ If this was the last unfinished experiment, mark all experiments as finished.</p
     &#34;&#34;&#34;
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     self.experiment_config[&#34;active_experiment&#34;] = experiment_name
     self.experiment_config[&#34;finished_all_experiments&#34;] = False
     self._save_config()</code></pre>
@@ -862,15 +862,15 @@ otherwise a list of results for the specified experiment.</dd>
         experiment_name (str): Name of the experiment. If None, returns results for all experiments.
 
     Returns:
-        dict or list: A dictionary of all experiment results if experiment_name is None, 
+        dict or list: A dictionary of all experiment results if experiment_name is None,
                       otherwise a list of results for the specified experiment.
     &#34;&#34;&#34;
     if experiment_name is None:
         return {name: data.get(&#34;results&#34;, []) for name, data in self.experiment_config[&#34;experiments&#34;].items()}
-    
+
     if experiment_name not in self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(f&#34;Experiment &#39;{experiment_name}&#39; does not exist.&#34;)
-    
+
     return self.experiment_config[&#34;experiments&#34;][experiment_name].get(&#34;results&#34;, [])</code></pre>
 </details>
 </dd>
@@ -949,9 +949,9 @@ and compared to this one.</dd>
     &#34;&#34;&#34;
     Run statistical tests on the results of experiments, comparing one selected as control to the others,
     which are considered treatments.
-    
+
     Args:
-        control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments 
+        control_experiment_name (str): Name of the control experiment. All other experiments will be treated as treatments
             and compared to this one.
 
     Returns:
@@ -959,19 +959,19 @@ and compared to this one.</dd>
     &#34;&#34;&#34;
     if not self.experiment_config[&#34;experiments&#34;]:
         raise ValueError(&#34;No experiments available to run statistical tests.&#34;)
-    
+
     # pop control from cloned list of experiment results
     experiment_results = self.experiment_config[&#34;experiments&#34;].copy()
     control_experiment_results = {control_experiment_name: experiment_results.pop(control_experiment_name, None)}
 
-    tester = StatisticalTester(control_experiment_data=control_experiment_results, 
+    tester = StatisticalTester(control_experiment_data=control_experiment_results,
                                treatments_experiment_data=experiment_results,
                                results_key=&#34;results&#34;)
-    
+
     results = tester.run_test()
     self.experiment_config[&#34;experiments&#34;][control_experiment_name][&#34;statistical_test_results_vs_others&#34;] = results
     self._save_config()
-    
+
     return results</code></pre>
 </details>
 </dd>

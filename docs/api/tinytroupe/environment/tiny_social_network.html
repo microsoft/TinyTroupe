@@ -34,7 +34,7 @@ from datetime import datetime, timedelta
 
 from tinytroupe.agent import *
 from tinytroupe.control import transactional
- 
+
 from rich.console import Console
 
 from typing import Any, TypeVar, Union
@@ -52,16 +52,16 @@ class TinySocialNetwork(TinyWorld):
             broadcast_if_no_target (bool): If True, broadcast actions through an agent&#39;s available relations
               if the target of an action is not found.
         &#34;&#34;&#34;
-        
+
         super().__init__(name, broadcast_if_no_target=broadcast_if_no_target)
 
         self.relations = {}
-    
+
     @transactional()
     def add_relation(self, agent_1, agent_2, name=&#34;default&#34;):
         &#34;&#34;&#34;
         Adds a relation between two agents.
-        
+
         Args:
             agent_1 (TinyPerson): The first agent.
             agent_2 (TinyPerson): The second agent.
@@ -82,7 +82,7 @@ class TinySocialNetwork(TinyWorld):
             self.relations[name] = [(agent_1, agent_2)]
 
         return self # for chaining
-    
+
     @transactional()
     def _update_agents_contexts(self):
         &#34;&#34;&#34;
@@ -106,7 +106,7 @@ class TinySocialNetwork(TinyWorld):
 
         #call super
         super()._step()
-    
+
     @transactional()
     def _handle_reach_out(self, source_agent: TinyPerson, content: str, target: str):
         &#34;&#34;&#34;
@@ -118,11 +118,11 @@ class TinySocialNetwork(TinyWorld):
             content (str): The content of the message.
             target (str): The target of the message.
         &#34;&#34;&#34;
-            
+
         # check if the target is in the same relation as the source
         if self.is_in_relation_with(source_agent, self.get_agent_by_name(target)):
             super()._handle_reach_out(source_agent, content, target)
-            
+
         # if we get here, the target is not in the same relation as the source
         source_agent.socialize(f&#34;{target} is not in the same relation as you, so you cannot reach out to them.&#34;, source=self)
 
@@ -152,7 +152,7 @@ class TinySocialNetwork(TinyWorld):
                 if (agent_1, agent_2) in relation or (agent_2, agent_1) in relation:
                     return True
             return False
-        
+
         else:
             if relation_name in self.relations:
                 return (agent_1, agent_2) in self.relations[relation_name] or (agent_2, agent_1) in self.relations[relation_name]
@@ -199,16 +199,16 @@ if the target of an action is not found.</dd>
             broadcast_if_no_target (bool): If True, broadcast actions through an agent&#39;s available relations
               if the target of an action is not found.
         &#34;&#34;&#34;
-        
+
         super().__init__(name, broadcast_if_no_target=broadcast_if_no_target)
 
         self.relations = {}
-    
+
     @transactional()
     def add_relation(self, agent_1, agent_2, name=&#34;default&#34;):
         &#34;&#34;&#34;
         Adds a relation between two agents.
-        
+
         Args:
             agent_1 (TinyPerson): The first agent.
             agent_2 (TinyPerson): The second agent.
@@ -229,7 +229,7 @@ if the target of an action is not found.</dd>
             self.relations[name] = [(agent_1, agent_2)]
 
         return self # for chaining
-    
+
     @transactional()
     def _update_agents_contexts(self):
         &#34;&#34;&#34;
@@ -253,7 +253,7 @@ if the target of an action is not found.</dd>
 
         #call super
         super()._step()
-    
+
     @transactional()
     def _handle_reach_out(self, source_agent: TinyPerson, content: str, target: str):
         &#34;&#34;&#34;
@@ -265,11 +265,11 @@ if the target of an action is not found.</dd>
             content (str): The content of the message.
             target (str): The target of the message.
         &#34;&#34;&#34;
-            
+
         # check if the target is in the same relation as the source
         if self.is_in_relation_with(source_agent, self.get_agent_by_name(target)):
             super()._handle_reach_out(source_agent, content, target)
-            
+
         # if we get here, the target is not in the same relation as the source
         source_agent.socialize(f&#34;{target} is not in the same relation as you, so you cannot reach out to them.&#34;, source=self)
 
@@ -299,7 +299,7 @@ if the target of an action is not found.</dd>
                 if (agent_1, agent_2) in relation or (agent_2, agent_1) in relation:
                     return True
             return False
-        
+
         else:
             if relation_name in self.relations:
                 return (agent_1, agent_2) in self.relations[relation_name] or (agent_2, agent_1) in self.relations[relation_name]
@@ -327,12 +327,12 @@ if the target of an action is not found.</dd>
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -380,7 +380,7 @@ are in any relation. Relations are undirected, so the order of the agents does n
             if (agent_1, agent_2) in relation or (agent_2, agent_1) in relation:
                 return True
         return False
-    
+
     else:
         if relation_name in self.relations:
             return (agent_1, agent_2) in self.relations[relation_name] or (agent_2, agent_1) in self.relations[relation_name]

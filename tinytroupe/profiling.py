@@ -15,10 +15,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-try:  # Normalizer lives under extraction
-    from .extraction.normalizer import Normalizer  # type: ignore
-except Exception:  # pragma: no cover - fallback (normalization will degrade gracefully)
-    Normalizer = None  # type: ignore
+from .extraction.normalizer import Normalizer
 
 try:  # Optional TinyPerson type
     from .agent import TinyPerson  # type: ignore
@@ -27,7 +24,14 @@ except Exception:  # pragma: no cover
 
 
 class Profiler:
-    """Population profiler with basic and advanced persona facet analysis."""
+    """Population profiler with basic and advanced persona facet analysis.
+
+    Preference facets read canonical ``preferences`` fields, with support for legacy flat fields.
+    Structured persona facets retain their field labels; missing style is not inferred
+    from personality, and long-term goals are distinct from current cognitive goals.
+    Age statistics and histograms use the same finite numeric observations, report
+    their coverage, and never infer exact ages from bands or missing values.
+    """
 
     def __init__(
         self,
@@ -138,9 +142,18 @@ class Profiler:
         ages = []
         for agent in self.agents:
             age_val = self._get_nested_attribute(agent, "age")
-            if age_val is not None and isinstance(age_val, (int, float)):
+            if (isinstance(age_val, (int, float))
+                    and not isinstance(age_val, bool) and np.isfinite(age_val)):
                 ages.append(age_val)
 
+        results["age_values"] = ages
+        results["age_coverage"] = {"included": len(ages), "total": len(self.agents)}
+        if len(ages) < len(self.agents):
+            warnings.warn(
+                f"Age statistics and histogram include {len(ages)}/{len(self.agents)} "
+                "agents with finite numeric ages. Other ages are not converted or imputed.",
+                stacklevel=2,
+            )
         if ages:
             results["age_stats"] = {
                 "mean": np.mean(ages),
@@ -192,12 +205,31 @@ class Profiler:
     # ------------------------------------------------------------------
     # Advanced persona composition
     # ------------------------------------------------------------------
+    @staticmethod
+    def _facet_descriptions(value: Any) -> List[str]:
+        """Retain structured facet values and their labels without inventing missing data."""
+        if value is None:
+            return []
+        if isinstance(value, str):
+            return [value.strip()] if value.strip() else []
+        if isinstance(value, list):
+            return [text for item in value for text in Profiler._facet_descriptions(item)]
+        if isinstance(value, dict):
+            return [f"{key}: {text}" for key, item in value.items()
+                    for text in Profiler._facet_descriptions(item)]
+        if isinstance(value, (bool, int, float)):
+            return [str(value)]
+        raise TypeError(f"Unsupported persona facet value: {type(value).__name__}")
+
     def _analyze_persona_composition(self) -> Dict[str, Any]:
         """Extract and aggregate persona-related facets, returning DataFrames per facet.
 
         Each facet DataFrame (except likes_dislikes) has columns:
           category, count, proportion, agent_count, agent_proportion, examples
-        likes_dislikes has: category, likes, dislikes, net_score, total
+        likes_dislikes has: category, likes, dislikes, net_score, total.
+        Both signs use one shared thematic partition. Counts are occurrences of
+        source descriptions, not numbers of people; each sign retains its original
+        occurrences even when the same description appears on both sides.
 
         Normalization (clustering) uses Normalizer when available; it may return fewer
         than the requested clusters ("up to N" semantics as per primary guidelines).
@@ -207,98 +239,43 @@ class Profiler:
 
         # -------------------------- helpers --------------------------
         def _extract_path(agent: Dict[str, Any], path: List[str]) -> Any:
-            # Simplified access: rely on TinyPerson.get (supports dot notation) when available.
-            joined = ".".join(path)
-            if hasattr(agent, "get") and callable(getattr(agent, "get")):
-                try:
-                    return agent.get(joined)
-                except Exception:
-                    pass
-            # Fallback for plain dict agents
-            cur: Any = agent
-            for seg in path:
-                if isinstance(cur, dict) and seg in cur:
-                    cur = cur[seg]
-                else:
-                    return None
-            return cur
+            return self._get_nested_attribute(agent, ".".join(path))
 
-        def _collect_list_per_agent(path: List[str]) -> List[List[str]]:
+        def _collect_list_per_agent(
+            path: List[str], fallback_path: Optional[List[str]] = None
+        ) -> List[List[str]]:
             data: List[List[str]] = []
             for ag in self.agents:
                 val = _extract_path(ag, path)
-                if isinstance(val, list):
-                    data.append([str(x).strip() for x in val if x])
-                else:
-                    data.append([])
+                if val is None and fallback_path is not None:
+                    val = _extract_path(ag, fallback_path)
+                data.append(self._facet_descriptions(val))
             return data
 
         def _collect_value_per_agent(path: List[str]) -> List[List[str]]:
             data: List[List[str]] = []
             for ag in self.agents:
                 val = _extract_path(ag, path)
-                if isinstance(val, str):
-                    data.append([val.strip()])
-                else:
-                    data.append([])
+                data.append(self._facet_descriptions(val))
             return data
 
-        def _split_sentences(items: List[str]) -> List[str]:
-            pieces: List[str] = []
-            for t in items:
-                for p in re.split(r"[.;]\s+", t):
-                    p = p.strip().strip("-•* ")
-                    if p:
-                        pieces.append(p)
-            return pieces
+        def _clean_descriptions(items: List[str]) -> List[str]:
+            # Keep source descriptions intact: punctuation may belong to times,
+            # abbreviations or qualifications that change the meaning of a facet.
+            return [item.strip() for item in items if item.strip()]
 
         def _normalize(
             name: str, raw_tokens: List[str], target_n: int
         ) -> Dict[str, List[str]]:
-            uniq = [r for r in {r for r in raw_tokens if r}]
+            uniq = list(dict.fromkeys(r for r in raw_tokens if r))
             if not uniq:
                 print(f"[DEBUG normalize:{name}] No tokens provided.")
                 return {}
             print(f"[DEBUG normalize:{name}] raw_tokens={len(raw_tokens)} uniq={len(uniq)} target_n={target_n}")
-            if Normalizer is None:
-                print(f"[DEBUG normalize:{name}] Normalizer unavailable; returning identity clusters.")
-                return {u: [u] for u in uniq}
-            try:
-                norm = Normalizer(uniq, n=target_n, verbose=False, max_length=self.persona_label_max_chars)  # type: ignore
-                mapping = norm.normalized_mapping()  # type: ignore[attr-defined]
-                print(f"[DEBUG normalize:{name}] clusters={len(mapping)}")
-                # Defensive guard: if an upstream change ever lets mapping exceed target_n, warn & trim locally.
-                if target_n and target_n > 0 and len(mapping) > target_n:
-                    warnings.warn(
-                        f"Normalizer returned {len(mapping)} clusters for '{name}' exceeding cap {target_n}; trimming locally.",
-                        RuntimeWarning,
-                    )
-                    # Keep largest clusters (by number of originals)
-                    ordered = sorted(mapping.items(), key=lambda kv: len(kv[1]), reverse=True)
-                    trimmed = dict(ordered[: target_n - 1]) if target_n > 1 else {}
-                    if target_n > 1:
-                        # Aggregate overflow originals under 'Other'
-                        overflow_originals: List[str] = []
-                        for _, originals in ordered[target_n - 1 :]:
-                            overflow_originals.extend(originals)
-                        if overflow_originals:
-                            trimmed["Other"] = overflow_originals
-                    else:
-                        # Single bucket scenario: collapse everything
-                        overflow_all: List[str] = []
-                        for _, originals in ordered:
-                            overflow_all.extend(originals)
-                        trimmed = {"Other": overflow_all}
-                    mapping = trimmed
-                    print(f"[DEBUG normalize:{name}] post-trim clusters={len(mapping)}")
-                return mapping
-            except Exception as e:  # pragma: no cover
-                warnings.warn(
-                    f"Normalization failed for {name}: {e}; using raw tokens.",
-                    RuntimeWarning,
-                )
-                print(f"[DEBUG normalize:{name}] Exception -> fallback identity mapping.")
-                return {u: [u] for u in uniq}
+            norm = Normalizer(uniq, n=target_n, verbose=False, max_length=self.persona_label_max_chars)
+            mapping = norm.normalized_mapping()
+            print(f"[DEBUG normalize:{name}] clusters={len(mapping)}")
+            return mapping
 
         def _distribution_df(
             mapping: Dict[str, List[str]],
@@ -533,7 +510,7 @@ class Profiler:
 
         # -------------------------- facets (debug instrumentation) --------------------------
         # 1. Interests
-        interests_per_agent = _collect_list_per_agent(["interests"])
+        interests_per_agent = _collect_list_per_agent(["preferences", "interests"], ["interests"])
         interests_tokens = [i for sub in interests_per_agent for i in sub]
         print(f"[DEBUG facet:interests] agents={len(interests_per_agent)} raw_tokens={len(interests_tokens)} sample={interests_tokens[:5]}")
         interests_map = _normalize("interests", interests_tokens, target_n=self.normalization_max_clusters)
@@ -562,11 +539,11 @@ class Profiler:
 
         # 3. Beliefs / Values
         beliefs_per_agent = _collect_list_per_agent(["beliefs"])
-        beliefs_tokens = _split_sentences([b for sub in beliefs_per_agent for b in sub])
+        beliefs_tokens = _clean_descriptions([b for sub in beliefs_per_agent for b in sub])
         print(f"[DEBUG facet:beliefs] raw_sentences={len(beliefs_tokens)} sample={beliefs_tokens[:5]}")
         beliefs_map = _normalize("beliefs", beliefs_tokens, target_n=self.normalization_max_clusters)
         rev_beliefs = {o: c for c, lst in beliefs_map.items() for o in lst}
-        per_agent_belief_tokens = [_split_sentences(sub) for sub in beliefs_per_agent]
+        per_agent_belief_tokens = [_clean_descriptions(sub) for sub in beliefs_per_agent]
         results["beliefs"] = _distribution_df(
             beliefs_map, per_agent_belief_tokens, rev_beliefs, self.normalization_max_clusters
         )
@@ -575,32 +552,29 @@ class Profiler:
             print('[DEBUG facet:beliefs] categories=', results['beliefs']['category'].tolist())
 
         # 4. Goals
-        goals_per_agent = _collect_list_per_agent(["goals"])
-        goal_tokens = _split_sentences([g for sub in goals_per_agent for g in sub])
+        goals_per_agent = _collect_list_per_agent(["long_term_goals"], ["goals"])
+        goal_tokens = _clean_descriptions([g for sub in goals_per_agent for g in sub])
         print(f"[DEBUG facet:goals] raw_sentences={len(goal_tokens)} sample={goal_tokens[:5]}")
         goals_map = _normalize("goals", goal_tokens, target_n=self.normalization_max_clusters)
         rev_goals = {o: c for c, lst in goals_map.items() for o in lst}
-        per_agent_goal_tokens = [_split_sentences(sub) for sub in goals_per_agent]
+        per_agent_goal_tokens = [_clean_descriptions(sub) for sub in goals_per_agent]
         results["goals"] = _distribution_df(goals_map, per_agent_goal_tokens, rev_goals, self.normalization_max_clusters)
         if isinstance(results["goals"], pd.DataFrame):
             print(f"[DEBUG facet:goals] rows={len(results['goals'])} nonzero={(results['goals']['count']>0).sum() if not results['goals'].empty else 0}")
             print('[DEBUG facet:goals] categories=', results['goals']['category'].tolist())
 
-        # 5. Likes / Dislikes sentiment (updated counting to real frequencies + debug)
-        likes_per_agent = _collect_list_per_agent(["likes"])
-        dislikes_per_agent = _collect_list_per_agent(["dislikes"])
+        # 5. Likes / dislikes on one common thematic axis.
+        likes_per_agent = _collect_list_per_agent(["preferences", "likes"], ["likes"])
+        dislikes_per_agent = _collect_list_per_agent(["preferences", "dislikes"], ["dislikes"])
         likes_tokens = [l for sub in likes_per_agent for l in sub]
         dislikes_tokens = [d for sub in dislikes_per_agent for d in sub]
-        likes_map = _normalize("likes", likes_tokens, target_n=self.normalization_max_clusters)
-        dislikes_map = _normalize("dislikes", dislikes_tokens, target_n=self.normalization_max_clusters)
-        rev_likes = {o: c for c, lst in likes_map.items() for o in lst}
-        rev_dislikes = {o: c for c, lst in dislikes_map.items() for o in lst}
-        like_counts = Counter(
-            rev_likes.get(t, t) for t in likes_tokens if t
-        )  # fallback to token if missing
-        dislike_counts = Counter(
-            rev_dislikes.get(t, t) for t in dislikes_tokens if t
+        preference_map = _normalize(
+            "likes_dislikes", likes_tokens + dislikes_tokens,
+            target_n=self.normalization_max_clusters,
         )
+        preference_topics = {original: category for category, items in preference_map.items() for original in items}
+        like_counts = Counter(preference_topics[token] for token in likes_tokens if token)
+        dislike_counts = Counter(preference_topics[token] for token in dislikes_tokens if token)
         sentiment_categories = set(like_counts.keys()) | set(dislike_counts.keys())
         rows_ld: List[Dict[str, Any]] = []
         for cat in sentiment_categories:
@@ -628,46 +602,15 @@ class Profiler:
         )
         if isinstance(results["likes_dislikes"], pd.DataFrame):
             print(f"[DEBUG facet:likes_dislikes] rows={len(results['likes_dislikes'])} sample={results['likes_dislikes'].head(3).to_dict('records')}")
-            # --- NEW: enforce cap consistent with normalization_max_clusters ---
-            ld_df = results["likes_dislikes"]
-            cap = self.normalization_max_clusters
-            if cap and cap > 0 and len(ld_df) > cap:
-                # Keep top 'cap' by total (likes+dislikes); aggregate tail
-                ld_df = ld_df.sort_values("total", ascending=False).reset_index(drop=True)
-                head_df = ld_df.head(cap).copy()
-                tail = ld_df.iloc[cap:]
-                other_likes = tail["likes"].sum()
-                other_dislikes = tail["dislikes"].sum()
-                if other_likes + other_dislikes > 0:
-                    other_row = pd.DataFrame([{
-                        "category": "Other",
-                        "likes": other_likes,
-                        "dislikes": other_dislikes,
-                        "net_score": other_likes - other_dislikes,
-                        "total": other_likes + other_dislikes,
-                    }])
-                    head_df = pd.concat([head_df, other_row], ignore_index=True)
-                results["likes_dislikes"] = head_df
-                print(f"[DEBUG facet:likes_dislikes] trimmed to {len(head_df)} categories (cap={cap})")
             print('[DEBUG facet:likes_dislikes] categories=', results['likes_dislikes']['category'].tolist())
         # 6. Routines
-        routine_paths = [
-            ["behaviors", "routines", "morning"],
-            ["behaviors", "routines", "workday"],
-            ["behaviors", "routines", "evening"],
-            ["behaviors", "routines", "weekend"],
-        ]
-        routines_per_agent: List[List[str]] = [[] for _ in self.agents]
-        for path in routine_paths:
-            current = _collect_list_per_agent(path)
-            for i, lst in enumerate(current):
-                routines_per_agent[i].extend(lst)
-        routines_tokens = _split_sentences(
+        routines_per_agent = _collect_list_per_agent(["behaviors", "routines"])
+        routines_tokens = _clean_descriptions(
             [r for sub in routines_per_agent for r in sub]
         )
         routines_map = _normalize("routines", routines_tokens, target_n=self.normalization_max_clusters)
         rev_routines = {o: c for c, lst in routines_map.items() for o in lst}
-        per_agent_routine_tokens = [_split_sentences(sub) for sub in routines_per_agent]
+        per_agent_routine_tokens = [_clean_descriptions(sub) for sub in routines_per_agent]
         results["routines"] = _distribution_df(
             routines_map, per_agent_routine_tokens, rev_routines, self.normalization_max_clusters
         )
@@ -682,14 +625,14 @@ class Profiler:
         )
         for ag in self.agents:
             found: List[str] = []
-            rels = ag.get("relationships", []) if isinstance(ag, dict) else []
+            rels = self._get_nested_attribute(ag, "relationships")
+            if isinstance(rels, dict):
+                rels = list(rels.values())
             if isinstance(rels, list):
                 for r in rels:
-                    if isinstance(r, dict):
-                        desc = str(r.get("description", ""))
+                    for desc in self._facet_descriptions(r):
                         matches = role_pattern.findall(desc.lower())
-                        if matches:
-                            found.extend(matches)
+                        found.extend(matches)
             roles_per_agent.append(found)
         roles_tokens = [r for sub in roles_per_agent for r in sub]
         roles_map = _normalize("roles", roles_tokens, target_n=self.normalization_max_clusters)
@@ -703,13 +646,11 @@ class Profiler:
 
         # 8. Communication style
         style_value_per_agent = _collect_value_per_agent(["style"])
-        traits_list_per_agent = _collect_list_per_agent(["personality", "traits"])
         style_tokens_per_agent: List[List[str]] = []
         style_tokens: List[str] = []
         for i in range(len(style_value_per_agent)):
             combined: List[str] = []
             combined.extend(style_value_per_agent[i])
-            combined.extend(traits_list_per_agent[i])
             split_tokens: List[str] = []
             for raw in combined:
                 # Don't split at all - preserve full semantic descriptions including multi-sentence text
@@ -1220,20 +1161,13 @@ class Profiler:
         fig, axes = plt.subplots(2, 2, figsize=(13, 8.5))
         fig.suptitle("Population Demographics", fontsize=16, fontweight="bold")
 
-    # Age distribution (now accessed solely via agent.get('age'))
+        ages = demo["age_values"]
+        coverage = demo["age_coverage"]
+        axes[0, 0].set_title(
+            f"Age Distribution ({coverage['included']}/{coverage['total']} agents)"
+        )
+        data_frames["age"] = pd.DataFrame({"age": ages})
         if "age_stats" in demo:
-            ages: List[Any] = []
-            for agent in self.agents:
-                val = None
-                if hasattr(agent, "get") and callable(getattr(agent, "get")):
-                    try:
-                        val = agent.get("age")
-                    except Exception:
-                        val = None
-                elif isinstance(agent, dict):
-                    val = agent.get("age")
-                if val is not None:
-                    ages.append(val)
             sns.histplot(
                 ages,
                 bins=min(10, max(5, int(np.sqrt(len(ages))))),
@@ -1247,10 +1181,14 @@ class Profiler:
                 linestyle="--",
                 label=f"Mean: {demo['age_stats']['mean']:.1f}",
             )
-            axes[0, 0].set_title("Age Distribution")
             axes[0, 0].set_xlabel("Age")
             axes[0, 0].legend()
-            data_frames["age"] = pd.DataFrame({"age": ages})
+        else:
+            axes[0, 0].text(
+                0.5, 0.5, "No finite numeric ages; no ages imputed.",
+                ha="center", va="center", transform=axes[0, 0].transAxes,
+            )
+            axes[0, 0].set_axis_off()
 
         # Occupations
         if "occupation_diversity" in demo and demo["occupation_diversity"].get(
@@ -1705,6 +1643,11 @@ class Profiler:
                 f.write("DEMOGRAPHICS\n")
                 f.write("-" * 20 + "\n")
 
+                coverage = demo["age_coverage"]
+                f.write(
+                    f"Numeric age coverage: {coverage['included']}/{coverage['total']} agents. "
+                    "Other ages are not converted or imputed.\n\n"
+                )
                 if "age_stats" in demo:
                     age_stats = demo["age_stats"]
                     f.write(f"Age Statistics:\n")

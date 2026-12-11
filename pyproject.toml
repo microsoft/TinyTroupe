@@ -8,7 +8,7 @@ include-package-data = true
 
 [project]
 name = "tinytroupe"
-version = "0.8.1"
+version = "0.9.0"
 authors = [
   { name="Paulo Salem", email="paulo.salem@microsoft.com" }
 ]
@@ -22,7 +22,8 @@ classifiers = [
 ]
 
 dependencies = [
-    "pandas", 
+    "pandas",
+    "openpyxl>=3.1",
     "pytest", "pytest-cov", "pytest-timeout", "pytest-html",
     "openai >= 1.65", 
     "httpx",

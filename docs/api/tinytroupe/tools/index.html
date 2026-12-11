@@ -99,15 +99,15 @@ state of the world outside of the simulation. If it does, it should be used with
 
     def __init__(self, owner=None):
         super().__init__(&#34;calendar&#34;, &#34;A basic calendar tool that allows agents to keep track meetings and appointments.&#34;, owner=owner, real_world_side_effects=False)
-        
+
         # maps date to list of events. Each event itself is a dictionary with keys &#34;title&#34;, &#34;description&#34;, &#34;owner&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;
         self.calenar = {}
-    
+
     def add_event(self, date, title, description=None, owner=None, mandatory_attendees=None, optional_attendees=None, start_time=None, end_time=None):
         if date not in self.calendar:
             self.calendar[date] = []
         self.calendar[date].append({&#34;title&#34;: title, &#34;description&#34;: description, &#34;owner&#34;: owner, &#34;mandatory_attendees&#34;: mandatory_attendees, &#34;optional_attendees&#34;: optional_attendees, &#34;start_time&#34;: start_time, &#34;end_time&#34;: end_time})
-    
+
     def find_events(self, year, month, day, hour=None, minute=None):
         # TODO
         pass
@@ -116,7 +116,7 @@ state of the world outside of the simulation. If it does, it should be used with
         if action[&#39;type&#39;] == &#34;CREATE_EVENT&#34; and action[&#39;content&#39;] is not None:
             # parse content json
             event_content = json.loads(action[&#39;content&#39;])
-            
+
             # checks whether there are any kwargs that are not valid
             valid_keys = [&#34;title&#34;, &#34;description&#34;, &#34;mandatory_attendees&#34;, &#34;optional_attendees&#34;, &#34;start_time&#34;, &#34;end_time&#34;]
             utils.check_valid_fields(event_content, valid_keys)
@@ -143,12 +143,12 @@ state of the world outside of the simulation. If it does, it should be used with
         # TODO how the atendee list will be handled? How will they be notified of the invitation? I guess they must also have a calendar themselves. &lt;-------------------------------------
 
         return utils.dedent(prompt)
-        
-    
+
+
     def actions_constraints_prompt(self) -&gt; str:
         prompt = \
             &#34;&#34;&#34;
-              
+
             &#34;&#34;&#34;
             # TODO
 
@@ -180,7 +180,7 @@ state of the world outside of the simulation. If it does, it should be used with
 <pre><code class="python">def actions_constraints_prompt(self) -&gt; str:
     prompt = \
         &#34;&#34;&#34;
-          
+
         &#34;&#34;&#34;
         # TODO
 
@@ -247,6 +247,7 @@ state of the world outside of the simulation. If it does, it should be used with
 <li><code><b><a title="tinytroupe.tools.tiny_tool.TinyTool" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool">TinyTool</a></b></code>:
 <ul class="hlist">
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
+<li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.process_action" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool.process_action">process_action</a></code></li>
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.to_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.to_json">to_json</a></code></li>
 </ul>
 </li>
@@ -292,11 +293,11 @@ state of the world outside of the simulation. If it does, it should be used with
             name (str): The name of the tool.
             description (str): A brief description of the tool.
             owner (str): The agent that owns the tool. If None, the tool can be used by anyone.
-            real_world_side_effects (bool): Whether the tool has real-world side effects. That is to say, if it has the potential to change the 
+            real_world_side_effects (bool): Whether the tool has real-world side effects. That is to say, if it has the potential to change the
                 state of the world outside of the simulation. If it does, it should be used with caution.
             exporter (ArtifactExporter): An exporter that can be used to export the results of the tool&#39;s actions. If None, the tool will not be able to export results.
             enricher (Enricher): An enricher that can be used to enrich the results of the tool&#39;s actions. If None, the tool will not be able to enrich results.
-        
+
         &#34;&#34;&#34;
         self.name = name
         self.description = description
@@ -307,28 +308,55 @@ state of the world outside of the simulation. If it does, it should be used with
 
     def _process_action(self, agent, action: dict) -&gt; bool:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def _protect_real_world(self):
         if self.real_world_side_effects:
             logger.warning(f&#34; !!!!!!!!!! Tool {self.name} has REAL-WORLD SIDE EFFECTS. This is NOT just a simulation. Use with caution. !!!!!!!!!!&#34;)
-        
+
     def _enforce_ownership(self, agent):
         if self.owner is not None and agent.name != self.owner.name:
             raise ValueError(f&#34;Agent {agent.name} does not own tool {self.name}, which is owned by {self.owner.name}.&#34;)
-    
+
     def set_owner(self, owner):
         self.owner = owner
 
     def actions_definitions_prompt(self) -&gt; str:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def actions_constraints_prompt(self) -&gt; str:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
 
     def process_action(self, agent, action: dict) -&gt; bool:
+        &#34;&#34;&#34;
+        Processes an action by delegating to the subclass implementation.
+
+        If ``_process_action`` raises an exception, the tool-level retry
+        mechanism re-invokes it (up to 3 times) after invalidating the
+        last API cache entry.  This keeps retries granular — only the
+        tool execution is repeated, avoiding side-effects that a full
+        turn-level retry would cause. Exhausted failures are observed by
+        the agent before the original exception propagates. Partial
+        side-effects are not rolled back.
+        &#34;&#34;&#34;
         self._protect_real_world()
         self._enforce_ownership(agent)
-        return self._process_action(agent, action)</code></pre>
+
+        @repeat_on_error(retries=3, exceptions=[Exception])
+        def _try_process():
+            return self._process_action(agent, action)
+
+        try:
+            return _try_process()
+        except Exception as error:
+            try:
+                agent.see(description=(
+                    f&#34;Tool &#39;{self.name}&#39; failed: {type(error).__name__}: {error}\n&#34;
+                    &#34;Successful completion is not confirmed. Partial side effects &#34;
+                    &#34;may exist and have not been undone.&#34;
+                ))
+            except Exception:
+                logger.exception(&#34;Failed to deliver tool failure feedback for %s.&#34;, self.name)
+            raise</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
@@ -378,15 +406,50 @@ state of the world outside of the simulation. If it does, it should be used with
 <span>def <span class="ident">process_action</span></span>(<span>self, agent, action: dict) ‑> bool</span>
 </code></dt>
 <dd>
-<div class="desc"></div>
+<div class="desc"><p>Processes an action by delegating to the subclass implementation.</p>
+<p>If <code>_process_action</code> raises an exception, the tool-level retry
+mechanism re-invokes it (up to 3 times) after invalidating the
+last API cache entry.
+This keeps retries granular — only the
+tool execution is repeated, avoiding side-effects that a full
+turn-level retry would cause. Exhausted failures are observed by
+the agent before the original exception propagates. Partial
+side-effects are not rolled back.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def process_action(self, agent, action: dict) -&gt; bool:
+    &#34;&#34;&#34;
+    Processes an action by delegating to the subclass implementation.
+
+    If ``_process_action`` raises an exception, the tool-level retry
+    mechanism re-invokes it (up to 3 times) after invalidating the
+    last API cache entry.  This keeps retries granular — only the
+    tool execution is repeated, avoiding side-effects that a full
+    turn-level retry would cause. Exhausted failures are observed by
+    the agent before the original exception propagates. Partial
+    side-effects are not rolled back.
+    &#34;&#34;&#34;
     self._protect_real_world()
     self._enforce_ownership(agent)
-    return self._process_action(agent, action)</code></pre>
+
+    @repeat_on_error(retries=3, exceptions=[Exception])
+    def _try_process():
+        return self._process_action(agent, action)
+
+    try:
+        return _try_process()
+    except Exception as error:
+        try:
+            agent.see(description=(
+                f&#34;Tool &#39;{self.name}&#39; failed: {type(error).__name__}: {error}\n&#34;
+                &#34;Successful completion is not confirmed. Partial side effects &#34;
+                &#34;may exist and have not been undone.&#34;
+            ))
+        except Exception:
+            logger.exception(&#34;Failed to deliver tool failure feedback for %s.&#34;, self.name)
+        raise</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.tools.TinyTool.set_owner"><code class="name flex">
@@ -444,7 +507,7 @@ state of the world outside of the simulation. If it does, it should be used with
 
     def __init__(self, owner=None, exporter=None, enricher=None):
         super().__init__(&#34;wordprocessor&#34;, &#34;A basic word processor tool that allows agents to write documents.&#34;, owner=owner, real_world_side_effects=False, exporter=exporter, enricher=enricher)
-        
+
     def write_document(self, title, content, author=None):
         logger.debug(f&#34;Writing document with title {title} and content: {content}&#34;)
 
@@ -454,13 +517,14 @@ state of the world outside of the simulation. If it does, it should be used with
             Turn any draft or outline into an actual and long document, with many, many details. Include tables, lists, and other elements.
             The result **MUST** be at least 5 times larger than the original content in terms of characters - do whatever it takes to make it this long and detailed.
             &#34;&#34;&#34;
-                
-            content = self.enricher.enrich_content(requirements=requirements, 
-                                                    content=content, 
-                                                    content_type=&#34;Document&#34;, 
+
+            content = self.enricher.enrich_content(requirements=requirements,
+                                                    content=content,
+                                                    content_type=&#34;Document&#34;,
                                                     context_info=None,
-                                                    context_cache=None, verbose=False)    
-            
+                                                    context_cache=None, verbose=False,
+                                                    min_length=5 * len(content))
+
         if self.exporter is not None:
             if author is not None:
                 artifact_name = f&#34;{title}.{author}&#34;
@@ -473,30 +537,23 @@ state of the world outside of the simulation. If it does, it should be used with
             self.exporter.export(artifact_name=artifact_name, artifact_data= json_doc, content_type=&#34;Document&#34;, content_format=&#34;md&#34;, target_format=&#34;json&#34;)
 
     def _process_action(self, agent, action) -&gt; bool:
-        try:
-            if action[&#39;type&#39;] == &#34;WRITE_DOCUMENT&#34; and action[&#39;content&#39;] is not None:
-                # parse content json
-                if isinstance(action[&#39;content&#39;], str):
-                    doc_spec = utils.extract_json(action[&#39;content&#39;])
-                else:
-                    doc_spec = action[&#39;content&#39;]
-                
-                # checks whether there are any kwargs that are not valid
-                valid_keys = [&#34;title&#34;, &#34;content&#34;, &#34;author&#34;]
-                utils.check_valid_fields(doc_spec, valid_keys)
-
-                # uses the kwargs to create a new document
-                self.write_document(**doc_spec)
-
-                return True
-
+        if action[&#39;type&#39;] == &#34;WRITE_DOCUMENT&#34; and action[&#39;content&#39;] is not None:
+            # parse content json
+            if isinstance(action[&#39;content&#39;], str):
+                doc_spec = utils.extract_json(action[&#39;content&#39;])
             else:
-                return False
-        except json.JSONDecodeError as e:
-            logger.error(f&#34;Error parsing JSON content: {e}. Original content: {action[&#39;content&#39;]}&#34;)
-            return False
-        except Exception as e:
-            logger.error(f&#34;Error processing action: {e}&#34;)
+                doc_spec = action[&#39;content&#39;]
+
+            # checks whether there are any kwargs that are not valid
+            valid_keys = [&#34;title&#34;, &#34;content&#34;, &#34;author&#34;]
+            utils.check_valid_fields(doc_spec, valid_keys)
+
+            # uses the kwargs to create a new document
+            self.write_document(**doc_spec)
+
+            return True
+
+        else:
             return False
 
     def actions_definitions_prompt(self) -&gt; str:
@@ -508,8 +565,8 @@ state of the world outside of the simulation. If it does, it should be used with
                 * author: The author of the document. You should put your own name. Optional.
             &#34;&#34;&#34;
         return utils.dedent(prompt)
-        
-    
+
+
     def actions_constraints_prompt(self) -&gt; str:
         prompt = \
             &#34;&#34;&#34;
@@ -592,13 +649,14 @@ state of the world outside of the simulation. If it does, it should be used with
         Turn any draft or outline into an actual and long document, with many, many details. Include tables, lists, and other elements.
         The result **MUST** be at least 5 times larger than the original content in terms of characters - do whatever it takes to make it this long and detailed.
         &#34;&#34;&#34;
-            
-        content = self.enricher.enrich_content(requirements=requirements, 
-                                                content=content, 
-                                                content_type=&#34;Document&#34;, 
+
+        content = self.enricher.enrich_content(requirements=requirements,
+                                                content=content,
+                                                content_type=&#34;Document&#34;,
                                                 context_info=None,
-                                                context_cache=None, verbose=False)    
-        
+                                                context_cache=None, verbose=False,
+                                                min_length=5 * len(content))
+
     if self.exporter is not None:
         if author is not None:
             artifact_name = f&#34;{title}.{author}&#34;
@@ -617,6 +675,7 @@ state of the world outside of the simulation. If it does, it should be used with
 <li><code><b><a title="tinytroupe.tools.tiny_tool.TinyTool" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool">TinyTool</a></b></code>:
 <ul class="hlist">
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
+<li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.process_action" href="tiny_tool.html#tinytroupe.tools.tiny_tool.TinyTool.process_action">process_action</a></code></li>
 <li><code><a title="tinytroupe.tools.tiny_tool.TinyTool.to_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.to_json">to_json</a></code></li>
 </ul>
 </li>
