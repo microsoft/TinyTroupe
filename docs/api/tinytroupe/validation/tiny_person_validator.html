@@ -61,6 +61,8 @@ class TinyPersonValidator:
         This method sends a series of questions to the TinyPerson instance to validate its responses using OpenAI&#39;s LLM.
         The method returns a float value representing the confidence score of the validation process.
         If the validation process fails, the method returns None.
+        The evaluator receives the remaining ten-round interview budget privately;
+        exhaustion never substitutes a score for an incomplete assessment.
 
         Args:
             person (TinyPerson): The TinyPerson instance to be validated.
@@ -74,26 +76,34 @@ class TinyPersonValidator:
         &#34;&#34;&#34;
         # Initiating the current messages
         current_messages = []
-        
+        max_iterations = 10
+        cur_iteration = 0
+        prompt_values = {
+            &#34;expectations&#34;: expectations,
+            &#34;max_question_rounds&#34;: max_iterations,
+            &#34;remaining_question_rounds&#34;: max_iterations,
+            &#34;final_assessment&#34;: False,
+        }
+
         # Generating the prompt to check the person
         check_person_prompt_template_path = os.path.join(os.path.dirname(__file__), &#39;prompts/check_person.mustache&#39;)
         with open(check_person_prompt_template_path, &#39;r&#39;, encoding=&#39;utf-8&#39;, errors=&#39;replace&#39;) as f:
             check_agent_prompt_template = f.read()
-        
-        system_prompt = chevron.render(check_agent_prompt_template, {&#34;expectations&#34;: expectations})
+
+        system_prompt = chevron.render(check_agent_prompt_template, prompt_values)
 
         # use dedent
         import textwrap
         user_prompt = textwrap.dedent(\
         &#34;&#34;&#34;
-        Now, based on the following characteristics of the person being interviewed, and following the rules given previously, 
+        Now, based on the following characteristics of the person being interviewed, and following the rules given previously,
         create your questions and interview the person. Good luck!
 
         &#34;&#34;&#34;)
 
         if include_agent_spec:
             user_prompt += f&#34;\n\n{json.dumps(person._persona, indent=4)}&#34;
-        
+
         # TODO this was confusing the expect
         #else:
         #    user_prompt += f&#34;\n\nMini-biography of the person being interviewed: {person.minibio()}&#34;
@@ -109,11 +119,9 @@ class TinyPersonValidator:
 
         message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
-        max_iterations = 10  # Limit the number of iterations to prevent infinite loops
-        cur_iteration = 0
         while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
             cur_iteration += 1
-            
+
             # Check if we have questions to ask
             if message.questions:
                 # Format questions as a text block
@@ -121,9 +129,9 @@ class TinyPersonValidator:
                     questions_text = f&#34;{message.next_phase_description}\n\n&#34;
                 else:
                     questions_text = &#34;&#34;
-                
+
                 questions_text += &#34;\n&#34;.join([f&#34;{i+1}. {q}&#34; for i, q in enumerate(message.questions)])
-                
+
                 current_messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: questions_text})
                 logger.info(f&#34;Question validation:\n{questions_text}&#34;)
 
@@ -134,6 +142,13 @@ class TinyPersonValidator:
 
                 # Appending the responses to the current conversation and checking the next message
                 current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: responses})
+                prompt_values.update(
+                    remaining_question_rounds=max_iterations - cur_iteration,
+                    final_assessment=cur_iteration == max_iterations,
+                )
+                current_messages[0][&#34;content&#34;] = chevron.render(
+                    check_agent_prompt_template, prompt_values,
+                )
                 message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
             else:
                 # If no questions but not complete, something went wrong
@@ -176,6 +191,8 @@ class TinyPersonValidator:
         This method sends a series of questions to the TinyPerson instance to validate its responses using OpenAI&#39;s LLM.
         The method returns a float value representing the confidence score of the validation process.
         If the validation process fails, the method returns None.
+        The evaluator receives the remaining ten-round interview budget privately;
+        exhaustion never substitutes a score for an incomplete assessment.
 
         Args:
             person (TinyPerson): The TinyPerson instance to be validated.
@@ -189,26 +206,34 @@ class TinyPersonValidator:
         &#34;&#34;&#34;
         # Initiating the current messages
         current_messages = []
-        
+        max_iterations = 10
+        cur_iteration = 0
+        prompt_values = {
+            &#34;expectations&#34;: expectations,
+            &#34;max_question_rounds&#34;: max_iterations,
+            &#34;remaining_question_rounds&#34;: max_iterations,
+            &#34;final_assessment&#34;: False,
+        }
+
         # Generating the prompt to check the person
         check_person_prompt_template_path = os.path.join(os.path.dirname(__file__), &#39;prompts/check_person.mustache&#39;)
         with open(check_person_prompt_template_path, &#39;r&#39;, encoding=&#39;utf-8&#39;, errors=&#39;replace&#39;) as f:
             check_agent_prompt_template = f.read()
-        
-        system_prompt = chevron.render(check_agent_prompt_template, {&#34;expectations&#34;: expectations})
+
+        system_prompt = chevron.render(check_agent_prompt_template, prompt_values)
 
         # use dedent
         import textwrap
         user_prompt = textwrap.dedent(\
         &#34;&#34;&#34;
-        Now, based on the following characteristics of the person being interviewed, and following the rules given previously, 
+        Now, based on the following characteristics of the person being interviewed, and following the rules given previously,
         create your questions and interview the person. Good luck!
 
         &#34;&#34;&#34;)
 
         if include_agent_spec:
             user_prompt += f&#34;\n\n{json.dumps(person._persona, indent=4)}&#34;
-        
+
         # TODO this was confusing the expect
         #else:
         #    user_prompt += f&#34;\n\nMini-biography of the person being interviewed: {person.minibio()}&#34;
@@ -224,11 +249,9 @@ class TinyPersonValidator:
 
         message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
-        max_iterations = 10  # Limit the number of iterations to prevent infinite loops
-        cur_iteration = 0
         while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
             cur_iteration += 1
-            
+
             # Check if we have questions to ask
             if message.questions:
                 # Format questions as a text block
@@ -236,9 +259,9 @@ class TinyPersonValidator:
                     questions_text = f&#34;{message.next_phase_description}\n\n&#34;
                 else:
                     questions_text = &#34;&#34;
-                
+
                 questions_text += &#34;\n&#34;.join([f&#34;{i+1}. {q}&#34; for i, q in enumerate(message.questions)])
-                
+
                 current_messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: questions_text})
                 logger.info(f&#34;Question validation:\n{questions_text}&#34;)
 
@@ -249,6 +272,13 @@ class TinyPersonValidator:
 
                 # Appending the responses to the current conversation and checking the next message
                 current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: responses})
+                prompt_values.update(
+                    remaining_question_rounds=max_iterations - cur_iteration,
+                    final_assessment=cur_iteration == max_iterations,
+                )
+                current_messages[0][&#34;content&#34;] = chevron.render(
+                    check_agent_prompt_template, prompt_values,
+                )
                 message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
             else:
                 # If no questions but not complete, something went wrong
@@ -271,7 +301,9 @@ class TinyPersonValidator:
 <div class="desc"><p>Validate a TinyPerson instance using OpenAI's LLM.</p>
 <p>This method sends a series of questions to the TinyPerson instance to validate its responses using OpenAI's LLM.
 The method returns a float value representing the confidence score of the validation process.
-If the validation process fails, the method returns None.</p>
+If the validation process fails, the method returns None.
+The evaluator receives the remaining ten-round interview budget privately;
+exhaustion never substitutes a score for an incomplete assessment.</p>
 <h2 id="args">Args</h2>
 <dl>
 <dt><strong><code>person</code></strong> :&ensp;<code>TinyPerson</code></dt>
@@ -302,6 +334,8 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
     This method sends a series of questions to the TinyPerson instance to validate its responses using OpenAI&#39;s LLM.
     The method returns a float value representing the confidence score of the validation process.
     If the validation process fails, the method returns None.
+    The evaluator receives the remaining ten-round interview budget privately;
+    exhaustion never substitutes a score for an incomplete assessment.
 
     Args:
         person (TinyPerson): The TinyPerson instance to be validated.
@@ -315,26 +349,34 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
     &#34;&#34;&#34;
     # Initiating the current messages
     current_messages = []
-    
+    max_iterations = 10
+    cur_iteration = 0
+    prompt_values = {
+        &#34;expectations&#34;: expectations,
+        &#34;max_question_rounds&#34;: max_iterations,
+        &#34;remaining_question_rounds&#34;: max_iterations,
+        &#34;final_assessment&#34;: False,
+    }
+
     # Generating the prompt to check the person
     check_person_prompt_template_path = os.path.join(os.path.dirname(__file__), &#39;prompts/check_person.mustache&#39;)
     with open(check_person_prompt_template_path, &#39;r&#39;, encoding=&#39;utf-8&#39;, errors=&#39;replace&#39;) as f:
         check_agent_prompt_template = f.read()
-    
-    system_prompt = chevron.render(check_agent_prompt_template, {&#34;expectations&#34;: expectations})
+
+    system_prompt = chevron.render(check_agent_prompt_template, prompt_values)
 
     # use dedent
     import textwrap
     user_prompt = textwrap.dedent(\
     &#34;&#34;&#34;
-    Now, based on the following characteristics of the person being interviewed, and following the rules given previously, 
+    Now, based on the following characteristics of the person being interviewed, and following the rules given previously,
     create your questions and interview the person. Good luck!
 
     &#34;&#34;&#34;)
 
     if include_agent_spec:
         user_prompt += f&#34;\n\n{json.dumps(person._persona, indent=4)}&#34;
-    
+
     # TODO this was confusing the expect
     #else:
     #    user_prompt += f&#34;\n\nMini-biography of the person being interviewed: {person.minibio()}&#34;
@@ -350,11 +392,9 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
 
     message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
-    max_iterations = 10  # Limit the number of iterations to prevent infinite loops
-    cur_iteration = 0
     while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
         cur_iteration += 1
-        
+
         # Check if we have questions to ask
         if message.questions:
             # Format questions as a text block
@@ -362,9 +402,9 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
                 questions_text = f&#34;{message.next_phase_description}\n\n&#34;
             else:
                 questions_text = &#34;&#34;
-            
+
             questions_text += &#34;\n&#34;.join([f&#34;{i+1}. {q}&#34; for i, q in enumerate(message.questions)])
-            
+
             current_messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: questions_text})
             logger.info(f&#34;Question validation:\n{questions_text}&#34;)
 
@@ -375,6 +415,13 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
 
             # Appending the responses to the current conversation and checking the next message
             current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: responses})
+            prompt_values.update(
+                remaining_question_rounds=max_iterations - cur_iteration,
+                final_assessment=cur_iteration == max_iterations,
+            )
+            current_messages[0][&#34;content&#34;] = chevron.render(
+                check_agent_prompt_template, prompt_values,
+            )
             message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
         else:
             # If no questions but not complete, something went wrong
@@ -423,7 +470,11 @@ validated to form a valid model.</p>
 <dd>
 <div class="desc"></div>
 </dd>
-<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.justification"><code class="name">var <span class="ident">justification</span> : Optional[str]</code></dt>
+<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.justification"><code class="name">var <span class="ident">justification</span> : str | None</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -431,7 +482,11 @@ validated to form a valid model.</p>
 <dd>
 <div class="desc"></div>
 </dd>
-<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.next_phase_description"><code class="name">var <span class="ident">next_phase_description</span> : Optional[str]</code></dt>
+<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.validation.tiny_person_validator.ValidationResponse.next_phase_description"><code class="name">var <span class="ident">next_phase_description</span> : str | None</code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -472,7 +527,9 @@ validated to form a valid model.</p>
 <ul class="">
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.is_complete" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.is_complete">is_complete</a></code></li>
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.justification" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.justification">justification</a></code></li>
+<li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.model_computed_fields" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.model_computed_fields">model_computed_fields</a></code></li>
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.model_config" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.model_fields" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.model_fields">model_fields</a></code></li>
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.next_phase_description" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.next_phase_description">next_phase_description</a></code></li>
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.questions" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.questions">questions</a></code></li>
 <li><code><a title="tinytroupe.validation.tiny_person_validator.ValidationResponse.score" href="#tinytroupe.validation.tiny_person_validator.ValidationResponse.score">score</a></code></li>

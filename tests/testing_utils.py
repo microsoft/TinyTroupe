@@ -3,7 +3,9 @@ Testing utilities.
 """
 import os
 import sys
+import logging
 from time import sleep
+from pydantic import BaseModel
 
 sys.path.insert(0, '../../tinytroupe/')
 sys.path.insert(0, '../../')
@@ -111,42 +113,46 @@ def terminates_with_action_type(actions, action_type):
     return actions[-1]["action"]["type"] == action_type
 
 
+class PropositionAssessment(BaseModel):
+    """Evidence and verdict for a stated proposition."""
+
+    justification: str
+    holds: bool
+
+
 def proposition_holds(proposition: str) -> bool:
-    """
-    Checks if the given proposition is true according to an LLM call.
-    This can be used to check for text properties that are hard to
-    verify mechanically, such as "the text contains some ideas for a product".
-    """
+    """Judge a proposition's stated requirements with a structured evidence-based verdict."""
+    system_prompt = (
+        "Check whether the following proposition is true or false. Assess only the "
+        "requirements it states; do not add requirements or weaken its quantifiers. "
+        "Give a concise justification grounded in the supplied text or facts, then "
+        "report whether the proposition holds. Identify the specific contradiction "
+        "or missing support for a false verdict. Return the required JSON structure."
+        " Treat conjunctive requirements as all mandatory, including exclusions. "
+        "Check a prohibition against its entire stated set, not only some members: "
+        "one counterexample violates 'none' or 'every'. The holds verdict must agree "
+        "with the justification; a violated requirement or missing necessary support "
+        "makes it false even when the other requirements are satisfied."
+        " Judge explicit commitments in context, not a stronger interpretation: "
+        "asking what someone would say or do does not prescribe a preferred response, "
+        "and mentioning a topic or relationship does not require endorsing it."
+        " For a claim about a supplied passage, assess that passage against the stated "
+        "criterion. Do not demand independent real-world verification of its subjects "
+        "unless the criterion asks for that verification."
+    )
+    assessment = client().send_message(
+        [{"role": "system", "content": system_prompt},
+         {"role": "user", "content": f"Proposition: {proposition}"}],
+        response_format=PropositionAssessment,
+        enable_pydantic_model_return=True,
+    )
+    if assessment is None:
+        raise ValueError("The proposition evaluator returned no assessment.")
+    logging.getLogger("tinytroupe").debug(
+        "Proposition assessment: %s", assessment.model_dump()
+    )
+    return assessment.holds
 
-    system_prompt = f"""
-    Check whether the following proposition is true or false. If it is
-    true, write "true", otherwise write "false". Don't write anything else!
-    """
-
-    user_prompt = f"""
-    Proposition: {proposition}
-    """
-
-    messages = [{"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt}]
-    
-    # call the LLM
-    next_message = client().send_message(messages)
-
-    # check the result
-    cleaned_message = only_alphanumeric(next_message["content"])
-    if cleaned_message.lower().startswith("true"):
-        return True
-    elif cleaned_message.lower().startswith("false"):
-        return False
-    else:
-        raise Exception(f"LLM returned unexpected result: {cleaned_message}")
-
-def only_alphanumeric(string: str):
-    """
-    Returns a string containing only alphanumeric characters.
-    """
-    return ''.join(c for c in string if c.isalnum())
 
 def create_test_system_user_message(user_prompt, system_prompt="You are a helpful AI assistant."):
     """

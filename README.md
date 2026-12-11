@@ -14,7 +14,7 @@
 >[!TIP]
 >📄 **New Paper Released!** Check out our [TinyTroupe paper (preprint)](https://arxiv.org/abs/2507.09788) that describes the library and its use cases in detail. You can find the related experiments and complementary material in the [publications/](./publications/) folder.
 
-*TinyTroupe* is an experimental Python library that allows the **simulation** of people with specific personalities, interests, and goals. These artificial agents - `TinyPerson`s - can listen to us and one another, reply back, and go about their lives in simulated `TinyWorld` environments. This is achieved by leveraging the power of Large Language Models (LLMs), notably GPT-4, to generate realistic simulated behavior. This allows us to investigate a wide range of **convincing interactions** and **consumer types**, with **highly customizable personas**, under **conditions of our choosing**. The focus is thus on *understanding* human behavior and not on directly *supporting it* (like, say, AI assistants do) -- this results in, among other things, specialized mechanisms that make sense only in a simulation setting. Further, unlike other *game-like* LLM-based simulation approaches, TinyTroupe aims at enlightening productivity and business scenarios, thereby contributing to more successful projects and products. Here are some application ideas to **enhance human imagination**:
+*TinyTroupe* is an experimental Python library that allows the **simulation** of people with specific personalities, interests, and goals. These artificial agents - `TinyPerson`s - can listen to us and one another, reply back, and go about their lives in simulated `TinyWorld` environments. This is achieved by leveraging the power of Large Language Models (LLMs), with GPT-6 Luna as the default, to generate realistic simulated behavior. This allows us to investigate a wide range of **convincing interactions** and **consumer types**, with **highly customizable personas**, under **conditions of our choosing**. The focus is thus on *understanding* human behavior and not on directly *supporting it* (like, say, AI assistants do) -- this results in, among other things, specialized mechanisms that make sense only in a simulation setting. Further, unlike other *game-like* LLM-based simulation approaches, TinyTroupe aims at enlightening productivity and business scenarios, thereby contributing to more successful projects and products. Here are some application ideas to **enhance human imagination**:
 
   - **Advertisement:** TinyTroupe can **evaluate digital ads (e.g., Bing Ads)** offline with a simulated audience before spending money on them!
   - **Software Testing:** TinyTroupe can **provide test input** to systems (e.g., search engines, chatbots or copilots) and then **evaluate the results**.
@@ -44,9 +44,11 @@ We are releasing *TinyTroupe* at a relatively early stage, with considerable wor
 - 🌟 [Principles](#principles)
 - 🏗️ [Project Structure](#project-structure)
 - 📖 [Using the Library](#using-the-library)
+- [Action-sampling guide](./docs/guides/action-sampling.md)
+- [Consolidated studies](./studies/README.md)
 - 🤝 [Contributing](#contributing)
 - 🙏 [Acknowledgements](#acknowledgements)
-- 📜 [Citing TinyTroupe](#how-to-cite-tinytroupe)
+- 📜 [Citing TinyTroupe](#citing-tinytroupe)
 - ⚖️ [Legal Disclaimer](#legal-disclaimer)
 - ™️ [Trademarks](#trademarks)
 
@@ -54,6 +56,43 @@ We are releasing *TinyTroupe* at a relatively early stage, with considerable wor
 ## LATEST NEWS
 
 <details open>
+<summary><b>0.9.0: GPT-6 Luna is the default model</b></summary>
+
+- GPT-6 Luna is the default model for generation, evaluation and analysis, with `medium` reasoning effort; selected straightforward notebooks explicitly use `low`.
+- A normal sampled TinyPerson turn now uses two model calls: one to propose possible actions and their probabilities, and one to realize the externally sampled choice. Memory work, retries and optional checks can add calls.
+- Optional action verification includes distribution, turn and sampled-choice checks; structural validation always runs. Bounded repairs preserve the selected choice and fail explicitly on exhaustion.
+- Optional [presentation pipelines](./docs/guides/presentation.md) translate displayed agent speech and thoughts without changing simulation inputs, memory or evaluation. Translation is off by default because it adds model calls; the monk example enables it.
+- [Population sampling](./docs/guides/population-sampling.md) preserves probability mass and applies cohort eligibility before planning. The travel and Colombia examples use sourced fine-grained age references and opt into exact sampled-age enforcement.
+- All 22 maintained example notebooks have saved Luna executions, including result tables and charts. The examples include the new coupon and Parmigiano Reggiano empirical comparisons. Saved runs are demonstrations, not a uniformly matched benchmark or proof of calibrated human prediction.
+- Read the [sampler guide](./docs/guides/action-sampling.md) and [consolidated study](./studies/luna-migration.md) for the contract, adopted fixes and accepted limitations. Adoption is not a claim of universal Mini parity or calibrated human prediction.
+
+**Upgrading from 0.8.1 or earlier:** this update changes the default model and action-generation
+path, not just the model name. Review local `config.ini` overrides: installing the
+package does not replace them. Start a fresh kernel and select a new simulation
+cache path when changing models, reasoning effort or sampling behavior; preserve
+old caches as historical evidence. To use semantic verification, explicitly set
+`ENABLE_QUALITY_CHECKS=True` and select its subchecks. Existing model/API access
+requirements still apply. See the [examples guide](./examples/README.md) for the
+current effort profiles and execution provenance.
+
+Remove `REASONING_MODEL` from local configurations and `use_reasoning_model`
+from `Proposition(...)` calls: evaluations now use `MODEL`. If you passed the
+old Boolean positionally, remove it and pass any `precondition_function` by keyword.
+For Azure deployments with custom names, set `MODEL` to the underlying model ID
+and `AZURE_CHAT_DEPLOYMENT` to the deployment name.
+
+</details>
+
+<details>
+<summary><b>[2026-10-23] 0.8.1: web grounding security</b></summary>
+
+[0.8.1 on `main`](https://github.com/microsoft/TinyTroupe/pull/174) enabled
+hostname and network-address restrictions for webpage grounding by default.
+It still used GPT-5 Mini.
+
+</details>
+
+<details>
 <summary><b>[2026-03-28] Release 0.7.0: support for vision modality.</b></summary>
 
   - Take a look one example [Vision for Product, Diagnosis and Appreciation Feedback (image modality)](./examples/Vision%20for%20Product%2C%20Diagnosis%20and%20Appreciation%20Feedback%20%28image%20modality%29.ipynb) notebook.
@@ -134,7 +173,6 @@ Let's begin with a simple customer interview scenario, where a business consulta
 </p>
 
 The conversation can go on for a few steps to dig deeper and deeper until the consultant is satisfied with the information gathered; for instance, a concrete project idea:
-The conversation can go on for a few steps to dig deeper and deeper until the consultant is satisfied with the information gathered; for instance, a concrete project idea:
 <p align="center">
   <img src="./docs/example_screenshot_customer-interview-2.png" alt="An example.">
 </p>
@@ -203,11 +241,11 @@ You can find other examples in the [examples/](./examples/) folder.
 To run the library, you need:
   - Python 3.10 or higher. We'll assume you are using [Anaconda](https://docs.anaconda.com/anaconda/install/), but you can use other Python distributions.
   - [Git](https://git-scm.com/downloads) for cloning the repository and for installing the library via `pip`.
-  - Access to Azure OpenAI Service or Open AI GPT-4 APIs. You can get access to the Azure OpenAI Service [here](https://azure.microsoft.com/en-us/products/ai-services/openai-service), and to the OpenAI API [here](https://platform.openai.com/). 
+  - Access to an OpenAI or Azure OpenAI endpoint supporting your configured models. You can get access to the Azure OpenAI Service [here](https://azure.microsoft.com/en-us/products/ai-services/openai-service), and to the OpenAI API [here](https://platform.openai.com/).
       * For Azure OpenAI Service, you will need to set the `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` environment variables to your API key and endpoint, respectively.
       * For OpenAI, you will need to set the `OPENAI_API_KEY` environment variable to your API key.
       * For example, on Linux/macOS: `export OPENAI_API_KEY=your-key-here`, or on Windows (PowerShell): `$env:OPENAI_API_KEY="your-key-here"`. To persist it, add it to your shell profile or use `setx OPENAI_API_KEY "your-key-here"` on Windows.
-  - By default, TinyTroupe `config.ini` is set to use OpenAI API with `gpt-5-mini` as the main model. The previous default (`gpt-4.1-mini`) is now considered legacy but is still expected to work. You can customize these values by including your own `config.ini` file in the same folder as the program or notebook you are running. An example of a `config.ini` file is provided in the [examples/](./examples/) folder.
+  - By default, TinyTroupe `config.ini` is set to use OpenAI API with `gpt-6-luna` as the main model and `medium` reasoning effort. Earlier models such as `gpt-5-mini` and `gpt-4.1-mini` remain configurable. You can customize these values by including your own `config.ini` file in the same folder as the program or notebook you are running. An example of a `config.ini` file is provided in the [examples/](./examples/) folder.
 
 >[!IMPORTANT]
 > **Content Filters**: To ensure no harmful content is generated during simulations, it is strongly recommended to use content filters whenever available at the API level. In particular, **if using Azure OpenAI, there's extensive support for content moderation, and we urge you to use it.** For details about how to do so, please consult [the corresponding Azure OpenAI documentation](https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/content-filter). If content filters are in place, and an API call is rejected by them, the library will raise an exception, as it will be unable to proceed with the simulation at that point.
@@ -305,7 +343,8 @@ The project is structured as follows:
   - `/tests`: contains the unit tests for the library. You can use the `test.bat` script to run these.
   - `/examples`: contains examples that show how to use the library, mainly using Jupyter notebooks (for greater readability), but also as pure Python scripts.
   - `/data`: any data used by the examples or the library.
-  - `/docs`: documentation for the project.
+  - `/docs`: documentation for the project, including the [action-sampling guide](./docs/guides/action-sampling.md).
+  - `/studies`: consolidated research findings, adopted fixes and known limitations; raw experiments remain in local-only storage.
   - `/publications`: contains artifacts related to research publications associated with the TinyTroupe project.
 
 
@@ -425,6 +464,10 @@ The other is by defining the agent programmatically, with statements like these:
 
 You can also combine both approaches, using the JSON file as a base and then adding or modifying details programmatically.
 
+When describing choices, distinguish capabilities from requirements. For example, "no supervision needed"
+does not forbid adult participation, but also does not establish unmentioned safeguards or parental controls.
+The agent prompt preserves that distinction without prescribing which option a person should prefer.
+
 #### Fragments
 
 `TinyPerson`s can also be further enriched via **fragments**, which are sub-specifications that can be added to the main specification. This is useful to reuse common parts across different agents. For example, the following fragment can be used to specify love of travel ([examples/fragments/travel_enthusiast.agent.fragment.json](./examples/fragments/travel_enthusiast.agent.fragment.json)):
@@ -481,6 +524,20 @@ lisa.import_fragment("./examples/fragments/travel_enthusiast.agent.fragment.json
 
 `TinyPersonFactory` provides a powerful way to generate agents using LLMs, which is especially useful for creating diverse populations for market research or other simulation scenarios.
 
+Population sampling and action sampling are separate mechanisms. The factory
+constructs people from supplied population requirements and sampled traits;
+[external action sampling](#external-action-sampling) selects behavior for an
+already-defined person. Neither mechanism guarantees empirical calibration.
+The [Luna study](./studies/luna-migration.md) records the findings and known
+limitations without mixing experimental history into this API reference.
+
+Put cohort eligibility into the factory's sampling description **before planning**.
+Adding “parent of young children” only to `generate_people(agent_particularities=...)`
+does not recondition an already drawn national-adult age distribution.
+Numeric intervals are uniform draws, not merely possible-value bounds: use
+weighted, appropriately narrow strata for skewed variables and preserve the
+small mass of rare tails. See the [population-sampling guide](./docs/guides/population-sampling.md).
+
 ```python
 from tinytroupe.factory import TinyPersonFactory
 
@@ -505,7 +562,51 @@ people = factory.generate_people(number_of_people=50, parallelize=True, verbose=
 
 The `parallelize` parameter defaults to `True`, which significantly speeds up population generation by creating agents concurrently via parallel API calls.
 
-The factory automatically creates a sampling plan to ensure diverse representation. You can inspect this:
+The factory automatically creates a sampling plan to guide population coverage. The original population definition is retained during planning rather than replaced by the
+model's dimension summary. It and each selected stratum's description are passed through to persona generation, including
+eligibility conditions that are not repeated in every sampled field. Inspect the generated biographies
+as well as the plan: valid plan structure does not guarantee eligible households, diverse preferences,
+or empirical representativeness.
+Within each directive the factory draws concrete numeric values and categorical alternatives before
+asking the model to write a biography. Numeric intervals use uniform draws (inclusive for integers);
+categorical draws use supplied weights conditioned on allowed options, or equal weights if none are
+supplied. These are explicit sampling assumptions, not estimated population joint distributions.
+Explicit primary requirements take precedence over incompatible additional sampled characteristics.
+When the primary requirement permits alternatives, generation must first consider every permitted
+alternative before discarding a compatible sampled fact. The final source audit checks ownership,
+qualifications and current-versus-former status; examples are not facts about the requested person.
+Requirements about the generated person's marriage or children cannot be satisfied by assigning them
+to that person's parents instead. Compatible sampled ages must be retained, including zero for an infant.
+Being single, having no children, or requesting detailed travel preferences does not itself require an
+adult. Requests for detailed fields do not justify aging someone up or inventing adult beliefs and
+independent decisions for an infant.
+During interaction, a demanded answer format does not grant the person an ability they lack.
+An infant or toddler may express a concrete reaction without understanding a purchasing-propensity
+scale; no arbitrary rating or invented caregiver answer should fill that gap. This is task-specific,
+not a blanket exclusion of children's preferences or numerical abilities.
+Language proficiency also constrains communication; a questionnaire's language
+does not grant fluency or imply an unmentioned interpreter.
+All mandatory generation fields must be present in the returned specification.
+Generated `beliefs` must be a list of strings so ordinary persona fragments remain composable.
+Malformed specifications are rejected before agent registration and receive concrete corrective
+feedback within the existing bounded retries. Exhausting generation attempts raises `RuntimeError`
+and restores the unused sampled characteristics rather than returning an apparently successful person.
+Instructions for defining sampling dimensions and their possible values apply to population planning,
+not to individual biographies. Generated personas should describe their own sampled characteristics
+and eligibility, without copying catalogs of alternative traits or population distributions.
+For explicitly requested behavioral contrasts, the planner is instructed to reserve compatible
+singleton selections at their opposing ends when sample size and eligibility permit. An option
+allowed only in a mixed list can disappear from a small realized sample. Inspect the returned
+allocations: illustrative contrast coverage is not measured behavioral prevalence, and must not
+override supplied demographic proportions or prescribe survey ratings.
+Opposing categorical traits must be separately selectable. A single option combining strong
+resistance and impulsive adoption with "or" does not preserve either contrast when sampled;
+inspect the generated dimension vocabulary as well as the plan and biographies.
+Behavioral contrasts should retain compatible weighted demographic alternatives rather
+than fix a race, gender or region to make a profile distinctive. Redundant optional
+descriptions, such as a race-specific cultural profile drawn independently of race,
+can remain unconstrained to avoid conflicts. This preserves expected marginal weights,
+not exact realized quotas, measured demographic correlations, or empirical representativeness.
 
 ```python
 # View the sampling dimensions and plan
@@ -564,7 +665,6 @@ Oscar --> Lisa: [CONVERSATION]
 ```
 
 `TinyWorld` enforces very little constraints on the possible interactions. Subclasses, however, are supposed to provide more structured environments. 
-`TinyWorld` enforces very little constraints on the possible interactions. Subclasses, however, are supposed to provide more structured environments. 
 
 ### Interactive Agent Exploration
 
@@ -590,7 +690,50 @@ profiler = Profiler()
 profiler.profile(people)  # displays demographic and trait distributions
 ```
 
-This helps validate that your generated population has the diversity and characteristics you intended.
+This helps inspect whether the generated population has the characteristics you intended;
+it does not establish representativeness. Structured health, communication style,
+routines, long-term goals and relationships retain their source field labels.
+Profile counts describe source entries rather than fragments split at punctuation.
+
+The model-facing sampling format uses nonempty lists of local option identifiers, then restores
+their exact names and option text in the public plan.
+Plan quantities must sum to the requested population size; empty, duplicate or out-of-range identifiers,
+invalid counts, and invalid numeric bounds fail explicitly. Optional dimensions use null rather than
+empty lists in the intermediate response and are omitted from the restored plan.
+Optional dimensions can remain unconstrained, and the planner checks age compatibility and population coverage.
+These checks do **not** establish representative joint distributions or calibrated population proportions.
+
+Persona profiling groups source text through identifier assignments rather than asking the model to copy it.
+`Normalizer(elements, n=6, max_length=40)` returns up to six semantic categories, preserving the original strings and duplicate occurrences.
+Collections larger than 240 distinct strings use one global theme-planning call followed by bounded assignment calls with frozen theme definitions.
+Previously assigned strings reuse their category without another model call.
+Invalid partitions raise an error instead of silently substituting raw labels or an arbitrary "Other" category.
+Likes and dislikes use one shared thematic partition before their signed counts
+are compared. These counts retain every source-description occurrence, including
+repetitions and descriptions appearing with both signs; they are not counts of
+people.
+
+Story continuations preserve agent autonomy while honoring explicit narrator requirements such as ending an episode or starting a different engagement.
+`TinyStory.continue_story(number_of_words=100)` targets 65-80 words and enforces the requested ceiling; other positive limits scale the target proportionally.
+The current requirements are repeated after the simulation history to keep requested transitions explicit.
+
+### Presentation pipelines
+
+Optional [presentation pipelines](./docs/guides/presentation.md) filter, translate,
+or shorten what the experimenter sees without changing agents' actions, memories,
+communications, or validation input. Translation is off by default:
+
+```python
+from tinytroupe.presentation import PresentationPipeline, PresentationTranslator
+
+person.presentation_pipeline = PresentationPipeline([
+    PresentationTranslator(target_language="English", show_original=False),
+])
+```
+
+Translation covers speech and thoughts, adds LLM calls, and is explicitly enabled
+for the monk in **Creating and Validating Agents**. Set `show_original=True` to
+show both versions. Raw history and extraction remain unchanged.
 
 ### Cost Tracking
 
@@ -612,12 +755,17 @@ TinyPerson.pretty_print_global_cost_stats()
 
 ### Action Quality Control
 
-Agents can be configured to check and improve the quality of their actions. This is useful for ensuring responses adhere to persona specifications and expected formats:
+`ENABLE_QUALITY_CHECKS` is the master switch for optional semantic action
+verification: enabled `Proposition` quality scores, pre-sampling distribution
+checks, factual turn grounding and sampled-choice consistency. The shipped
+configuration leaves it off, so sampled turns normally use just two model
+calls: proposal and realization. Structural validation remains mandatory.
+Individual examples can enable verification:
 
 ```python
 # Configure per-agent quality control
 person.action_generator.enable_quality_checks = True
-person.action_generator.quality_threshold = 5  # 1-10 scale
+person.action_generator.quality_threshold = 5  # 0-9 scale
 person.action_generator.max_attempts = 5
 person.action_generator.enable_regeneration = True
 ```
@@ -672,6 +820,15 @@ print(result.statistical_results)
 ```
 
 This allows you to quantitatively assess how well your simulation matches real-world behavior, which is essential for building confidence in simulation-based insights.
+Missing DataFrame responses are retained as `None` in the imported dataset rather than imputed.
+For an ordered response scale, pass `data_types={"Vote": "ordinal"}` to both import
+methods. This prevents a different observed subset of the same scale from being
+inferred as a count or ranking. The declaration fixes the semantic type; it does
+not specify the full allowed set of response levels. Numeric ordinal observations
+are described in `dataset.ordinal_info`; `dataset.ordinal_mappings` contains only
+ordered string-label mappings. Omit `data_types` to retain automatic inference.
+Whole-number ranks stored as floats (for example, because a numeric column contains missing values)
+are accepted; fractional, nonfinite, and nonpositive ranking positions are rejected.
 
 ### Caching
 Calling LLM APIs can be expensive, thus caching strategies are important to help reduce that cost.
@@ -697,6 +854,22 @@ This is enabled preferably in the `config.ini` file by setting `CACHE_API_CALLS=
 
 LLM API caching, when enabled, works at a lower and simpler level than simulation state caching. Here, what happens is very straightforward: every LLM call is kept in a map from the input to the generated output; when a new call comes and is identical to a previous one, the cached value is returned.
 
+API caches are UTF-8 JSON objects. Saves write a unique sibling file, flush and
+sync it, then atomically replace the destination, so an interrupted write does not
+truncate the previous cache. Failed writes leave the previous file intact and
+remove the sibling file when cleanup can run; abrupt termination can leave an
+unused `.tmp` sibling. This is not a backup or multi-process cache-merging mechanism:
+use separate cache paths for independent clients/processes and reconfigure only
+between requests.
+
+A missing file starts an empty cache. An existing empty, malformed, non-UTF-8, or
+non-object file raises an error instead of silently discarding cached responses.
+Failed cache configuration disables caching, clears its in-memory entries, and
+removes the client's save target. Preserve the damaged file, restore a verified
+JSON object or choose a distinct new path, and call `set_api_cache(True, path)`
+successfully before continuing. Starting a new cache can incur fresh API costs
+and does not resume a previous simulation population.
+
 ### Config.ini
 
 The `config.ini` file contains various parameters that can be used to customize the behavior of the library, such as model parameters and logging level. Please pay special attention to the `API_TYPE` parameter, which defines whether you are using the Azure OpenAI Service or the OpenAI API. The current default is set to `openai` (OpenAI API).
@@ -705,14 +878,217 @@ Key configuration sections include:
 - **[OpenAI]**: API settings, model selection, and parameters
 - **[Simulation]**: Parallel execution and safety settings  
 - **[Cognition]**: Memory management settings
-- **[ActionGenerator]**: Action quality control and correction mechanisms
+- **[ActionGenerator]**: External action sampling, quality control, and correction
 - **[WebGrounding]**: Webpage destination allowlist and SSRF safeguards
 - **[Logging]**: Log level configuration
 
+#### External action sampling
+
+TinyPerson separates **choosing what to do** from **expressing or performing it**:
+
+`persona + situation + history -> private distribution -> optional checks -> ActionSampler -> ordinary actions`
+
+By default, the model proposes numbered behavioral instructions with probabilities.
+When action verification and distribution checks are enabled, the checker
+assesses every alternative before `ActionSampler` makes one external draw.
+The actor then realizes only the selected instruction in its own style.
+Distributions and draws remain technical records, never thoughts or episodic
+history. Regeneration and repair retain the pending choice rather than rerolling.
+
+```ini
+[ActionGenerator]
+ENABLE_QUALITY_CHECKS=False
+ENABLE_ACTION_SAMPLING=True
+ENABLE_DISTRIBUTION_CHECKS=True
+SAMPLING_SEED=
+```
+
+An empty seed uses system entropy; an integer gives agents separate reproducible
+streams. Inspect `person.action_generator.action_sampler.last_selection` for
+the latest distribution and draw, and `last_distribution_diagnostics` on the
+generator for rejected options. Persist records before the next turn if a
+complete sampling audit is needed.
+
+Set `ENABLE_ACTION_SAMPLING=False` to opt out before starting a turn. Factual
+grounding remains available under the master verification switch. Sampling checkpoints retain the
+generator, pending choice and RNG state; use a fresh simulation cache rather than
+loading an older checkpoint without that state. Saving a resumable person
+specification requires both memory and mental state.
+
+The [action-sampling guide](./docs/guides/action-sampling.md) documents the schema,
+configuration, three distinct checker mechanisms, bounded failures, serialization,
+single-action mode and model-call costs. Model-estimated probabilities and more
+diverse answers are not proof of human calibration; see the
+[consolidated study](./studies/luna-migration.md).
+
+#### Complete-turn grounding
+
+TinyPerson checks factual turn grounding when both `[ActionGenerator]`
+`ENABLE_QUALITY_CHECKS=True` and `ENABLE_GROUNDING_CHECKS=True`. The grounding
+subflag defaults to true, but master verification defaults to false. When
+enabled, before any action or cognitive-state commitment it checks the complete proposal against the original actor context
+and incoming cognitive state. The checker returns typed defects for every
+proposal field. A correction can replace only diagnosed string fields; every
+other value, including supported opinions, remains unchanged. Corrections are
+checked again against the original context, not treated as new simulated events.
+Images are supplied as actual image inputs, using the configured vision model.
+Inline image bytes are supplied once as image data, not duplicated as base64
+text in the checking or repair context; a source pointer links each image to
+its original position.
+
+When a factual diagnosis targets the private `reasoning` audit, its repair also
+receives literal source-location hints for quoted spans: exact matches and,
+where available, nearby original lines. These are lookup aids, not factual
+verdicts. Presence does not establish correct attribution, and absence can
+reflect escaping or ordinary paraphrase. The complete original evidence remains
+authoritative. These hints do not change checking, ordinary action/state repairs,
+or selection-only checks, and cannot detect an otherwise missed quotation error.
+
+When enabled, this normally adds **one model call per generated response** (a complete turn,
+or one step in single-action mode). Single-action checking preserves the
+distinction between private consideration and a delivered answer; it must not
+turn THINK into TALK merely to make a false completion claim true. The native
+actor prompt follows `enable_multi_action_output`: single-action responses
+continue the same turn from committed history and describe state after that
+one action, rather than claiming completion of a whole sequence. If regeneration or
+direct correction is enabled, it permits at most `MAX_ATTEMPTS` field repairs,
+each followed by another check (default: two repairs, at most five additional
+calls). With both correction switches disabled it only checks and raises on
+rejection. The native client's transport retries and API cache still apply.
+`CONTINUE_ON_FAILURE` applies only to soft-quality scoring: grounding exhaustion
+raises `tinytroupe.agent.turn_grounding.TurnGroundingError` before commitment,
+with `proposed_turn` and `diagnostics` available for inspection. It does not
+silently resample through TinyPerson's malformed-response retries.
+An unchanged repair raises immediately: repeating the identical check is not
+evidence that a rejected proposal was corrected, with or without API caching.
+Goal repairs distinguish proposing a next step from completing an active duty.
+An unresolved incoming goal remains pending unless explicitly retained elsewhere
+in the proposed state; completed, withdrawn or historical-only tasks are not
+automatically revived.
+Oversized grounded turns are rejected rather than truncated into a different,
+unchecked action sequence with a synthesized DONE.
+When basic repetition prevention is enabled, repetitive nonterminal actions
+also reject the whole turn before commitment, instead of replacing an approved
+action with an unchecked DONE. Repeated explicit DONE actions remain valid.
+
+For an unavailable recipient, the actor treats REACH_OUT as an attempt and
+ends that turn before dependent TALK or SHOW actions. It waits for a later social
+context to confirm accessibility, preserving the interaction as unfinished;
+it does not invent an unknown full name or assume delivery succeeded.
+
+Set `ENABLE_GROUNDING_CHECKS=False`, or
+`person.action_generator.enable_grounding_checks = False`, to opt out explicitly.
+The option is also accepted by the `ActionGenerator` constructor and is retained
+in `ActionGenerator` serialization and TinyPerson specifications. Specifications
+without generator settings use the configuration default. With action sampling
+and master verification enabled, opting out of factual grounding retains the
+private selected-choice consistency check. Setting `ENABLE_QUALITY_CHECKS=False`
+disables all semantic checks and corrections, including that check, without
+disabling schema, probability, action-sequence or sampled-primary-type validation.
+The separate `enable_reasoning_step` audit controls an output field, not this
+verification switch.
+
+Pending work means explicitly active unfinished incoming work and unresolved
+current requirements. Earlier historical requests are not automatically revived.
+An obligation retained explicitly in context or attention is not considered
+erased just because goals omits it; DONE alone does not preserve it. This is an
+output-consistency policy, not a theory of human memory or a requirement to give
+particular answers. Model-based checking is fallible: a successful check is not
+scientific validation or proof that every semantic defect was detected.
+
+`MAX_CONTENT_DISPLAY_LENGTH` shortens human-readable interaction output, not the
+model-visible episodic memory. The selected memory window
+(`EPISODIC_MEMORY_FIXED_PREFIX_LENGTH` and `EPISODIC_MEMORY_LOOKBACK_LENGTH`)
+retains the full content of its events. Large documents can therefore increase
+prompt size and cost. When a middle block actually falls outside this window,
+the actor prompt includes an explicit memory-gap notice; a fully retained history
+does not carry an omission warning.
+
+The Investment Firm example uses a 100-event lookback for its finite meeting so
+the final summary can retain earlier document-based answers. Global memory-window
+defaults are unchanged.
+
+Actor system instructions and turn-control cues are sent as plain text, without
+an additional JSON-string wrapper. Structured stimulus objects are still encoded
+as JSON, with image references resolved into multimodal content when present.
+Multi-action turns must contain a nonempty sequence with exactly one final `DONE`.
+Incomplete or malformed sequences are rejected before commitment and use the
+existing bounded actor retry, rather than silently appending `DONE` and losing a
+pending reply. An explicit `DONE` without public speech remains valid; this check
+does not force answers or manufacture survey ratings.
+
+Contextual semantic-memory retrieval uses a separate, bounded embedding query.
+It includes the current cognitive state and short event previews, not repeated
+historical cognitive states. Oversized queries are shortened with a warning to
+fit the embedding endpoint; stored memories and the agent's document-reading
+prompt remain complete.
+
+Agent prompts also include the current cognitive state: time, location, context,
+goals, attention, emotions, relevant semantic memories, and reachable contacts.
+Removing a contact from accessibility also removes it from the prompt's social context.
+
+The returned cognitive-state schema explicitly describes the state at the end of
+the response's action sequence. An answered question is no longer unfinished work,
+while genuinely pending tasks and durable goals remain. Attempting a tool action
+does not establish that its external outcome succeeded; actual feedback is required.
+
+After its bounded execution attempts fail, `TinyTool` gives the agent a text-only
+failure observation and re-raises the original exception. Successful recovery and
+unrecognized actions do not produce failure observations. Partial side effects
+are not rolled back; a failure to store the observation is logged without
+replacing the original tool error.
+
+Structured response format identities and their schemas, including descriptions,
+participate in API cache keys. Cached responses are not reused after a schema
+change that retains the same Python class name, or between differently named
+formats that share an identical schema.
+
+For document consultation, agents use `LIST_DOCUMENTS`, then put an exact listed
+document name in the `CONSULT` action's `content` field and leave `target` empty.
+Missing documents produce explicit corrective feedback rather than a successful-read claim.
+
 Models used by default:
-- `MODEL=gpt-5-mini`: Main text generation model for agent responses (previous default `gpt-4.1-mini` is now legacy but still supported)
+- `MODEL=gpt-6-luna`: Text generation model for agent responses, evaluation and analysis
 - `EMBEDDING_MODEL=text-embedding-3-small`: For text similarity tasks
-- `REASONING_MODEL=o3-mini`: Used for detailed analyses and reasoning tasks (even more experimental -- not really recommended yet)
+
+`REASONING_EFFORT=medium` is the shared default for `gpt-6-luna`.
+[OpenAI's Luna model reference](https://developers.openai.com/api/docs/models/gpt-6-luna)
+lists `none`, `low`, `medium`, `high`, `xhigh` and `max`. Higher effort may
+increase latency and token usage; the maintained notebooks use `low` or `medium`.
+`TIMEOUT=1200` gives large reasoning requests a
+20-minute response-read budget per attempt; a response that arrives sooner
+does not wait for that budget. This is not a wall-clock limit for the simulation:
+`MAX_ATTEMPTS` and retry delays can extend total execution time. Set `TIMEOUT`
+explicitly when a shorter response budget is appropriate.
+The vision model also defaults to the main model unless
+`VISION_MODEL` is set explicitly. When choosing a different model, select a
+reasoning effort supported by its endpoint.
+
+For a custom Azure chat deployment, keep the canonical model ID separate from
+the name Azure routes to. For example, in your local `config.ini`:
+
+```ini
+[OpenAI]
+API_TYPE=azure
+MODEL=gpt-6-luna
+AZURE_CHAT_DEPLOYMENT=research-luna
+REASONING_EFFORT=medium
+```
+
+Omit `AZURE_CHAT_DEPLOYMENT` if the deployment is named `gpt-6-luna`. The
+override applies only to the main chat model (including vision when it uses
+that model), not to a different `VISION_MODEL` or to embeddings.
+
+Historical publication configurations retain their original model selections.
+The library, repository-root and shared examples configurations all use
+`medium`. Ordinary Product Brainstorming, Simple Chat, Interview with Customer
+and Create Ad for Apartment explicitly select `low` in their setup cells;
+the remaining maintained notebooks select `medium`. See the
+[examples guide](./examples/README.md#reasoning-effort-profiles) for the scope,
+including the behavior-correction variant, which retains `medium`.
+The small latency pilot is documented
+in the [consolidated study](./studies/luna-migration.md), not a quality-equivalence
+guarantee.
 
 We provide an example of a `config.ini` file, [./examples/config.ini](./examples/config.ini), which you can use as a template for your own, or just modify to run the examples.
 
@@ -838,7 +1214,38 @@ TinyTroupe provides additional utilities and conveniences not covered in detail 
   - `TinyStory`: helps you create and manage narratives told through simulations.
   - `TinyPersonValidator`: helps you validate the behavior of your `TinyPerson`s.
   - `ResultsExtractor` and `ResultsReducer`: extract and reduce the results of interactions between agents.
+    For stated survey answers and justifications, extraction uses public speech, not private thoughts or
+    interviewer examples; missing answers remain null or the requested missing-value marker. Explicit
+    objectives can still request private thoughts or other action types. Check missing responses before
+    computing population statistics rather than replacing them with inferred scores.
+    The same evidence boundary applies to explanations of missing answers: `DONE` is a turn
+    boundary, not public speech. Selected fields request their information even when the objective
+    names only the main answer. By default, stated justifications retain the complete relevant
+    public explanation, including conditions and qualifications; explicitly request a summary in
+    the objective or field hints when needed. Summaries preserve material conditions on buying
+    or using an option, not just its attractive features. An explicitly requested `THINK` action
+    is distinct from a received `THOUGHT` stimulus. A generic private-thought request can
+    extract supplied `THOUGHT` content without implying that the agent independently
+    generated it.
+    Short summaries also retain who expresses a hypothetical preference versus who
+    actually decides or pays. Single-agent and world extraction inherit the objective
+    and situation configured on the extractor when call arguments are omitted or
+    `None`; an explicit string, including an empty string, overrides that default.
+  - `TinyEnricher.enrich_content(..., min_length=...)`: optionally enforces a
+    minimum Python `len` of returned text, including whitespace. An undersized
+    response gets one revision with the measured deficit; a second undersized
+    response raises. The Word processor uses this for its fivefold expansion
+    requirement before export. Without `min_length`, enrichment uses one call.
+    A length check is not a factual-quality guarantee.
   - `ArtifactExporter`: export simulation artifacts (documents, data) to files.
+    DOCX export of Markdown (`markdown` or `md`) preserves pipe tables as native,
+    editable Word tables. Plain-text (`text` or `txt`) inputs retain their
+    existing handling without table parsing.
+  - `TinyPerson.save_specification(..., include_memory=True)` preserves episodic
+    events when the specification is reloaded with `TinyPerson.load_specification`.
+    Event kinds such as `stimulus` and `action` remain ordinary data; they are not
+    serialized class names. Include `include_mental_state=True` to save the
+    current mental state as well.
   - Mental faculties (`TinyToolUse`, `FilesAndWebGroundingFaculty`): extend agent capabilities with tool use and grounding.
   - ... and more ...
   

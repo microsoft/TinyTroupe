@@ -41,6 +41,8 @@ class Action(BaseModel):
 
 
 class CognitiveState(BaseModel):
+    """The agent's state at the end of the action sequence in this response, not the state before planning or speaking. A question already answered by this response's TALK is no longer an unfinished answer task. Keep genuinely unfinished or durable goals, including goals waiting for information, and distinguish them from that completed answer. An attempted tool use is not evidence that an external outcome succeeded; require actual feedback for such a claim."""
+
     goals: str
     context: list[str]
     attention: str
@@ -87,6 +89,7 @@ from .mental_faculty import (
     TinyToolUse,
 )
 from .tiny_person import TinyPerson
+from .action_sampler import ActionDistribution, ActionOption, ActionSampler, ActionSamplingError
 
 __all__ = [
     "SemanticMemory",
@@ -98,4 +101,8 @@ __all__ = [
     "FilesAndWebGroundingFaculty",
     "TinyToolUse",
     "TinyPerson",
+    "ActionDistribution",
+    "ActionOption",
+    "ActionSampler",
+    "ActionSamplingError",
 ]

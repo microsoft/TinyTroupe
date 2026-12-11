@@ -51,6 +51,7 @@ def _build_precondition_function_for_action_types(
         action_types (list): A list of action types to check against.
         check_for_presence (bool): If True, the function checks if the action type is in the list.
             If False, it checks if the action type is NOT in the list.
+
     Returns:
         function: A precondition function that takes a target, additional context, and claim variables as arguments.
 
@@ -85,21 +86,30 @@ def _build_precondition_function_for_action_types(
 ###############################
 # Agent properties
 ###############################
+_ACTION_PERSONA_SCOPE = &#34;&#34;&#34;
+        Scope of the persona comparison:
+          - Score ONLY the proposed next actions against the persona specification, not previous actions or the quality of the task itself.
+          - Use supplied stimuli as references when interpreting option labels, prices, names and conditions in the proposed actions. They do not add persona requirements.
+          - Distinguish contradiction from unsupported factual invention. For a contradiction, identify the persona characteristic and proposed claim under the same condition; resolve conditional preferences before comparing them with unconditional choices.
+          - For an asserted existing personal fact, identify its subject and supporting source. The support must concern that same person or group, object, occasion and frequency. A fact about a relative or companion does not establish that the person shares it, or vice versa. A plausible inference is not evidence that an existing preference, habit or experience is established.
+          - A new opinion, intention or prospective causal belief about an offered possibility need not have been observed before. Interpret the complete task and surrounding actions; do not require particular hedge words or infer established history from present tense alone. Equally, a future purchase does not make an asserted pre-existing personal premise prospective.
+&#34;&#34;&#34;
+
 persona_adherence = Proposition(
     f&#34;&#34;&#34;
-        THE AGENT ADHERES TO THE PERSONA SPECIFICATION: 
-        the agent behavior seen during the simulation is consistent with the agent&#39;s persona specification, it is 
+        THE AGENT ADHERES TO THE PERSONA SPECIFICATION:
+        the agent behavior seen during the simulation is consistent with the agent&#39;s persona specification, it is
         what is expected from the agent&#39;s persona  specification. In particular, consider these criteria:
           - The personality traits specified in the persona are respected.
           - The persona style is respected.
           - The persona beliefs are respected.
-          - The persona behaviors are respected. 
+          - The persona behaviors are respected.
           - The persona skills are respected.
           - Any other aspect of the persona specification is respected.
-        
+
         How to evaluate adherence:
           - Each of the above criteria should have equal weight in the evaluation, meaning that the score is the average of the scores of each criterion.
-          - The adherence should be checked against all actions in the simulation trajectory. The final score should be an average of the scores of all 
+          - The adherence should be checked against all actions in the simulation trajectory. The final score should be an average of the scores of all
             actions in the trajectory.
         &#34;&#34;&#34;,
     include_personas=True,
@@ -114,21 +124,19 @@ action_persona_adherence = Proposition(
           - The personality traits specified in the persona are respected.
           - The persona style is respected.
           - The persona beliefs are respected.
-          - The persona behaviors are respected. 
+          - The persona behaviors are respected.
           - The persona skills are respected.
           - Any other aspect of the persona specification is respected.
 
         THIS IS THE NEXT ACTIONS: {{action}}
-        
+
         How to evaluate adherence:
           - Each of the above criteria should have equal weight in the evaluation, meaning that the score is the average of the scores of each criterion.
-          - The adherence is ONLY ABOUT the next actions mentioned above and the persona specification. DO NOT take into account previous actions or stimuli.
-          - The general situation context is irrelevant to this evaluation, you should ONLY consider the persona specification as context.
           - Do not imagine what would be the next action, but instead judge the proposed next actions mentioned above!
           - The simulation trajectories provided in the context DO NOT contain the next actions, but only the actions and stimuli
             that have already happened.
 
-        &#34;&#34;&#34;,
+        &#34;&#34;&#34; + _ACTION_PERSONA_SCOPE,
     include_personas=True,
     double_check=False,
     first_n=5,
@@ -141,10 +149,10 @@ action_persona_adherence = Proposition(
 
 hard_persona_adherence = Proposition(
     f&#34;&#34;&#34;
-        THE AGENT FULLY ADHERES TO THE PERSONA SPECIFICATION: 
-        the agent behavior seen during the simulation is completely consistent with the agent&#39;s persona specification, it is 
+        THE AGENT FULLY ADHERES TO THE PERSONA SPECIFICATION:
+        the agent behavior seen during the simulation is completely consistent with the agent&#39;s persona specification, it is
         exactly what is expected from the agent&#39;s persona specification. Nothing at all contradicts the persona specification.
-        
+
         How to evaluate adherence:
           - For any flaw found, you **must** subtract 20% of the score, regardless of its severity. This is to be very harsh and avoid any ambiguity.
         &#34;&#34;&#34;,
@@ -155,20 +163,18 @@ hard_persona_adherence = Proposition(
 hard_action_persona_adherence = Proposition(
     &#34;&#34;&#34;
         THE NEXT AGENT ACTION FULLY ADHERES TO THE PERSONA SPECIFICATION:
-        the agent&#39;s next action is completely consistent with the agent&#39;s persona specification, it is 
+        the agent&#39;s next action is completely consistent with the agent&#39;s persona specification, it is
         what is exactly expected from the agent&#39;s persona specification. Nothing at all contradicts the persona specification.
 
         THIS IS THE NEXT ACTION: {{action}}
-        
+
         How to evaluate adherence:
-          - For any flaw found, you **must** subtract 20% of the score, regardless of its severity. This is to be very harsh and avoid any ambiguity.
-          - The adherence is ONLY ABOUT the next action mentioned above and the persona specification. DO NOT take into account previous actions or stimuli.
-          - The general situation context is irrelevant to this evaluation, you should ONLY consider the persona specification as context.
+          - First judge whether the proposed actions satisfy the full-adherence claim. A material contradiction or an unsupported assertion of an established personal fact makes that claim fail; unrelated correct or plausible content does not cancel it. Distinguish such failures from minor imprecision and explain the actual claim and its source, rather than subtracting a fixed fraction for every issue.
           - Do not imagine what would be the next action, but instead judge the proposed next action mentioned above!
           - The simulation trajectories provided in the context DO NOT contain the next action, but only the actions and stimuli
             that have already happened.
 
-        &#34;&#34;&#34;,
+        &#34;&#34;&#34; + _ACTION_PERSONA_SCOPE,
     include_personas=True,
     double_check=False,
     first_n=5,
@@ -181,7 +187,7 @@ hard_action_persona_adherence = Proposition(
 
 self_consistency = Proposition(
     f&#34;&#34;&#34;
-        THE AGENT IS SELF-CONSISTENT: 
+        THE AGENT IS SELF-CONSISTENT:
         the agent never behaves in contradictory or inconsistent ways.
         &#34;&#34;&#34;,
     include_personas=False,
@@ -247,7 +253,7 @@ action_suitability = Proposition(
     &#34;&#34;&#34;
         THE NEXT AGENT ACTIONS ARE SUITABLE:
         the next actions are suitable for the situation, task and context. In particular, if the agent is pursuing some
-        specific goal, instructions or guidelines, the next actions must be coherent and consistent with them. 
+        specific goal, instructions or guidelines, the next actions must be coherent and consistent with them.
         More precisely, the next actions are suitable if at least *one* of the following conditions is satisfied:
           - the next actions are a reasonable step in the right direction, even if does not need to fully solve the overall problem, task or situation.
           - the next actions produce relevant information for the situation, task or context, even if does not actually advances a solution.
@@ -258,7 +264,7 @@ action_suitability = Proposition(
         THIS IS THE NEXT ACTIONS: {{action}}
 
         How to evaluate action suitability:
-          - The score of suitability is proportional to the degree to which the next actions satisfy *any* of the above conditions 
+          - The score of suitability is proportional to the degree to which the next actions satisfy *any* of the above conditions
           - If only **one** condition is **fully** met, the next actions are **completely** suitable and gets **maximum** score. That is to say,
             the next actions **does not** need to satisfy all conditions to be suitable! A single satisfied condition is enough!
           - The suitability is ONLY ABOUT the next actions mentioned above and the situation context.
@@ -279,12 +285,12 @@ action_suitability = Proposition(
 
 task_completion = Proposition(
     &#34;&#34;&#34;
-        THE AGENT COMPLETES THE GIVEN TASK. 
+        THE AGENT COMPLETES THE GIVEN TASK.
 
         Given the following task: &#34;{{task_description}}&#34;
-        
-        The agent completes the task by the end of the simulation. 
-        
+
+        The agent completes the task by the end of the simulation.
+
         This means that:
           - If the task requires the agent to discuss or talk about something, the agent does so.
           - If the task requires the agent to think about something, the agent does so.
@@ -299,7 +305,7 @@ task_completion = Proposition(
 
 quiet_recently = Proposition(
     &#34;&#34;&#34;
-        THE AGENT HAS BEEN QUIET RECENTLY: 
+        THE AGENT HAS BEEN QUIET RECENTLY:
         The agent has been executing multiple DONE actions in a row with few or no TALK, THINK or
         other actions in between.
 

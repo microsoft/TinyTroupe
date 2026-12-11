@@ -76,11 +76,11 @@ class ABRandomizer():
         if random.Random(self.random_seed).random() &lt; 0.5:
             self.choices[i] = (0, 1)
             return a, b
-            
+
         else:
             self.choices[i] = (1, 0)
             return b, a
-    
+
     def derandomize(self, i, a, b):
         &#34;&#34;&#34;
         De-randomize the choices for item i, and return the choices.
@@ -96,10 +96,10 @@ class ABRandomizer():
             return b, a
         else:
             raise Exception(f&#34;No randomization found for item {i}&#34;)
-    
+
     def derandomize_name(self, i, blind_name):
         &#34;&#34;&#34;
-        Decode the choice made by the user, and return the choice. 
+        Decode the choice made by the user, and return the choice.
 
         Args:
             i (int): index of the item
@@ -117,7 +117,7 @@ class ABRandomizer():
                 return blind_name
             else:
                 raise Exception(f&#34;Choice &#39;{blind_name}&#39; not recognized&#34;)
-            
+
         elif self.choices[i] == (1, 0):
             # yes, it was randomized, so return the opposite choice
             if blind_name == self.blind_name_a:
@@ -217,11 +217,11 @@ returned as-is.</dd>
         if random.Random(self.random_seed).random() &lt; 0.5:
             self.choices[i] = (0, 1)
             return a, b
-            
+
         else:
             self.choices[i] = (1, 0)
             return b, a
-    
+
     def derandomize(self, i, a, b):
         &#34;&#34;&#34;
         De-randomize the choices for item i, and return the choices.
@@ -237,10 +237,10 @@ returned as-is.</dd>
             return b, a
         else:
             raise Exception(f&#34;No randomization found for item {i}&#34;)
-    
+
     def derandomize_name(self, i, blind_name):
         &#34;&#34;&#34;
-        Decode the choice made by the user, and return the choice. 
+        Decode the choice made by the user, and return the choice.
 
         Args:
             i (int): index of the item
@@ -258,7 +258,7 @@ returned as-is.</dd>
                 return blind_name
             else:
                 raise Exception(f&#34;Choice &#39;{blind_name}&#39; not recognized&#34;)
-            
+
         elif self.choices[i] == (1, 0):
             # yes, it was randomized, so return the opposite choice
             if blind_name == self.blind_name_a:
@@ -327,7 +327,7 @@ returned as-is.</dd>
 </summary>
 <pre><code class="python">def derandomize_name(self, i, blind_name):
     &#34;&#34;&#34;
-    Decode the choice made by the user, and return the choice. 
+    Decode the choice made by the user, and return the choice.
 
     Args:
         i (int): index of the item
@@ -345,7 +345,7 @@ returned as-is.</dd>
             return blind_name
         else:
             raise Exception(f&#34;Choice &#39;{blind_name}&#39; not recognized&#34;)
-        
+
     elif self.choices[i] == (1, 0):
         # yes, it was randomized, so return the opposite choice
         if blind_name == self.blind_name_a:
@@ -395,7 +395,7 @@ de-randomize later.</p>
     if random.Random(self.random_seed).random() &lt; 0.5:
         self.choices[i] = (0, 1)
         return a, b
-        
+
     else:
         self.choices[i] = (1, 0)
         return b, a</code></pre>

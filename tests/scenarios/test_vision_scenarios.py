@@ -95,6 +95,55 @@ class TestVisionScenarios:
         control.end()
 
     @pytest.mark.core
+    def test_reach_out_is_observed_before_image_sharing(self):
+        """A contact attempt precedes, rather than invents, successful delivery."""
+        control.reset()
+        control.begin()
+        try:
+            oscar = create_oscar_the_architect()
+            lisa = create_lisa_the_data_scientist()
+            world = TinyWorld("Contact before sharing", [oscar, lisa])
+            assert lisa not in oscar.accessible_agents
+            oscar.see(
+                images=GAZPACHO_JPG,
+                description=f"A product photo. Please show it to {lisa.name} and ask for her opinion.",
+            )
+
+            oscar.act(communication_display=False)
+            attempt = oscar.pop_latest_actions()
+            assert any(a["type"] == "REACH_OUT" and a["target"] == lisa.name for a in attempt)
+            assert not any(
+                a["type"] in ("SHOW", "TALK") and a["target"] == lisa.name for a in attempt
+            )
+            assert lisa not in oscar.accessible_agents
+            world._handle_actions(oscar, attempt)
+            assert lisa in oscar.accessible_agents
+
+            oscar.act(communication_display=False)
+            delivery = oscar.pop_latest_actions()
+            assert any(
+                a["type"] == "SHOW" and a["target"] == lisa.name and "img_1" in (a.get("images") or [])
+                for a in delivery
+            )
+            world._handle_actions(oscar, delivery)
+            assert oscar._image_registry["img_1"] in lisa._image_registry.values()
+            delivered = [
+                stimulus
+                for episode in lisa.episodic_memory.retrieve_all()
+                if episode["role"] == "user"
+                for stimulus in episode.get("content", {}).get("stimuli", [])
+                if stimulus["source"] == oscar.name and stimulus["type"] in ("VISUAL", "CONVERSATION")
+            ]
+            assert any(stimulus["type"] == "VISUAL" for stimulus in delivered)
+            delivered_text = "\n".join(stimulus["content"] for stimulus in delivered)
+            assert proposition_holds(
+                f"The following delivered text asks the recipient for her opinion of "
+                f"the pictured product: {delivered_text!r}"
+            )
+        finally:
+            control.end()
+
+    @pytest.mark.core
     def test_agent_sees_painting_and_reacts(self):
         """
         Oscar the architect sees Turner's 'The Fighting Temeraire'. As an
@@ -105,9 +154,10 @@ class TestVisionScenarios:
         control.begin()
 
         oscar = create_oscar_the_architect()
+        description = "A painting shown to you at an art gallery."
         oscar.see(
             images=TURNER_JPG,
-            description="A painting shown to you at an art gallery.",
+            description=description,
         )
         actions = oscar.act(return_actions=True)
 
@@ -119,7 +169,8 @@ class TestVisionScenarios:
             if action["action"]["type"] == "THINK":
                 content = action["action"]["content"]
                 assert proposition_holds(
-                    f"The following text is someone thinking about or reacting to "
+                    f"Given the actual visual stimulus description {description!r}, "
+                    f"the following text is someone thinking about or reacting to "
                     f"a painting, artwork, or visual art piece: '{content}'"
                 ), f"Oscar should react to the painting but thought: {content}"
                 break

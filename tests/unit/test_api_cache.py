@@ -6,25 +6,24 @@ ensuring API responses can be persisted to disk as JSON and reloaded.
 """
 import json
 import os
-import tempfile
+from pathlib import Path
+
 import pytest
 
+from tinytroupe.clients import openai_client
+from tinytroupe.clients.azure_client import AzureClient
 from tinytroupe.clients.openai_client import LLMCacheBase, OpenAIClient
 from tinytroupe.clients.ollama_client import OllamaClient
 
 
+@pytest.fixture
+def temp_cache_file(tmp_path):
+    """Return a cache path in pytest's isolated test directory."""
+    return str(tmp_path / "api-cache.json")
+
+
 class TestLLMCacheBase:
     """Tests for the LLMCacheBase cache functionality."""
-
-    @pytest.fixture
-    def temp_cache_file(self):
-        """Creates a temporary file path for cache testing (file is not created)."""
-        fd, path = tempfile.mkstemp(suffix=".json")
-        os.close(fd)
-        os.remove(path)
-        yield path
-        if os.path.exists(path):
-            os.remove(path)
 
     @pytest.mark.core
     def test_save_and_load_cache(self, temp_cache_file):
@@ -49,23 +48,23 @@ class TestLLMCacheBase:
 
     @pytest.mark.core
     def test_load_cache_corrupted_file(self, temp_cache_file):
-        """Test that _load_cache gracefully handles corrupted JSON."""
+        """Corrupted JSON must not silently become an empty cache."""
         with open(temp_cache_file, "w") as f:
             f.write("this is not valid json {{{")
         cache = LLMCacheBase()
         cache.cache_file_name = temp_cache_file
-        result = cache._load_cache()
-        assert result == {}
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            cache._load_cache()
 
     @pytest.mark.core
     def test_load_cache_empty_file(self, temp_cache_file):
-        """Test that _load_cache gracefully handles an empty file."""
+        """An existing empty file is damaged, not a missing cache."""
         with open(temp_cache_file, "w") as f:
             pass
         cache = LLMCacheBase()
         cache.cache_file_name = temp_cache_file
-        result = cache._load_cache()
-        assert result == {}
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            cache._load_cache()
 
     @pytest.mark.core
     def test_set_api_cache_enables_and_disables(self, temp_cache_file):
@@ -94,22 +93,212 @@ class TestLLMCacheBase:
         cache2 = LLMCacheBase()
         cache2.cache_file_name = temp_cache_file
         loaded = cache2._load_cache()
-        assert loaded["unicode_key"] == "Hello 世界 🌍 مرحبا"
-        assert loaded["newlines"] == "line1\nline2\r\nline3"
+        assert loaded == cache.api_cache
+        assert "世界" in Path(temp_cache_file).read_text(encoding="utf-8")
+
+    @pytest.mark.core
+    @pytest.mark.parametrize(
+        "failure", ["serialization", "write", "flush", "fsync", "replace", "interrupt"]
+    )
+    @pytest.mark.parametrize("existing", [False, True])
+    def test_failed_save_preserves_previous_file(
+        self, temp_cache_file, monkeypatch, failure, existing
+    ):
+        """Failures at each write stage preserve old bytes and clean up siblings."""
+        cache_path = Path(temp_cache_file)
+        original = b'{"previous": "response"}\n'
+        if existing:
+            cache_path.write_bytes(original)
+        cache = LLMCacheBase()
+        cache.set_api_cache(True, temp_cache_file)
+        cache.api_cache["new"] = "new response"
+        expected_error = OSError
+
+        def fail(*args, **kwargs):
+            """Simulate a filesystem failure before publication."""
+            raise OSError("injected cache failure")
+
+        if failure == "serialization":
+            cache.api_cache["unserializable"] = object()
+            expected_error = TypeError
+        elif failure in ("write", "flush"):
+            create_file = openai_client.tempfile.NamedTemporaryFile
+
+            def failing_file(*args, **kwargs):
+                """Return a real file with an injected I/O failure."""
+                stream = create_file(*args, **kwargs)
+                write = stream.write
+
+                def partial_write(text):
+                    """Write a fragment before simulating a full disk."""
+                    write(text[:1])
+                    fail()
+
+                monkeypatch.setattr(
+                    stream, failure, partial_write if failure == "write" else fail
+                )
+                return stream
+
+            monkeypatch.setattr(
+                openai_client.tempfile, "NamedTemporaryFile", failing_file
+            )
+        elif failure == "interrupt":
+            expected_error = KeyboardInterrupt
+
+            def interrupt(*args):
+                """Interrupt after serialization but before replacement."""
+                raise KeyboardInterrupt
+
+            monkeypatch.setattr(openai_client.os, "fsync", interrupt)
+        else:
+            monkeypatch.setattr(openai_client.os, failure, fail)
+
+        with pytest.raises(expected_error):
+            cache._save_cache()
+
+        if existing:
+            assert cache_path.read_bytes() == original
+            assert cache._load_cache() == {"previous": "response"}
+        else:
+            assert not cache_path.exists()
+        assert list(cache_path.parent.iterdir()) == ([cache_path] if existing else [])
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("existing", [False, True])
+    def test_atomic_save_syncs_before_replacing(
+        self, temp_cache_file, monkeypatch, existing
+    ):
+        """A fully flushed, synced sibling is published for relative paths too."""
+        cache_path = Path(temp_cache_file)
+        original = b'{"previous": "response"}'
+        if existing:
+            cache_path.write_bytes(original)
+        monkeypatch.chdir(cache_path.parent)
+        cache = LLMCacheBase()
+        cache.set_api_cache(True, cache_path.name)
+        cache.api_cache = {"message": "Olá 世界 🌍"}
+        sync = openai_client.os.fsync
+        replace = openai_client.os.replace
+        synced = []
+
+        def check_sync(fd):
+            """Verify text has left the Python buffer before syncing."""
+            sibling = next(cache_path.parent.glob(".*.tmp"))
+            assert json.loads(sibling.read_text(encoding="utf-8")) == cache.api_cache
+            sync(fd)
+            synced.append(sibling)
+
+        def check_replace(source, destination):
+            """Verify the original survives until the atomic replacement."""
+            assert synced == [Path(source)]
+            assert Path(source).parent == cache_path.parent
+            assert Path(destination) == cache_path
+            if existing:
+                assert cache_path.read_bytes() == original
+            else:
+                assert not cache_path.exists()
+            replace(source, destination)
+
+        monkeypatch.setattr(openai_client.os, "fsync", check_sync)
+        monkeypatch.setattr(openai_client.os, "replace", check_replace)
+        cache._save_cache()
+
+        assert cache._load_cache() == cache.api_cache
+        assert "Olá 世界 🌍" in cache_path.read_text(encoding="utf-8")
+        assert list(cache_path.parent.iterdir()) == [cache_path]
+
+    @pytest.mark.core
+    @pytest.mark.parametrize(
+        "contents", [b"", b"{", b"[]", b"null", b"1", b'"text"', b"true", b"\xff"]
+    )
+    def test_rejects_invalid_cache_without_changing_file(
+        self, temp_cache_file, contents
+    ):
+        """Malformed UTF-8/JSON and non-object roots fail without deleting evidence."""
+        cache_path = Path(temp_cache_file)
+        cache_path.write_bytes(contents)
+        cache = LLMCacheBase()
+        cache.cache_file_name = temp_cache_file
+        with pytest.raises(ValueError, match="Cannot load API cache") as error:
+            cache._load_cache()
+        assert temp_cache_file in str(error.value)
+        assert error.value.__cause__ is not None
+        assert cache_path.read_bytes() == contents
+
+    @pytest.mark.core
+    @pytest.mark.parametrize(
+        "client_type", [LLMCacheBase, OpenAIClient, AzureClient, OllamaClient]
+    )
+    @pytest.mark.parametrize("enabled", [False, True])
+    @pytest.mark.parametrize("same_path", [False, True])
+    def test_failed_reconfiguration_cannot_overwrite_damaged_cache(
+        self, temp_cache_file, client_type, enabled, same_path
+    ):
+        """All clients fail closed, including reloading their existing target."""
+        original_path = Path(temp_cache_file)
+        original_path.write_text('{"previous": "response"}', encoding="utf-8")
+        client = (
+            client_type() if client_type is LLMCacheBase
+            else client_type(cache_api_calls=False, cache_file_name=temp_cache_file)
+        )
+        client.set_api_cache(enabled, temp_cache_file)
+        damaged_path = original_path if same_path else original_path.with_name("damaged.json")
+        damaged = b'{"interrupted":'
+        damaged_path.write_bytes(damaged)
+
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            client.set_api_cache(True, str(damaged_path))
+
+        assert client.cache_api_calls is False
+        assert client.cache_file_name is None
+        assert client.api_cache == {}
+        with pytest.raises(ValueError, match="API cache is not configured"):
+            client._save_cache()
+        if isinstance(client, OpenAIClient):
+            client._thread_local.last_cache_key = "previous"
+            client.invalidate_last_cache_entry()
+            assert client._get_cached_response("previous") is None
+        assert damaged_path.read_bytes() == damaged
+        if not same_path:
+            assert json.loads(original_path.read_text(encoding="utf-8")) == {
+                "previous": "response"
+            }
+
+        recovered_path = original_path.with_name("recovered.json")
+        client.set_api_cache(True, str(recovered_path))
+        client.api_cache["recovered"] = "response"
+        client._save_cache()
+        assert client._load_cache() == {"recovered": "response"}
+        assert damaged_path.read_bytes() == damaged
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("error_type", [PermissionError, KeyboardInterrupt])
+    def test_failed_or_interrupted_load_clears_save_target(
+        self, temp_cache_file, monkeypatch, error_type
+    ):
+        """Read failures and cancellation cannot leave a writable cache target."""
+        cache_path = Path(temp_cache_file)
+        original = b'{"previous": "response"}'
+        cache_path.write_bytes(original)
+        client = OpenAIClient(cache_api_calls=True, cache_file_name=temp_cache_file)
+
+        def fail_load():
+            """Abort cache loading without changing its file."""
+            raise error_type("injected load failure")
+
+        monkeypatch.setattr(client, "_load_cache", fail_load)
+        with pytest.raises(error_type):
+            client.set_api_cache(True, temp_cache_file)
+        assert client.cache_api_calls is False
+        assert client.cache_file_name is None
+        assert client.api_cache == {}
+        with pytest.raises(ValueError, match="API cache is not configured"):
+            client._save_cache()
+        assert cache_path.read_bytes() == original
 
 
 class TestOpenAIClientCache:
     """Tests for OpenAIClient cache functionality."""
-
-    @pytest.fixture
-    def temp_cache_file(self):
-        """Creates a temporary file path for cache testing (file is not created)."""
-        fd, path = tempfile.mkstemp(suffix=".json")
-        os.close(fd)
-        os.remove(path)
-        yield path
-        if os.path.exists(path):
-            os.remove(path)
 
     @pytest.mark.core
     def test_save_cache_creates_file(self, temp_cache_file):
@@ -274,27 +463,23 @@ class TestOpenAIClientCache:
         assert result is None
 
     def test_load_cache_handles_empty_file(self, temp_cache_file):
-        """Test that _load_cache gracefully handles an empty file."""
+        """An empty existing cache prevents client initialization."""
         # Create an empty file
         with open(temp_cache_file, "w") as f:
             pass  # creates empty file
         
-        # Should not raise, should return empty dict
-        client = OpenAIClient(cache_api_calls=True, cache_file_name=temp_cache_file)
-        
-        assert client.api_cache == {}
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            OpenAIClient(cache_api_calls=True, cache_file_name=temp_cache_file)
 
     @pytest.mark.core
     def test_load_cache_handles_corrupted_file(self, temp_cache_file):
-        """Test that _load_cache gracefully handles a corrupted file."""
+        """A corrupted cache prevents client initialization."""
         # Create a file with invalid JSON data
         with open(temp_cache_file, "w") as f:
             f.write("this is not valid json data")
         
-        # Should not raise, should return empty dict
-        client = OpenAIClient(cache_api_calls=True, cache_file_name=temp_cache_file)
-        
-        assert client.api_cache == {}
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            OpenAIClient(cache_api_calls=True, cache_file_name=temp_cache_file)
 
     @pytest.mark.core
     def test_openai_client_inherits_from_cache_base(self):
@@ -340,16 +525,6 @@ class TestOpenAIClientCache:
 class TestOllamaClientCache:
     """Tests for OllamaClient cache functionality via LLMCacheBase inheritance."""
 
-    @pytest.fixture
-    def temp_cache_file(self):
-        """Creates a temporary file path for cache testing (file is not created)."""
-        fd, path = tempfile.mkstemp(suffix=".json")
-        os.close(fd)
-        os.remove(path)
-        yield path
-        if os.path.exists(path):
-            os.remove(path)
-
     @pytest.mark.core
     def test_ollama_inherits_from_cache_base(self):
         """Test that OllamaClient inherits from LLMCacheBase."""
@@ -389,8 +564,8 @@ class TestOllamaClientCache:
 
     @pytest.mark.core
     def test_ollama_handles_corrupted_cache(self, temp_cache_file):
-        """Test that OllamaClient gracefully handles corrupted cache files."""
+        """Ollama also rejects corrupted caches during initialization."""
         with open(temp_cache_file, "w") as f:
             f.write("not valid json")
-        client = OllamaClient(cache_api_calls=True, cache_file_name=temp_cache_file)
-        assert client.api_cache == {}
+        with pytest.raises(ValueError, match="Cannot load API cache"):
+            OllamaClient(cache_api_calls=True, cache_file_name=temp_cache_file)
