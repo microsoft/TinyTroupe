@@ -3,7 +3,6 @@ import copy
 import json
 import math
 import os
-import random
 import threading
 from typing import Dict, List, Union
 
@@ -16,6 +15,7 @@ from tinytroupe.clients import client
 from tinytroupe.control import transactional
 from tinytroupe.factory import logger
 
+from .sampling import restore_sampling_plan, sampling_plan_spec
 from .tiny_factory import TinyFactory
 
 # to protect from race conditions when generating agents in parallel
@@ -33,6 +33,7 @@ class TinyPersonFactory(TinyFactory):
         enforce_usage_of_all_dimensions: bool = False,
         context: str = None,
         simulation_id: str = None,
+        enforce_sampled_age: bool = False,
     ):
         """
         Initialize a TinyPersonFactory instance.
@@ -43,7 +44,12 @@ class TinyPersonFactory(TinyFactory):
             population_size (int, optional): The size of the population to sample from. Defaults to None.
             context (str): The context text used to generate the TinyPerson instances.
             simulation_id (str, optional): The ID of the simulation. Defaults to None.
+            enforce_sampled_age (bool): Compile a required dimension named age and reject
+                biographies that change its concrete draw. Conflicting later requirements
+                require replanning rather than overriding age. Defaults to False.
         """
+        if type(enforce_sampled_age) is not bool:
+            raise TypeError("enforce_sampled_age must be a boolean.")
         super().__init__(simulation_id)
         self.person_prompt_template_path = os.path.join(
             os.path.dirname(__file__), "prompts/generate_person.mustache"
@@ -52,6 +58,7 @@ class TinyPersonFactory(TinyFactory):
         self.sampling_space_description = sampling_space_description
         self.population_size = total_population_size
         self.enforce_usage_of_all_dimensions = enforce_usage_of_all_dimensions
+        self.enforce_sampled_age = enforce_sampled_age
 
         self.sampling_dimensions = None
         self.sampling_plan = None
@@ -122,6 +129,7 @@ class TinyPersonFactory(TinyFactory):
         population_size: int,
         additional_demographic_specification: str = None,
         context: str = None,
+        enforce_sampled_age: bool = False,
     ):
         """
         Create a TinyPersonFactory instance from a demography description, which can be wither given as a file path or a dictionary
@@ -131,6 +139,7 @@ class TinyPersonFactory(TinyFactory):
             demography_description_or_file_path (Union[str, dict]): The demography description or the file path to the demography description.
             population_size (int): The size of the population to sample from.
             context (str, optional): Additional context text used to generate the TinyPerson instances. Defaults to None.
+            enforce_sampled_age (bool): Enforce the compiled age draw in each biography.
 
         Returns:
             TinyPersonFactory: A TinyPersonFactory instance.
@@ -184,9 +193,11 @@ class TinyPersonFactory(TinyFactory):
             - from those who enjoy bland food, to those who enjoy spicy food;
             - from rich to poor.   
         
-        Make sure there's sufficient variety to represent even extreme cases, so that fringe opinions or far fetched characteristics are also represented.
-        Because these are by definition rare, here you can add a larger proportion than what is truly present in the population, so that there's some
-        information from these rare cases.
+        Distinguish possible characteristics from their population frequencies.
+        Do not oversample extreme cases or fringe opinions merely to provide variety.
+        Only an explicitly requested contrast or oversampling design permits that change,
+        and its allocations must be identified as design choices, not population proportions.
+        Small samples need not contain every rare case.
         
         In particular, the population MUST cover both POSITIVE and NEGATIVE possibilities of the various characteristics 
         (e.g., rich vs poor, likes sugar vs don't like sugar, enthusiastic vs apathetic).
@@ -202,6 +213,7 @@ class TinyPersonFactory(TinyFactory):
             context=context,
             sampling_space_description=full_demography_description,
             total_population_size=population_size,
+            enforce_sampled_age=enforce_sampled_age,
         )
 
     @classmethod
@@ -231,12 +243,19 @@ class TinyPersonFactory(TinyFactory):
 
         Returns:
             TinyPerson: A TinyPerson instance generated using the LLM.
+
+        Raises:
+            RuntimeError: No valid specification was generated within the attempt limit.
         """
 
         logger.debug(
             f"Starting the person generation based these particularities: {agent_particularities}"
         )
+        if self.enforce_sampled_age and self.population_size is None:
+            raise ValueError("Age-locked generation requires a planned population, not an unconstrained one-off person.")
         fresh_agent_name = None
+        sampled_characteristics = None
+        expected_age = None
 
         # are we going to use a pre-computed sample of characteristics too?
         if self.population_size is not None:
@@ -259,6 +278,14 @@ class TinyPersonFactory(TinyFactory):
                     return None
 
                 else:
+                    if self.enforce_sampled_age:
+                        value = self.remaining_characteristics_sample[-1].get("age")
+                        if type(value) is int and value >= 0:
+                            expected_age = value
+                        elif isinstance(value, str) and value.isdecimal():
+                            expected_age = int(value)
+                        else:
+                            raise ValueError("The age-locked sampling plan requires a concrete nonnegative integer age.")
                     sampled_characteristics = (
                         self.remaining_characteristics_sample.pop()
                     )
@@ -303,6 +330,13 @@ class TinyPersonFactory(TinyFactory):
             else:
                 agent_particularities = f"Full name: {fresh_agent_name}"
 
+        if expected_age is not None:
+            agent_particularities += (
+                f"\nThis factory uses an age-locked population plan. The person's age must "
+                f"be exactly {expected_age}, as an integer. Do not change it to accommodate "
+                "other details. Requirements needing another age require a new sampling plan."
+            )
+
         logger.info(
             f"Generating person with the following particularities: {agent_particularities}"
         )
@@ -345,6 +379,7 @@ class TinyPersonFactory(TinyFactory):
             ).read(),
             {
                 "context": self.context_text,
+                "population_description": self.sampling_space_description,
                 "agent_particularities": agent_particularities,
                 # Note that we need to dump them to JSON strings, to ensure we get double quotes,
                 # and other formatting issues are avoided.
@@ -353,29 +388,50 @@ class TinyPersonFactory(TinyFactory):
             },
         )
 
-        def aux_generate(attempt):
-            messages = []
-            messages += [
-                {
-                    "role": "system",
-                    "content": "You are a system that generates specifications for realistic simulations of people. You follow the generation rules and constraints carefully.",
-                },
-                {"role": "user", "content": user_prompt},
-            ]
+        messages = [
+            {
+                "role": "system",
+                "content": "You are a system that generates specifications for realistic simulations of people. You follow the generation rules and constraints carefully.",
+            },
+            {"role": "user", "content": user_prompt},
+        ]
 
+        def aux_generate(attempt):
             # due to a technicality, we need to call an auxiliary method to be able to use the transactional decorator.
             message = self._aux_model_call(messages=messages, temperature=temperature)
 
             if message is not None:
+                messages.append({"role": "assistant", "content": message["content"]})
                 result = utils.extract_json(message["content"])
 
                 logger.debug(f"At attempt {attempt}, generated person parameters:\n{_safe_json_dumps(result, sort_keys=True)}")
+
+                if not isinstance(result, dict):
+                    raise ValueError("The agent specification must be a JSON object.")
+                required_fields = {
+                    "name", "age", "gender", "nationality", "residence", "education",
+                    "long_term_goals", "occupation", "style", "personality", "preferences",
+                    "beliefs", "skills", "behaviors", "health", "relationships", "other_facts",
+                }
+                missing_fields = required_fields - result.keys()
+                if missing_fields:
+                    raise ValueError(f"Missing mandatory fields: {', '.join(sorted(missing_fields))}.")
+                beliefs = result.get("beliefs")
+                if not isinstance(beliefs, list) or not all(isinstance(item, str) for item in beliefs):
+                    raise ValueError("'beliefs' must be a JSON array of strings, including any developmental qualifications.")
+                if expected_age is not None and (
+                    type(result["age"]) is not int or result["age"] != expected_age
+                ):
+                    raise ValueError(
+                        f"Sampled age must remain exactly {expected_age} as an integer; "
+                        f"received {result['age']!r}. Correct the biography without changing the draw."
+                    )
 
                 # only accept the generated spec if the name is not already in use
                 if not self._is_name_already_assigned(result["name"]):
                     return result
                 else:
-                    logger.info(
+                    raise ValueError(
                         f"Person with name {result['name']} was already generated, cannot be reused."
                     )
 
@@ -389,6 +445,15 @@ class TinyPersonFactory(TinyFactory):
                 agent_spec = aux_generate(attempt=attempt)
             except Exception as e:
                 logger.error(f"Error while generating agent specification: {e}")
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        f"The previous generation attempt could not be accepted: {e}\n"
+                        "Return the complete corrected agent specification as JSON. "
+                        "Keep the original requirements and their stated precedence; "
+                        "do not replace the requested person with a different household member."
+                    ),
+                })
 
         # create the fresh agent
         if agent_spec is not None:
@@ -409,12 +474,13 @@ class TinyPersonFactory(TinyFactory):
         else:
             logger.error(f"Could not generate an agent after {attempts} attempts.")
             if sampled_characteristics is not None:
-                self.remaining_characteristics_sample.append(sampled_characteristics)
+                with concurrent_agent_generataion_lock:
+                    self.remaining_characteristics_sample.append(sampled_characteristics)
                 logger.error(
-                    f"Name {fresh_agent_name} was not used, it will be added back to the pool of names."
+                    f"Sample {sampled_characteristics.get('name')} was not used and has been restored."
                 )
 
-            return None
+            raise RuntimeError(f"Could not generate a valid agent after {attempts} attempts.")
 
     @config_manager.config_defaults(parallelize="parallel_agent_generation")
     def generate_people(
@@ -429,6 +495,12 @@ class TinyPersonFactory(TinyFactory):
     ) -> list:
         """
         Generate a list of TinyPerson instances using OpenAI's LLM.
+
+        Put cohort eligibility in sampling_space_description before initializing
+        the factory's plan. agent_particularities is applied to biographies after
+        characteristics are drawn; it does not recondition an existing population
+        distribution. For example, an all-adult age plan is not a parent-of-toddlers
+        age plan merely because that requirement is supplied here.
 
         Args:
             number_of_people (int): The number of TinyPerson instances to generate.
@@ -622,6 +694,7 @@ class TinyPersonFactory(TinyFactory):
                 n=self.population_size,
                 description=self.sampling_space_description,
                 context=self.context_text,
+                enforce_sampled_age=self.enforce_sampled_age,
             )
             # Assign the returned values to instance variables
             # Use deepcopy for remaining_characteristics_sample since it will be mutated during generation
@@ -630,23 +703,49 @@ class TinyPersonFactory(TinyFactory):
             self.remaining_characteristics_sample = copy.deepcopy(result["remaining_characteristics_sample"])
 
     @transactional()
-    def _initialize_sampling_plan_transaction(self, n, description, context):
+    def _initialize_sampling_plan_transaction(self, n, description, context, enforce_sampled_age=False):
         """
         Auxiliary method to initialize the sampling plan. This is needed in order to be able to use the transactional decorator,
         due too a technicality - the method parameters must be such that when they change the transaction is nullified.
         
         Returns a dictionary with the computed sampling_dimensions, sampling_plan, and remaining_characteristics_sample.
         """
+        dimension_description = description
+        if enforce_sampled_age:
+            if not isinstance(description, str) or not description.strip():
+                raise ValueError("Age-locked planning requires a population description.")
+            dimension_description += (
+                "\nCompiler requirement: define exactly one concrete respondent-age dimension "
+                "named age. Use an integer range or weighted exact nonnegative integer-string "
+                "values, not prose rules or age-band labels. The age dimension is mandatory "
+                "in every sampling directive. Keep any separate age-band dimension consistent."
+            )
+
         # sampling dimensions
         sampling_dimensions = utils.try_function(
             lambda: self._compute_sampling_dimensions(
-                sampling_space_description=description
+                sampling_space_description=dimension_description
             ),
             # check that the result is a dict
             postcond_func=lambda result: isinstance(result, dict),
             retries=15,
         )
         logger.info("Sampling dimensions computed successfully.")
+        if enforce_sampled_age:
+            sampling_dimensions = copy.deepcopy(sampling_dimensions)
+            age_dimensions = [d for d in sampling_dimensions["dimensions"] if d["name"] == "age"]
+            if len(age_dimensions) != 1:
+                raise ValueError("Age-locked sampling requires exactly one dimension named age.")
+            age_dimension = age_dimensions[0]
+            if "range" in age_dimension:
+                if not all(type(value) is int and value >= 0 for value in age_dimension["range"]):
+                    raise ValueError("Age-locked sampling requires nonnegative integer age bounds.")
+                age_dimension["integer"] = True
+            elif not age_dimension.get("values") or not all(
+                isinstance(value, str) and value.isdecimal() for value in age_dimension["values"]
+            ):
+                raise ValueError("Age-locked categorical choices must be exact nonnegative integer strings.")
+            age_dimension["required"] = True
         logger.debug(
             f"Sampling dimensions: {_safe_json_dumps(sampling_dimensions)}"
         )
@@ -657,6 +756,8 @@ class TinyPersonFactory(TinyFactory):
                 N=n,
                 sampling_dimensions=sampling_dimensions,
                 enforce_usage_of_all_dimensions=self.enforce_usage_of_all_dimensions,
+                context=context,
+                population_description=description,
             ),
             # checks that the plan is a list, not an empty dictionary, a number or a string
             postcond_func=lambda result: isinstance(result["sample_plan"], list)
@@ -683,7 +784,7 @@ class TinyPersonFactory(TinyFactory):
         remaining_characteristics_sample = copy.deepcopy(
             utils.try_function(
                 lambda: self._flatten_sampling_plan(
-                    sampling_plan=sampling_plan
+                    sampling_plan=sampling_plan, sampling_dimensions=sampling_dimensions
                 ),
                 retries=15,
             )
@@ -797,13 +898,47 @@ class TinyPersonFactory(TinyFactory):
            - you can be very creative with the dimensions and values provided that they are consistent with the sampling space description.
            - whenever you have the information about PROPORTIONS of the values, you **must** include them in the output, so that the sampling space can be used to generate people
              in a representative way.
+           - Distinguish mutually exclusive answers to one question from separately measured attributes that can co-occur. Give the latter separate dimensions rather than making answers to different questions compete in one categorical list. Preserve each supplied proportion's question, population and conditional scope; marginal proportions do not supply joint frequencies, correlations or statistical independence.
+           - Put supplied categorical proportions in the values dictionary as numeric weights, not only in descriptive strings. Preserve those weights instead of renormalizing incomparable questions together. If only one category's share is supplied, its complementary mass does not establish a more specific attitude: not being recorded as supporting a proposal does not establish opposition. Do not invent weighted subdivisions of that remainder.
            - values are **not** distributions, probabilities or other statistics, but rather concrete, specific, people attributes. For example, there can
              be no "average_age" dimension, but only "age", although the complete set of valies that define a dimension is itself a distribution.
            - each dimension should be as rich as possible, having as many values as possible, so that the sampling space can be used to generate
              many nuanced variations of the target population.
            - each dimension should consider a wide range of values, making sure to cover both POSITIVE and NEGATIVE possibilities (e.g., rich vs poor, likes sugar vs don't like sugar).
-           - each dimension should always include extreme values, so that the sampling space can be used to generate people with extreme characteristics, such as very young or very old,
-             very rich or very poor, very positive or very negative, etc.
+           - include eligible extremes when relevant, but distinguish their possibility from their prevalence.
+             Do not add an extreme merely to make a small population more varied. Rare values do not require
+             a guaranteed sample slot, and only an explicit contrast design permits oversampling them.
+           - numeric ranges become uniform draws within the final sampling directives. A minimum and maximum
+             are not evidence of a uniform population density. Do not convert a coarse or open-ended class
+             such as "65+" into a uniform range like [65, 110] with the whole class's probability mass.
+             Preserve supplied narrower age-band weights in a weighted categorical dimension and use a
+             linked numeric age dimension whose final ranges stay inside the selected bands.
+             An open-ended terminal category retains only its own supplied mass; do not merge it with
+             more common ages or present a guessed finite endpoint as an observed demographic fact.
+             When within-band shapes or cohort-conditional frequencies are unmeasured, keep that uncertainty
+             explicit. Use modeled refinements only when the population briefing authorizes them, label
+             their basis in the sampling-space description, and do not replace supplied measurements.
+           - numeric characteristics must actually be drawn before biography generation. Do not replace
+             a numeric age dimension with categorical instructions such as "if the band is 20-24, choose
+             an age in that band"; that delegates the draw back to the biography model. Represent integer
+             age using a numeric range with integer endpoints and linked weighted bands, or a weighted
+             dictionary of exact integer ages encoded as numeric-string keys. Such keys are categorical
+             values in JSON, but each denotes one concrete age, not a rule for choosing it.
+             If an open terminal category requires finite computational support and the briefing
+             authorizes modeling its unmeasured interior, describe the support assumption explicitly
+             and keep it separate from observed bounds and frequencies. Apply it only to that
+             terminal category's own small mass, not to a whole older-age population.
+           - condition the sampling space on the complete target population before designing dimensions.
+             National-adult age proportions are not proportions for parents of toddlers, singles without
+             children, or another selected cohort. Preserve each source's stated population and conditional
+             scope; do not force a broad-population age margin onto a narrower cohort when it is supplied
+             only as background. Unusual combinations must not become common through an invented exceptional
+             biography, such as repeated centenarian adoptions to fill an elderly-parent quota.
+             Explicitly requested unusual people remain valid; the issue is unrequested prevalence.
+           - each categorical option must identify one coherent characteristic that can be selected for an individual.
+             Keep opposing ends as separate options, not a single option such as "strongly rejects novelty OR adopts everything impulsively".
+             A list can contain both ends; one selected option must not leave the person's position between incompatible alternatives unresolved.
+             Related reasons for the same characteristic can share an option, but opposite behaviors require distinct options.
            - include as many dimensions as possible to capture the richness of the population, even if this means having a large number of dimensions.
            - in principle, the original sampling description could be approximately rephrased in terms of the dimensions and values generated (i.e., the dimensions are rich enough
              to capture all relevant information). Howerver, this should not limit the range of values and dimensions used, but rather be a byproduct of the process. For instance,
@@ -811,12 +946,12 @@ class TinyPersonFactory(TinyFactory):
              Always try to be as rich as possible in the values and dimensions, even if this means having a large number of them.
 
         Additionally, make sure you include special dimensions that capture these aspects, in such a way that they relate to the sampling space description:
-            - personality traits (with proportions)
-            - political beliefs (with proportions)
-            - economic beliefs (with proportions)
-            - financial situation (with proportions)
-            - preferences and tastes (with proportions)
-            - cultural background (with proportions and diverse ethnicities and cultural heritages; provide detailed, realistic, and varied examples that reflect a wide spectrum of ethnic, national, and cultural identities relevant to the sampling space description)
+            - personality traits (with proportions only when supplied)
+            - political beliefs (with proportions only when supplied)
+            - economic beliefs (with proportions only when supplied)
+            - financial situation (with proportions only when supplied)
+            - preferences and tastes (with proportions only when supplied)
+            - cultural background (with proportions only when supplied and diverse ethnicities and cultural heritages; provide detailed, realistic, and varied examples that reflect a wide spectrum of ethnic, national, and cultural identities relevant to the sampling space description)
 
         ## On your input
 
@@ -831,8 +966,8 @@ class TinyPersonFactory(TinyFactory):
           - a name;
           - EITHER a list of values OR a range of values (specified as a pair).
               * in lists of values, whenever possible, you **must** use long values, such as sentences or paragraphs, instead of short words or numbers.
-              * in lists of values you can, optionally, use a dictionary to specify proportions of the values, e.g., {"value1": 0.5, "value2": 0.3, "value3": 0.2} to indicate that 50% of the population has value1, 30% has value2, and 20% has value3.
-                Adjust the proportions as appropriate for the context and ensure they sum to 1.0.
+              * when categorical proportions are supplied, use a values dictionary, e.g., {"value1": 0.5, "value2": 0.3, "value3": 0.2}. Preserve the supplied shares and their scope; prose percentages alone are not usable sampling weights.
+                Complete only a justified within-question remainder. Do not adjust supplied measurements to a convenient total or combine incompatible denominators. Use an unweighted list when proportions are not supplied; that absence is not evidence of equal population prevalence.
 
         The output must be formatted as a valid JSON object with the following structure:
         ```json
@@ -862,6 +997,8 @@ class TinyPersonFactory(TinyFactory):
         Unless values are necessarily numbers (e.g., age), they should be descriptive strings so that it is easy to understand what they mean.
         These strings can be simple values or long detailed texts, whatever is best to capture the desired characteristic.
         Make sure that all brackets, braces, colons, commas, and quotes are correctly placed so that the output is a valid JSON object.
+
+        The proportions in the illustrative example below demonstrate dictionary syntax; they are not evidence about a new input population.
 
         ## Example:
         Given the following INPUT sampling space description: "Young Western people of different liberal professions and social classes."
@@ -996,11 +1133,6 @@ class TinyPersonFactory(TinyFactory):
         # the body of this method is handled by the @llm decorator.
 
     @transactional()
-    @utils.llm(
-        enable_json_output_format=True,
-        enable_justification_step=False,
-        enable_reasoning_step=False,
-    )
     def _compute_sample_plan(
         self,
         N: int,
@@ -1010,238 +1142,65 @@ class TinyPersonFactory(TinyFactory):
         max_sampling_directives: int = 50,
         enforce_usage_of_all_dimensions: bool = True,
         context: str = None,
-    ) -> List[Dict[str, any]]:
+        population_description: str = None,
+    ) -> dict:
         """
-        This function defines which and how many people to sample from the sampling space defined by the given dimensions.
-        Given a number N of people to sample, and the dimensions of the sampling space, computes a *sample plan* of N people from that space as a JSON object (rooted on the "sample_plan" key).
+        Construct exactly N samples through closed-vocabulary option membership.
 
-        The input sampling dimensions have the following structure:
-
-            ```json
-                {
-                    "sampling_space_description": "A description of the sampling space.",
-                    "dimensions": [
-                        {
-                            "name": "dimension_name_1",
-                            "range": [min, max]
-                        },
-                        {
-                            "name": "dimension_name_2",
-                            "values": ["value2_1", "value2_2", "value2_3", "value2_4", ...]
-                        },
-                        {
-                            "name": "dimension_name_3",
-                            "values": ["value3_1", "value3_2", "value3_3", "value3_4", ...]
-                        },
-                        ...
-                    ]
-                }
-            ```
-
-        The *sample plan* to be generated is a list of M *sampling directives*. Each *sampling directive* **always** consists of:
-          - "id": a unique identifier for the *sampling directive*, just an incrementing integer starting from 1.
-          - "subpopulation_description": a short description of the sub-population that this *sampling directive* represents, based on the sampling space description and the sampled values.
-                                         If possible, make it a recognizable and meaningful description of the sub-population,
-                                         such as "Young rebellious people from upper classes", "Old conservative boomers from rural areas", "Intellectual urban professionals with diverse and cosmopolitan cultural backgrounds", etc.
-          - "sampled_values": a map from of dimensions from the sampling space to concrete values, value ranges or value options.
-                              If `enforce_usage_of_all_dimensions` is True, then **all** dimensions must be represented in the sampled_values, in order to ensure it is a complete representation of the sampling space.
-          - "quantity": to how many elements with those values should be sampled in total (from 1 to max_quantity_per_sample_directive if specified).
-                        The sum of all of these quantities must be equal to N.
-
-        So your final output **MUST** follow this JSON object structure:
-
-            ```json
-            {"sample_plan":
-              [
-                {
-                    "id": 1,
-                    "subpopulation_description": "Some description here...",
-                    "sampled_values": {
-                        "dimension_name_1": [n_1_min, n_1_max],,
-                        "dimension_name_2": ["value2_1", "value2_2", "value2_3"],
-                        "dimension_name_3": ["value3_1", "value3_2", "value3_3", "value3_4", ...],
-                        ...
-                    },
-                    "quantity": quantity_1
-                },
-
-                {
-                    "id": 2,
-                    "subpopulation_description": "Some other description here...",
-                    "sampled_values": {
-                        "dimension_name_1": [n_1_min, n_1_max],
-                        "dimension_name_2": "value2_3",
-                        "dimension_name_3": ["value3_2", "value3_6", ],
-                        ...
-                    },
-                    "quantity": quantity_2
-                },
-                ...
-                {
-                    "id": M,
-                    "subpopulation_description": "Again some description here...",
-                    "sampled_values": {
-                        "dimension_name_1": n_value,
-                        "dimension_name_2": ["value2_1", "value2_2", "value2_7", "value2_17", ...],
-                        "dimension_name_3": ["value3_7", "value3_8", "value3_10", "value3_11"],
-                        ...
-                    },
-                    "quantity": quantity_M
-                },
-              ]
-            }
-            ```
-
-            where N = quantity_1 + quantity_2 + ... + quantity_M,
-                  quantity_i <= max_quantity_per_sample_directive (if specified),
-                  and M is the number of *sampling directives*, which can be as large as necessary to ensure
-                  that the total number of sampled people is equal to N.
-
-            Note:
-              - Concrete values are NOT in brackets, but rather just a single value or a range of values.
-              - Options are given in lists of strings separated by commas, e.g., ["value1", "value2", ...].
-              - Ranges are numberic and specified as a pair of numbers, e.g., [min, max].
-              - The selected values in the "sampled_values" map can be single values, ranges of values, or lists of values, selected from the options or range provided in the sampling dimensions.
-              - The root element in the output is the "sample_plan" key, which contains the list of *sampling directives*.
-
-
-        Rules and principles:
-          - The sampling plan is a collection of sub-populations captured by each *sampling directive*. Therefore, the various *sampling directives* must complement each other in order
-            to approximate the target population.
-          - Each *sampling directive* is a **combination** of values from the sampling dimensions that represent a specific segment of the target population. Its richness and variety must reflect the desired sub-population.
-          - The dimension sampled in each *sampling directive* can be a single value, a range of values, or a list of values. You can use ranges and lists to cover a wider range of possibilities
-            in a compact way, but you can also use single values if necessary. The items in list can be long or short, does not matter, both can be in lists. Some examples of good fortmatting:
-                * CORRECT example: ["Very rich", "Rich", "Middle class", "Poor"]
-                * CORRECT example: "Rich"
-                * WRONG example: ["Very rich or Rich or Middle class or Poor"]
-                * WRONG example: ["Rich"]
-          - **Always** try very hard to use a list of values (two or more values) or range of values (min - max), to make the sampling plan at once concise and rich. In doing so, make sure that each *sampling directive* is truly representative
-            of some segment of the target population, and not just a random collection of values.
-          - You MUST make M as large as necessary to contemplate the target population, ideally M >= min_sampling_directives (but M <= max_sampling_directives, if specified), to ensure a rich and varied sampling of the population.
-              * Note that this means the maximum *sampling directive* "id" (call it max_id) used in the *sampling plan* is such that: max_id >= min_sampling_directives; max_id <= max_sampling_directives (if specified).
-              * If the token limit would exceeded, then you can reduce M to make sure the output fits in the token limit.
-          - If `enforce_usage_of_all_dimensions` is True, then **all** dimensions must be represented in the sampled_values of **every** sampling directive, in order to ensure that **all** samples are complete and accurate points from the sampling space.
-          - If a context parameter is specified, you must use it to guide the sampling plan construction, so that the sampled population is consistent with it.
-          - The sampled population MUST be representative of the target population.
-          - The sampled population MUST be realistic.
-          - You can set the quantity of each *sampling directive* to 1 if necessary to ensure a varied and representative sampling.
-          - All values chosen from the sampling dimensions must be copied IN FULL in the "sampled_values" map, so that the sampled values are concrete and specific.
-            The sample plan is supposed to be self-contained, therefore it MUST have all details necessary to sample the people later, without needing to refer back to the sampling dimensions.
-          - You should include as many *sampling directives* as necessary to cover the sampling of N total people (the sum of all quantities). When in doubt,
-            **always** add more *sampling directives* (i.e., make M larger) up to max_sampling_directives (if specified), as this will ensure you cover the requested N people.
-          - In particular, make sure both POSITIVE and NEGATIVE possibilities of the various characteristics are covered (e.g., rich vs poor, likes sugar vs doesn't like sugar, enthusiastic vs apathetic).
-            This is to ensure any bias (towards positive or negative characteristics) is minimized, and the sampling space is rich enough to generate people with a wide range of characteristics.
-          - The sampling space description should be used to guide the sampling, so that the sampled population is consistent with it.
-          - You should ensure that the quantity of requested samples in each *sampling directive* is proportional to their presumed size in the target population.
-            That is to say, combinations of dimensions that are more common in the target population should be sampled more often. If you don't know, make a guess.
-          - If max_quantity_per_sample_directive is specified, you must ensure that no single *sampling directive* exceeds this quantity. This is to ensure we get more variation and not just a few large groups.
-          - You can rely on your built-in knowledge or make educated guesses about such quantities and proportions to ensure that the sample is representative of the population.
-              * Note that this means for any quantity_i: quantity_i >= 1; quantity_i <= max_quantity_per_sample_directive (if specified).
-          - The sum of all quantities in the output **must** be equal to N, the number of people to sample in total.
-          - You can always add extra *sampling directives* (up to max_sampling_directives if specified) to ensure the total of N people is reached.
-          - It is acceptable for the sampling plan to generate more than N people, but NEVER less than N. So if unsure generate MORE people, never less.
-
-        ## Example
-        Given the following INPUT sampling dimensions:
-
-        ```json
-        {
-            "sampling_space_description": "Young Western people of different liberal or intellectual professions."
-            "dimensions": [
-                {
-                    "name": "age",
-                    "range": [18, 30]
-                },
-                {
-                    "name": "profession",
-                    "values": ["Architect", "Financial Analyst", "Writer", "Art critic", "Lawyer", "Physician", "Accountant", ...]
-                },
-                {
-                    "name": "country",
-                    "values": ["USA", "Canada", "UK", "France", "Germany", "Italy", "Spain", "Portugal", "Netherlands", "Belgium", ...]
-                },
-
-                {
-                       "name": "personality_traits",
-                       "values": {
-                           "Maintains an unwavering optimism, always expecting positive outcomes even in the face of adversity and encouraging others to do the same.": 0.12,
-                           "Tends to be introspective and reserved, preferring solitary activities and deep reflection over social gatherings or group events.": 0.18,
-                           "Is highly ambitious, constantly setting challenging goals and pushing themselves to achieve more in both personal and professional spheres.": 0.15,
-                           "Approaches new experiences with caution, carefully weighing risks and benefits before making decisions or embracing change.": 0.20,
-                           "Often expects the worst in any situation, focusing on potential problems and rarely feeling hopeful about the future.": 0.08,
-                           "Frequently experiences a sense of sadness and melancholy, finding it difficult to enjoy activities that once brought happiness.": 0.06,
-                           "Is quick to notice flaws and shortcomings in themselves and others, tending toward a negative outlook on life.": 0.07,
-                           "Feels overwhelmed by setbacks, easily discouraged, and tends to dwell on failures rather than successes.": 0.05,
-                           <... many more ...>
-                       }
-                   }
-
-                (... more dimensions ...)
-
-                ]
-           }
-
-        An OUTPUT *sample plan* therefore is a JSON object with the *sample plan*, rooted in the "sample_plan" key, whose value is an array where each element is a dictionary with a *sampling directive*.
-        For example, an output based on the above dimensions could look like this:
-
-        ```json
-        {"sample_plan":
-            [
-                {
-                    "id": 1,
-                    "subpopulation_description": "Young Anglo-Saxon professionals with their stereotypical ambition and drive.",
-                    "sampled_values": {
-                        "age": [22, 30],
-                        "profession": ["Financial Analyst", "Lawyer", "Physician", "Accountant", ...],
-                        "country": ["USA", "UK", "Canada"],
-                        "personality_traits": ["Maintains an unwavering optimism, always expecting positive outcomes even in the face of adversity and encouraging others to do the same.",
-                                            "Approaches new experiences with caution, carefully weighing risks and benefits before making decisions or embracing change",
-                                            "Tends to be introspective and reserved, preferring solitary activities and deep reflection over social gatherings or group events.",
-                                            "Is quick to notice flaws and shortcomings in themselves and others, tending toward a negative outlook on life."]
-                    },
-                    "quantity": 10
-                },
-                {
-                    "id": 2,
-                    "subpopulation_description": "Young European professionals with a focus on creativity and innovation and their occasional existential crises.",
-                    "sampled_values": {
-                        "age": [21, 30],
-                        "profession": ["Architect", "Lawyer", "Writer", "Physician", "Art critic", ...],
-                        "country": ["France", "Germany", "Italy", "Spain"],
-                        "personality_traits": ["Often expects the worst in any situation, focusing on potential problems and rarely feeling hopeful about the future.",
-                            "Frequently experiences a sense of sadness and melancholy, finding it difficult to enjoy activities that once brought happiness.",
-                            "Is quick to notice flaws and shortcomings in themselves and others, tending toward a negative outlook on life.",
-                            "Feels overwhelmed by setbacks, easily discouraged, and tends to dwell on failures rather than successes.]"
-                    },
-                    "quantity": 5
-                },
-                ...
-            ]
-        }
-        ```
-
-
-        Args:
-            n (int): The number of elements to sample in total. This number will be distributed across the dimensions proportionally
-                to the presumed size the target population.
-            sampling_dimensions (dict): The dimensions of the sampling space.
-            enforce_usage_of_all_dimensions (bool, optional): If True, all dimensions must be represented in the sampled_values of every sampling directive, in order to ensure that all samples are complete and accurate points from the sampling space.
-                                                              Otherwise, the model can decide to do not use some dimensions in some sampling directives, if it deems it appropriate.
-            max_quantity_per_sample_directive (int, optional): The maximum quantity of samples that can be specified in a single sampling directive. This is to ensure that the sampling plan is diverse and not biased towards a few large groups.
-            min_sampling_directives (int, optional): The minimum number of sampling directives to generate. This is to ensure that the sampling plan is rich and varied.
-            max_sampling_directives (int, optional): The maximum number of sampling directives to generate. This is to ensure that the sampling plan is not overly complex and remains manageable.
-            context (str, optional): An optional context to guide the sampling plan generation, so that it is consistent with the context.
-
-        Returns:
-            list: A JSON object rooted on "sample_plan" key whose value is a LIST (i.e., a JSON array) with the *sample plan*, where each element is a dictionary with a *sampling directive*, as described above. Must fit in the output token limit.
+        The model selects numeric bounds and categorical option identifiers; the
+        caller restores complete original dimension names and option strings.
+        An invalid response receives one explicit corrective turn with the
+        complete failed response and validation error. Invalid counts, bounds
+        or selections are never silently rewritten; an invalid correction
+        raises ValueError. The public result remains ``{"sample_plan": [...]}``.
+        ``min_sampling_directives`` is capped at N for small populations.
+        The original population description preserves requirements that the
+        generated dimension summary may have omitted.
+        Marginal weights guide coverage but do not validate joint prevalence.
         """
-        # the body of this method is handled by the @llm decorator.
+        parameters = dict(
+            N=N, sampling_dimensions=sampling_dimensions,
+            max_quantity_per_sample_directive=max_quantity_per_sample_directive,
+            min_sampling_directives=min_sampling_directives,
+            max_sampling_directives=max_sampling_directives,
+            enforce_usage_of_all_dimensions=enforce_usage_of_all_dimensions,
+            context=context,
+            population_description=population_description,
+        )
+        payload, response_format = sampling_plan_spec(parameters)
+        messages = utils.compose_initial_LLM_messages_with_templates(
+            "sampling_plan.system.mustache", "sampling_plan.user.mustache",
+            base_module_folder="factory",
+            rendering_configs={"parameters": json.dumps(payload, ensure_ascii=False)},
+        )
+        for attempt in range(2):
+            response = client().send_message(messages, response_format=response_format)
+            if not response or not response.get("content"):
+                raise ValueError("Sampling plan generation returned no content.")
+            try:
+                return restore_sampling_plan(parameters, json.loads(response["content"]))
+            except ValueError as error:
+                logger.warning("Sampling plan rejected on attempt %s of 2: %s", attempt + 1, error)
+                logger.debug("Rejected sampling plan response: %s", response["content"])
+                if attempt:
+                    raise ValueError(f"Sampling plan remains invalid after one correction: {error}") from error
+                with open(
+                    os.path.join(os.path.dirname(__file__), "prompts/sampling_plan.correction.mustache"),
+                    "r", encoding="utf-8", errors="replace",
+                ) as template:
+                    correction = chevron.render(template.read(), {"error": str(error)})
+                messages.extend([
+                    {"role": "assistant", "content": response["content"]},
+                    {"role": "user", "content": correction},
+                ])
 
     @transactional()
-    def _flatten_sampling_plan(self, sampling_plan: dict) -> list:
+    def _flatten_sampling_plan(self, sampling_plan: dict, sampling_dimensions: dict = None) -> list:
         """
-        Given a sample plan, flattens it into a list of samples in such a way that the number of times each sample appears
-        correspond to what was specified in the plan. The order is random to avoid bias.
+        Draw concrete characteristics within each directive and retain its eligibility description.
+        Integer ranges are inclusive uniform draws; other numeric ranges are continuous uniform
+        draws. Categorical alternatives use supplied weights conditioned on allowed options,
+        or equal weights when none are supplied. These assumptions do not establish joint prevalence.
 
         For example, an input sample plan could look like this:
 
@@ -1278,11 +1237,16 @@ class TinyPersonFactory(TinyFactory):
 
         Args:
             sampling_plan (dict): The sample plan to flatten.
+            sampling_dimensions (dict, optional): Original dimensions, including categorical weights.
 
         Returns:
             list: A list of samples, where each sample is a dictionary with the sampled values.
         """
         samples = []
+        dimensions = {
+            dimension["name"]: dimension
+            for dimension in (sampling_dimensions or self.sampling_dimensions or {}).get("dimensions", [])
+        }
         for sample in sampling_plan:
             if "quantity" not in sample:
                 logger.warning(
@@ -1296,11 +1260,40 @@ class TinyPersonFactory(TinyFactory):
                 # we need to copy the sample to avoid adding the original sample multiple times,
                 # which would cause problems later when we modify the individual flattened samples
                 cc_sample = copy.deepcopy(sample["sampled_values"])
+                for name, value in cc_sample.items():
+                    if not isinstance(value, list):
+                        continue
+                    if len(value) == 2 and all(type(bound) in (int, float) for bound in value):
+                        low, high = value
+                        if not all(math.isfinite(bound) for bound in value) or low > high:
+                            raise ValueError(f"Unordered sampling range for {name}: {value}")
+                        if all(type(bound) is int for bound in value):
+                            cc_sample[name] = self.randomizer.randint(low, high)
+                        else:
+                            cc_sample[name] = self.randomizer.uniform(low, high)
+                    elif value and all(isinstance(option, str) for option in value):
+                        weights = dimensions.get(name, {}).get("values")
+                        if isinstance(weights, dict):
+                            selected_weights = [weights[option] for option in value]
+                            if (any(type(weight) not in (int, float)
+                                    or not math.isfinite(weight) or weight < 0
+                                    for weight in selected_weights)
+                                    or sum(selected_weights) <= 0):
+                                raise ValueError(f"Invalid categorical sampling weights for {name}.")
+                            cc_sample[name] = self.randomizer.choices(
+                                value, weights=selected_weights, k=1
+                            )[0]
+                        else:
+                            cc_sample[name] = self.randomizer.choice(value)
+                    else:
+                        raise ValueError(f"Invalid sampling alternatives for {name}: {value}")
+                if "subpopulation_description" in sample:
+                    cc_sample["subpopulation_description"] = sample["subpopulation_description"]
 
                 samples.append(cc_sample)
 
         # randomize
-        random.shuffle(samples)  # inplace
+        self.randomizer.shuffle(samples)
         return samples
 
     @transactional()

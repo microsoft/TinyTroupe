@@ -21,6 +21,12 @@ class AzureClient(OpenAIClient):
         logger.debug("Initializing AzureClient")
         super().__init__(cache_api_calls, cache_file_name)
 
+    def _chat_deployment(self, model: str) -> str:
+        """Route the configured main model to its Azure deployment, if named."""
+        if model == config_manager.get("model"):
+            return config_manager.get("azure_chat_deployment") or model
+        return model
+
     @config_manager.config_defaults(timeout="timeout")
     def _setup_from_config(self, timeout=None):
         """

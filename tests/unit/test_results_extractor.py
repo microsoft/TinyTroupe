@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import tempfile
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 import pytest
@@ -17,11 +18,75 @@ sys.path.insert(0, "..")
 from testing_utils import *
 
 from tinytroupe.environment import TinyWorld
+from tinytroupe.agent import TinyPerson
 from tinytroupe.examples import (
     create_lisa_the_data_scientist,
     create_oscar_the_architect,
 )
 from tinytroupe.extraction.results_extractor import ResultsExtractor
+
+
+@pytest.mark.core
+@pytest.mark.parametrize(
+    "public_reply,source,expected_response,expected_justification",
+    [
+        ("Mm... ba-ba.", "public", "N/A", None),
+        (
+            "My rating is 4 because it fits my routine.",
+            "public",
+            "4",
+            "My rating is 4 because it fits my routine.",
+        ),
+        (
+            "My rating is 4 because it fits my routine.",
+            "private",
+            "1",
+            "My rating is 1 because it is too expensive.",
+        ),
+    ],
+    ids=["public-nonanswer", "public-answer", "explicit-private"],
+)
+def test_results_extractor_justification_evidence_boundary(
+    setup, public_reply, source, expected_response, expected_justification
+):
+    """Real extraction preserves the requested source in both the rating and its evidence."""
+    agent = TinyPerson("Evidence Boundary Respondent")
+    actions = [
+        ("THINK", "My rating is 1 because it is too expensive."),
+        ("TALK", public_reply),
+        ("DONE", "My rating is 5 because it is convenient."),
+    ]
+    for action_type, content in actions:
+        agent.episodic_memory.store({
+            "role": "assistant",
+            "simulation_timestamp": datetime(2026, 1, 1, 12, 0),
+            "content": {
+                "action": {"type": action_type, "content": content, "target": ""},
+                "cognitive_state": {},
+            },
+        })
+    history = agent.pretty_current_interactions()
+    assert all(content in history for _, content in actions)
+    objective = (
+        "Extract the person's private THINK purchase rating, not their public answer."
+        if source == "private"
+        else "Extract the person's publicly stated TALK purchase rating."
+    )
+    result = ResultsExtractor().extract_results_from_agent(
+        agent,
+        extraction_objective=objective,
+        fields=["response", "justification"],
+        fields_hints={
+            "response": "Return a JSON string containing the explicit rating ('1' to '5') "
+                        "in the requested source, or 'N/A' if that source gives no rating.",
+            "justification": "Copy the complete content of the requested action type "
+                             "verbatim when it gives a purchase rating. Otherwise return null.",
+        },
+    )
+    assert result == {
+        "response": expected_response,
+        "justification": expected_justification,
+    }
 
 
 @pytest.mark.core
@@ -289,70 +354,70 @@ def test_results_extractor_default_value_handling():
 
 
 @pytest.mark.core
-def test_results_extractor_with_fields_and_hints(setup):
-    """Test extractor with specific fields and hints using real API."""
-
-    extractor = ResultsExtractor()
-    agent = create_oscar_the_architect()
-
-    # Add realistic feedback-style interactions
-    agent.listen(
-        "Oscar, how would you rate your experience working on this latest building project?"
+@pytest.mark.parametrize("method_name", ["extract_results_from_agent", "extract_results_from_world"])
+@pytest.mark.parametrize("overrides", [{}, {"extraction_objective": None, "situation": None},
+                                      {"extraction_objective": "", "situation": ""},
+                                      {"extraction_objective": "Replacement", "situation": "New scene"}])
+def test_results_extractor_transmits_configured_defaults(setup, method_name, overrides):
+    """Omitted call arguments inherit constructor settings; explicit strings override them."""
+    extractor = ResultsExtractor(
+        extraction_objective="Configured objective",
+        situation="Configured scene",
+        fields=["result"],
     )
-    agent.listen_and_act(
-        "Would you recommend our collaboration process to other architects?"
-    )
-    agent.listen("What specific aspects did you find most valuable or challenging?")
+    agent = TinyPerson("Default propagation respondent")
+    target = agent if method_name.endswith("_agent") else TinyWorld("Default propagation", [agent])
+    with patch("tinytroupe.extraction.results_extractor.client") as get_client:
+        get_client.return_value.send_message.return_value = {"content": '{"result": null}'}
+        assert getattr(extractor, method_name)(target, **overrides) == {"result": None}
+    request = get_client.return_value.send_message.call_args.args[0][-1]["content"]
+    objective = overrides.get("extraction_objective")
+    situation = overrides.get("situation")
+    assert f"## Extraction objective\n\n{objective if objective is not None else 'Configured objective'}\n" in request
+    expected_scene = situation if situation is not None else "Configured scene"
+    assert f"\n{expected_scene}\n\n## " in request
 
-    # Extract with specific fields and detailed hints
-    result = extractor.extract_results_from_agent(
+
+@pytest.mark.core
+@pytest.mark.parametrize("reply,expected", [
+    (
+        "Yes, broadly. I would recommend this collaboration process to other architects, "
+        "but I can't point to specific strengths or outcomes.",
+        {"satisfaction_level": None, "recommendation": "yes", "positive_aspects": [],
+         "challenges": [], "overall_sentiment": None},
+    ),
+    (
+        "I give the project 3 out of 10 and wouldn't recommend the process. "
+        "Shared drawings helped, but late permits were a problem. Overall I feel negative.",
+        {"satisfaction_level": 3, "recommendation": "no", "positive_aspects": ["shared drawings"],
+         "challenges": ["late permits"], "overall_sentiment": "negative"},
+    ),
+], ids=["qualified-endorsement", "detailed-feedback"])
+def test_results_extractor_with_fields_and_hints(setup, reply, expected):
+    """Extract the stated feedback in the hinted format without inventing missing answers."""
+    agent = TinyPerson("Oscar")
+    agent.episodic_memory.store({
+        "role": "assistant", "simulation_timestamp": FIXED_TEST_DATETIME,
+        "content": {"action": {"type": "TALK", "content": reply, "target": ""}, "cognitive_state": {}},
+    })
+    hints = {
+        "satisfaction_level": "The explicitly stated rating as an integer from 1 to 10, or null if not stated.",
+        "recommendation": "Whether Oscar recommends the process: yes, no, or maybe.",
+        "positive_aspects": "List benefits reported, using the labels 'shared drawings' or 'fewer meetings'. "
+                            "Return [] if neither was reported.",
+        "challenges": "List problems reported, using the labels 'late permits' or 'cost overruns'. "
+                      "Return [] if neither was reported.",
+        "overall_sentiment": "An explicitly stated overall feeling: positive, neutral, or negative. "
+                             "Return null if not stated; a recommendation alone does not specify a feeling.",
+    }
+    result = ResultsExtractor().extract_results_from_agent(
         agent,
         extraction_objective="Extract structured feedback and assessment from Oscar's responses",
         situation="Oscar is providing feedback about a recent architectural project collaboration",
-        fields=[
-            "satisfaction_level",
-            "recommendation",
-            "positive_aspects",
-            "challenges",
-            "overall_sentiment",
-        ],
-        fields_hints={
-            "satisfaction_level": "Extract a satisfaction rating on a scale of 1-10 based on Oscar's responses",
-            "recommendation": "Whether Oscar would recommend this type of collaboration (yes/no/maybe)",
-            "positive_aspects": "List of positive aspects or benefits mentioned",
-            "challenges": "Any challenges or difficulties mentioned",
-            "overall_sentiment": "Overall emotional tone (positive/neutral/negative)",
-        },
+        fields=list(hints),
+        fields_hints=hints,
     )
-
-    # Verify the result includes requested fields
-    assert isinstance(result, dict)
-    assert len(result) > 0
-    logger.info(f"Structured extraction result: {result}")
-
-    # Semantic verification: ensure the feedback extraction makes sense for an architect
-    assert proposition_holds(
-        str(result)
-        + " - The extracted information contains feedback, assessments, or evaluations related to professional work"
-    )
-
-    # Log each field if present
-    expected_fields = [
-        "satisfaction_level",
-        "recommendation",
-        "positive_aspects",
-        "challenges",
-        "overall_sentiment",
-    ]
-    for field in expected_fields:
-        if field in result:
-            logger.info(f"Field '{field}': {result[field]}")
-
-    # Verify at least some fields were extracted
-    found_fields = [field for field in expected_fields if field in result]
-    assert (
-        len(found_fields) > 0
-    ), "At least some requested fields should be present in the result"
+    assert result == expected
 
 
 def test_results_extractor_empty_interactions(setup):

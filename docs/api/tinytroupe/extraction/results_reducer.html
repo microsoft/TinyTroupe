@@ -38,13 +38,13 @@ class ResultsReducer:
         self.results = {}
 
         self.rules = {}
-    
+
     def add_reduction_rule(self, trigger: str, func: callable):
         if trigger in self.rules:
             raise Exception(f&#34;Rule for {trigger} already exists.&#34;)
-        
+
         self.rules[trigger] = func
-    
+
     def reduce_agent(self, agent: TinyPerson) -&gt; list:
         reduction = []
         for message in agent.episodic_memory.retrieve_all():
@@ -70,12 +70,12 @@ class ResultsReducer:
                     action_content = message[&#39;content&#39;][&#39;action&#39;].get(&#39;content&#39;, None)
                     action_target = message[&#39;content&#39;][&#39;action&#39;].get(&#39;target&#39;, None)
                     action_timestamp = message[&#39;simulation_timestamp&#39;]
-                    
+
                     if action_type in self.rules:
                         extracted = self.rules[action_type](focus_agent=agent, source_agent=agent, target_agent=TinyPerson.get_agent_by_name(action_target), kind=&#39;action&#39;, event=action_type, content=action_content, timestamp=action_timestamp)
                         if extracted is not None:
                             reduction.append(extracted)
-            
+
         return reduction
 
     def reduce_agent_to_dataframe(self, agent: TinyPerson, column_names: list=None) -&gt; pd.DataFrame:
@@ -107,13 +107,13 @@ class ResultsReducer:
         self.results = {}
 
         self.rules = {}
-    
+
     def add_reduction_rule(self, trigger: str, func: callable):
         if trigger in self.rules:
             raise Exception(f&#34;Rule for {trigger} already exists.&#34;)
-        
+
         self.rules[trigger] = func
-    
+
     def reduce_agent(self, agent: TinyPerson) -&gt; list:
         reduction = []
         for message in agent.episodic_memory.retrieve_all():
@@ -139,12 +139,12 @@ class ResultsReducer:
                     action_content = message[&#39;content&#39;][&#39;action&#39;].get(&#39;content&#39;, None)
                     action_target = message[&#39;content&#39;][&#39;action&#39;].get(&#39;target&#39;, None)
                     action_timestamp = message[&#39;simulation_timestamp&#39;]
-                    
+
                     if action_type in self.rules:
                         extracted = self.rules[action_type](focus_agent=agent, source_agent=agent, target_agent=TinyPerson.get_agent_by_name(action_target), kind=&#39;action&#39;, event=action_type, content=action_content, timestamp=action_timestamp)
                         if extracted is not None:
                             reduction.append(extracted)
-            
+
         return reduction
 
     def reduce_agent_to_dataframe(self, agent: TinyPerson, column_names: list=None) -&gt; pd.DataFrame:
@@ -165,7 +165,7 @@ class ResultsReducer:
 <pre><code class="python">def add_reduction_rule(self, trigger: str, func: callable):
     if trigger in self.rules:
         raise Exception(f&#34;Rule for {trigger} already exists.&#34;)
-    
+
     self.rules[trigger] = func</code></pre>
 </details>
 </dd>
@@ -203,12 +203,12 @@ class ResultsReducer:
                 action_content = message[&#39;content&#39;][&#39;action&#39;].get(&#39;content&#39;, None)
                 action_target = message[&#39;content&#39;][&#39;action&#39;].get(&#39;target&#39;, None)
                 action_timestamp = message[&#39;simulation_timestamp&#39;]
-                
+
                 if action_type in self.rules:
                     extracted = self.rules[action_type](focus_agent=agent, source_agent=agent, target_agent=TinyPerson.get_agent_by_name(action_target), kind=&#39;action&#39;, event=action_type, content=action_content, timestamp=action_timestamp)
                     if extracted is not None:
                         reduction.append(extracted)
-        
+
     return reduction</code></pre>
 </details>
 </dd>

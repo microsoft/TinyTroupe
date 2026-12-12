@@ -58,6 +58,7 @@ class TinyMentalFaculty(JsonSerializableRegistry):
             requires_faculties (list): A list of mental faculties that this faculty requires to function properly.
         &#34;&#34;&#34;
         self.name = name
+
         if requires_faculties is None:
             self.requires_faculties = []
         else:
@@ -65,20 +66,24 @@ class TinyMentalFaculty(JsonSerializableRegistry):
 
     def __str__(self) -&gt; str:
         return f&#34;Mental Faculty: {self.name}&#34;
+
     def __eq__(self, other):
         if isinstance(other, TinyMentalFaculty):
             return self.name == other.name
         return False
+
     def process_action(self, agent, action: dict) -&gt; bool:
         &#34;&#34;&#34;
         Processes an action related to this faculty.
 
         Args:
             action (dict): The action to process.
+
         Returns:
             bool: True if the action was successfully processed, False otherwise.
         &#34;&#34;&#34;
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
+
     def actions_definitions_prompt(self) -&gt; str:
         &#34;&#34;&#34;
         Returns the prompt for defining a actions related to this faculty.
@@ -127,6 +132,7 @@ class CustomMentalFaculty(TinyMentalFaculty):
             self.actions_configs = {}
         else:
             self.actions_configs = actions_configs
+
         # [&lt;constraint1&gt;, &lt;constraint2&gt;, ...]
         if constraints is None:
             self.constraints = {}
@@ -173,12 +179,14 @@ class CustomMentalFaculty(TinyMentalFaculty):
         prompt = &#34;&#34;
         for action_name, action_config in self.actions_configs.items():
             prompt += f&#34;  - {action_name.upper()}: {action_config[&#39;description&#39;]}\n&#34;
+
         return prompt
 
     def actions_constraints_prompt(self) -&gt; str:
         prompt = &#34;&#34;
         for constraint in self.constraints:
             prompt += f&#34;  - {constraint}\n&#34;
+
         return prompt
 
 
@@ -245,7 +253,7 @@ class RecallFaculty(TinyMentalFaculty):
     def actions_definitions_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
               - RECALL: you can recall information that relates to specific topics from your memory. To do, you must specify a &#34;mental query&#34; to locate the desired memory. If the memory is found, it is brought to your conscience.
-              - RECALL_WITH_FULL_SCAN: you can recall information from your memory in an exhaustive way, scanning all your memories. To do, you must specify a &#34;mental query&#34; that will be used to extract the relevant information from each memory. 
+              - RECALL_WITH_FULL_SCAN: you can recall information from your memory in an exhaustive way, scanning all your memories. To do, you must specify a &#34;mental query&#34; that will be used to extract the relevant information from each memory.
                                        All the information found will be brought to your conscience. This action is more expensive than RECALL, and is meant to be used when you want to ensure that you are not missing any relevant information.
             &#34;&#34;&#34;
 
@@ -256,7 +264,7 @@ class RecallFaculty(TinyMentalFaculty):
             - Before concluding you don&#39;t know something or don&#39;t have access to some information, you **must** try to RECALL or RECALL_WITH_FULL_SCAN it from your memory.
             - If you you know precisely what you are looking for, you can use RECALL to retrieve it. If you are not sure, or if you want to ensure that you are not missing any relevant information, you should use RECALL_WITH_FULL_SCAN instead.
                 * RECALL example: if you want to remember &#34;what are the expected inflation rates in Brazil&#34;, you will likely use RECALL with the &#34;Brazil inflation 2024&#34; mental query, as it is likely that the appropriate memory easily matches this query.
-                * RECALL_WITH_FULL_SCAN example: if you want to remember &#34;what are the pros and cons of the product&#34;, you will likely use RECALL_WITH_FULL_SCAN with a more complex mental query like &#34;Looking for: product pros and cons. Reason: the agent is performing a product evaluation&#34;, 
+                * RECALL_WITH_FULL_SCAN example: if you want to remember &#34;what are the pros and cons of the product&#34;, you will likely use RECALL_WITH_FULL_SCAN with a more complex mental query like &#34;Looking for: product pros and cons. Reason: the agent is performing a product evaluation&#34;,
                   as there is probably no clear memory that matches the related keywords, and you want to ensure that you are not missing any relevant information, so you scan all your memories for this information and explain why.
             - You try to RECALL information from your memory, so that you can have more relevant elements to think and talk about, whenever such an action would be likely
                 to enrich the current interaction. To do so, you must specify able &#34;mental query&#34; that is related to the things you&#39;ve been thinking, listening and talking about.
@@ -268,7 +276,7 @@ class RecallFaculty(TinyMentalFaculty):
                 &lt;TALK about A and B&gt;
                 DONE
                 ```
-            - You can try to RECALL_WITH_FULL_SCAN information from your memory when you want or are tasked with finding all relevant information about a topic, and you want to ensure that you are not missing any relevant information. 
+            - You can try to RECALL_WITH_FULL_SCAN information from your memory when you want or are tasked with finding all relevant information about a topic, and you want to ensure that you are not missing any relevant information.
               In other words, you &#34;try hard&#34; to remember.
                Example:
                 ```
@@ -283,12 +291,12 @@ class RecallFaculty(TinyMentalFaculty):
                 For example, instead of &#34;What are the symptoms of COVID-19?&#34;, you would use &#34;COVID-19 symptoms&#34;.
                 * you use keywords likely to be found in the text you are looking for. For example, instead of &#34;Brazil economic outlook&#34;, you would use &#34;Brazil economy&#34;, &#34;Brazil GPD&#34;, &#34;Brazil inflation&#34;, etc.
             - If you RECALL_WITH_FULL_SCAN:
-                * you use can use many types of &#34;mental queries&#34;: describe the elements you are looking for; a specific question; or any other specification that can extract the relevant information from any given memory. It is NOT like a keyword-based search query, 
+                * you use can use many types of &#34;mental queries&#34;: describe the elements you are looking for; a specific question; or any other specification that can extract the relevant information from any given memory. It is NOT like a keyword-based search query,
                   but instead a specification of what is important to the agent at the moment.
-                * regardless of the type of &#34;mental query&#34; you use, you **also** add information about the agent&#39;s context, mainly regarding the current tasks, so that the recall mechanism can understand **why** the information is needed and can therefore 
+                * regardless of the type of &#34;mental query&#34; you use, you **also** add information about the agent&#39;s context, mainly regarding the current tasks, so that the recall mechanism can understand **why** the information is needed and can therefore
                   retrieve the most relevant information.
                 * in particular, you don&#39;t need to use keywords likely to be found in the text you are looking for, but instead focus on the precise information need that you have at the moment plus the agent&#39;s context. For example,
-                  if the agent has been evaluating a product and now wants to summarize the pros and cons of the product, you can use a more complex &#34;mental query&#34; like 
+                  if the agent has been evaluating a product and now wants to summarize the pros and cons of the product, you can use a more complex &#34;mental query&#34; like
                   &#34;Looking for: product pros and cons. Reason: the agent was asked to perform a product evaluation and has examined many of the product features already.&#34;.
             - It may take several tries of RECALL to get the relevant information you need. If you don&#39;t find what you are looking for, you can try again with a **very** different &#34;mental query&#34;.
                 Be creative: you can use synonyms, related concepts, or any other strategy you think might help you to find the information you need. Avoid using the same terms in different queries, as it is likely to return the same results. Whenever necessary, you should retry RECALL a couple of times before giving up the location of more information.
@@ -306,8 +314,8 @@ class RecallFaculty(TinyMentalFaculty):
                 ```
             - If you did not find what you needed using RECALL after a few attempts, you can try RECALL_WITH_FULL_SCAN instead.
             - You **may** interleave THINK and RECALL / RECALL_WITH_FULL_SCAN so that you can better reflect on the information you are trying to recall.
-            - If you need information about a specific document, you **must** use CONSULT instead of RECALL / RECALL_WITH_FULL_SCAN. This is because RECALL / RECALL_WITH_FULL_SCAN **does not** allow you to select the specific document, and only brings small 
-                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content. 
+            - If you need information about a specific document, you **must** use CONSULT instead of RECALL / RECALL_WITH_FULL_SCAN. This is because RECALL / RECALL_WITH_FULL_SCAN **does not** allow you to select the specific document, and only brings small
+                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content.
                 Example:
                 ```
                 LIST_DOCUMENTS
@@ -315,10 +323,11 @@ class RecallFaculty(TinyMentalFaculty):
                 &lt;THINK something about the retrieved document&gt;
                 &lt;TALK something&gt;
                 DONE
-                ``` 
+                ```
           &#34;&#34;&#34;
 
         return textwrap.dedent(prompt)
+
 
 class FilesAndWebGroundingFaculty(TinyMentalFaculty):
     &#34;&#34;&#34;
@@ -338,15 +347,20 @@ class FilesAndWebGroundingFaculty(TinyMentalFaculty):
             target_name = action[&#34;content&#34;]
 
             results = []
-            results.append(
+            results.extend(
                 self.local_files_grounding_connector.retrieve_by_name(target_name)
             )
-            results.append(self.web_grounding_connector.retrieve_by_name(target_name))
+            results.extend(self.web_grounding_connector.retrieve_by_name(target_name))
 
             if len(results) &gt; 0:
                 agent.think(f&#34;I have read the following document: \n{results}&#34;)
             else:
-                agent.think(f&#34;I can&#39;t find any document with the name &#39;{target_name}&#39;.&#34;)
+                logger.warning(&#34;Cannot consult document %r: no matching content was retrieved.&#34;, target_name)
+                agent.think(
+                    f&#34;I can&#39;t find any document with the name &#39;{target_name}&#39;. &#34;
+                    &#39;Use LIST_DOCUMENTS to check the available names, put the exact name in &#34;content&#34;, &#39;
+                    &#39;and leave &#34;target&#34; empty.&#39;
+                )
 
             return True
 
@@ -369,24 +383,26 @@ class FilesAndWebGroundingFaculty(TinyMentalFaculty):
 
     def actions_definitions_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
-            - LIST_DOCUMENTS: you can list the names of the documents you have access to, so that you can decide which to access, if any, to accomplish your goals. Documents is a generic term and includes any 
+            - LIST_DOCUMENTS: you can list the names of the documents you have access to, so that you can decide which to access, if any, to accomplish your goals. Documents is a generic term and includes any
                 kind of &#34;packaged&#34; information you can access, such as emails, files, chat messages, calendar events, etc. It also includes, in particular, web pages.
                 The order of in which the documents are listed is not relevant.
-            - CONSULT: you can retrieve and consult a specific document, so that you can access its content and accomplish your goals. To do so, you specify the name of the document you want to consult.
+            - CONSULT: you can retrieve and consult a specific document, so that you can access its content and accomplish your goals.
+                Set &#34;content&#34; to the exact document name returned by LIST_DOCUMENTS and set &#34;target&#34; to &#34;&#34;.
+                Do not put a question in &#34;content&#34; or the document name in &#34;target&#34;.
             &#34;&#34;&#34;
 
         return textwrap.dedent(prompt)
 
     def actions_constraints_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
-            - You are aware that you have documents available to you to help in your tasks. Even if you already have knowledge about a topic, you 
+            - You are aware that you have documents available to you to help in your tasks. Even if you already have knowledge about a topic, you
               should believe that the documents can provide you with additional information that can be useful to you.
             - If you want information that might be in documents, you first LIST_DOCUMENTS to see what is available and decide if you want to access any of them.
             - You LIST_DOCUMENTS when you suspect that relevant information might be in some document, but you are not sure which one.
             - You only CONSULT the relevant documents for your present goals and context. You should **not** CONSULT documents that are not relevant to the current situation.
               You use the name of the document to determine its relevance before accessing it.
-            - If you need information about a specific document, you **must** use CONSULT instead of RECALL. This is because RECALL **does not** allow you to select the specific document, and only brings small 
-                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content. 
+            - If you need information about a specific document, you **must** use CONSULT instead of RECALL. This is because RECALL **does not** allow you to select the specific document, and only brings small
+                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content.
                 Example:
                 ```
                 LIST_DOCUMENTS
@@ -394,9 +410,9 @@ class FilesAndWebGroundingFaculty(TinyMentalFaculty):
                 &lt;THINK something about the retrieved document&gt;
                 &lt;TALK something&gt;
                 DONE
-                ``` 
-            - If you need information from specific documents, you **always** CONSULT it, **never** RECALL it.   
-            - You can only CONSULT few documents before issuing DONE. 
+                ```
+            - If you need information from specific documents, you **always** CONSULT it, **never** RECALL it.
+            - You can only CONSULT few documents before issuing DONE.
                 Example:
                 ```
                 &lt;CONSULT some document name&gt;
@@ -445,6 +461,7 @@ class TinyToolUse(TinyMentalFaculty):
         prompt = &#34;&#34;
         for tool in self.tools:
             prompt += tool.actions_constraints_prompt()
+
         return prompt</code></pre>
 </details>
 </section>
@@ -520,6 +537,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
             self.actions_configs = {}
         else:
             self.actions_configs = actions_configs
+
         # [&lt;constraint1&gt;, &lt;constraint2&gt;, ...]
         if constraints is None:
             self.constraints = {}
@@ -566,12 +584,14 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
         prompt = &#34;&#34;
         for action_name, action_config in self.actions_configs.items():
             prompt += f&#34;  - {action_name.upper()}: {action_config[&#39;description&#39;]}\n&#34;
+
         return prompt
 
     def actions_constraints_prompt(self) -&gt; str:
         prompt = &#34;&#34;
         for constraint in self.constraints:
             prompt += f&#34;  - {constraint}\n&#34;
+
         return prompt</code></pre>
 </details>
 <h3>Ancestors</h3>
@@ -690,15 +710,20 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
             target_name = action[&#34;content&#34;]
 
             results = []
-            results.append(
+            results.extend(
                 self.local_files_grounding_connector.retrieve_by_name(target_name)
             )
-            results.append(self.web_grounding_connector.retrieve_by_name(target_name))
+            results.extend(self.web_grounding_connector.retrieve_by_name(target_name))
 
             if len(results) &gt; 0:
                 agent.think(f&#34;I have read the following document: \n{results}&#34;)
             else:
-                agent.think(f&#34;I can&#39;t find any document with the name &#39;{target_name}&#39;.&#34;)
+                logger.warning(&#34;Cannot consult document %r: no matching content was retrieved.&#34;, target_name)
+                agent.think(
+                    f&#34;I can&#39;t find any document with the name &#39;{target_name}&#39;. &#34;
+                    &#39;Use LIST_DOCUMENTS to check the available names, put the exact name in &#34;content&#34;, &#39;
+                    &#39;and leave &#34;target&#34; empty.&#39;
+                )
 
             return True
 
@@ -721,24 +746,26 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
 
     def actions_definitions_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
-            - LIST_DOCUMENTS: you can list the names of the documents you have access to, so that you can decide which to access, if any, to accomplish your goals. Documents is a generic term and includes any 
+            - LIST_DOCUMENTS: you can list the names of the documents you have access to, so that you can decide which to access, if any, to accomplish your goals. Documents is a generic term and includes any
                 kind of &#34;packaged&#34; information you can access, such as emails, files, chat messages, calendar events, etc. It also includes, in particular, web pages.
                 The order of in which the documents are listed is not relevant.
-            - CONSULT: you can retrieve and consult a specific document, so that you can access its content and accomplish your goals. To do so, you specify the name of the document you want to consult.
+            - CONSULT: you can retrieve and consult a specific document, so that you can access its content and accomplish your goals.
+                Set &#34;content&#34; to the exact document name returned by LIST_DOCUMENTS and set &#34;target&#34; to &#34;&#34;.
+                Do not put a question in &#34;content&#34; or the document name in &#34;target&#34;.
             &#34;&#34;&#34;
 
         return textwrap.dedent(prompt)
 
     def actions_constraints_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
-            - You are aware that you have documents available to you to help in your tasks. Even if you already have knowledge about a topic, you 
+            - You are aware that you have documents available to you to help in your tasks. Even if you already have knowledge about a topic, you
               should believe that the documents can provide you with additional information that can be useful to you.
             - If you want information that might be in documents, you first LIST_DOCUMENTS to see what is available and decide if you want to access any of them.
             - You LIST_DOCUMENTS when you suspect that relevant information might be in some document, but you are not sure which one.
             - You only CONSULT the relevant documents for your present goals and context. You should **not** CONSULT documents that are not relevant to the current situation.
               You use the name of the document to determine its relevance before accessing it.
-            - If you need information about a specific document, you **must** use CONSULT instead of RECALL. This is because RECALL **does not** allow you to select the specific document, and only brings small 
-                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content. 
+            - If you need information about a specific document, you **must** use CONSULT instead of RECALL. This is because RECALL **does not** allow you to select the specific document, and only brings small
+                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content.
                 Example:
                 ```
                 LIST_DOCUMENTS
@@ -746,9 +773,9 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
                 &lt;THINK something about the retrieved document&gt;
                 &lt;TALK something&gt;
                 DONE
-                ``` 
-            - If you need information from specific documents, you **always** CONSULT it, **never** RECALL it.   
-            - You can only CONSULT few documents before issuing DONE. 
+                ```
+            - If you need information from specific documents, you **always** CONSULT it, **never** RECALL it.
+            - You can only CONSULT few documents before issuing DONE.
                 Example:
                 ```
                 &lt;CONSULT some document name&gt;
@@ -863,7 +890,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
     def actions_definitions_prompt(self) -&gt; str:
         prompt = &#34;&#34;&#34;
               - RECALL: you can recall information that relates to specific topics from your memory. To do, you must specify a &#34;mental query&#34; to locate the desired memory. If the memory is found, it is brought to your conscience.
-              - RECALL_WITH_FULL_SCAN: you can recall information from your memory in an exhaustive way, scanning all your memories. To do, you must specify a &#34;mental query&#34; that will be used to extract the relevant information from each memory. 
+              - RECALL_WITH_FULL_SCAN: you can recall information from your memory in an exhaustive way, scanning all your memories. To do, you must specify a &#34;mental query&#34; that will be used to extract the relevant information from each memory.
                                        All the information found will be brought to your conscience. This action is more expensive than RECALL, and is meant to be used when you want to ensure that you are not missing any relevant information.
             &#34;&#34;&#34;
 
@@ -874,7 +901,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
             - Before concluding you don&#39;t know something or don&#39;t have access to some information, you **must** try to RECALL or RECALL_WITH_FULL_SCAN it from your memory.
             - If you you know precisely what you are looking for, you can use RECALL to retrieve it. If you are not sure, or if you want to ensure that you are not missing any relevant information, you should use RECALL_WITH_FULL_SCAN instead.
                 * RECALL example: if you want to remember &#34;what are the expected inflation rates in Brazil&#34;, you will likely use RECALL with the &#34;Brazil inflation 2024&#34; mental query, as it is likely that the appropriate memory easily matches this query.
-                * RECALL_WITH_FULL_SCAN example: if you want to remember &#34;what are the pros and cons of the product&#34;, you will likely use RECALL_WITH_FULL_SCAN with a more complex mental query like &#34;Looking for: product pros and cons. Reason: the agent is performing a product evaluation&#34;, 
+                * RECALL_WITH_FULL_SCAN example: if you want to remember &#34;what are the pros and cons of the product&#34;, you will likely use RECALL_WITH_FULL_SCAN with a more complex mental query like &#34;Looking for: product pros and cons. Reason: the agent is performing a product evaluation&#34;,
                   as there is probably no clear memory that matches the related keywords, and you want to ensure that you are not missing any relevant information, so you scan all your memories for this information and explain why.
             - You try to RECALL information from your memory, so that you can have more relevant elements to think and talk about, whenever such an action would be likely
                 to enrich the current interaction. To do so, you must specify able &#34;mental query&#34; that is related to the things you&#39;ve been thinking, listening and talking about.
@@ -886,7 +913,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
                 &lt;TALK about A and B&gt;
                 DONE
                 ```
-            - You can try to RECALL_WITH_FULL_SCAN information from your memory when you want or are tasked with finding all relevant information about a topic, and you want to ensure that you are not missing any relevant information. 
+            - You can try to RECALL_WITH_FULL_SCAN information from your memory when you want or are tasked with finding all relevant information about a topic, and you want to ensure that you are not missing any relevant information.
               In other words, you &#34;try hard&#34; to remember.
                Example:
                 ```
@@ -901,12 +928,12 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
                 For example, instead of &#34;What are the symptoms of COVID-19?&#34;, you would use &#34;COVID-19 symptoms&#34;.
                 * you use keywords likely to be found in the text you are looking for. For example, instead of &#34;Brazil economic outlook&#34;, you would use &#34;Brazil economy&#34;, &#34;Brazil GPD&#34;, &#34;Brazil inflation&#34;, etc.
             - If you RECALL_WITH_FULL_SCAN:
-                * you use can use many types of &#34;mental queries&#34;: describe the elements you are looking for; a specific question; or any other specification that can extract the relevant information from any given memory. It is NOT like a keyword-based search query, 
+                * you use can use many types of &#34;mental queries&#34;: describe the elements you are looking for; a specific question; or any other specification that can extract the relevant information from any given memory. It is NOT like a keyword-based search query,
                   but instead a specification of what is important to the agent at the moment.
-                * regardless of the type of &#34;mental query&#34; you use, you **also** add information about the agent&#39;s context, mainly regarding the current tasks, so that the recall mechanism can understand **why** the information is needed and can therefore 
+                * regardless of the type of &#34;mental query&#34; you use, you **also** add information about the agent&#39;s context, mainly regarding the current tasks, so that the recall mechanism can understand **why** the information is needed and can therefore
                   retrieve the most relevant information.
                 * in particular, you don&#39;t need to use keywords likely to be found in the text you are looking for, but instead focus on the precise information need that you have at the moment plus the agent&#39;s context. For example,
-                  if the agent has been evaluating a product and now wants to summarize the pros and cons of the product, you can use a more complex &#34;mental query&#34; like 
+                  if the agent has been evaluating a product and now wants to summarize the pros and cons of the product, you can use a more complex &#34;mental query&#34; like
                   &#34;Looking for: product pros and cons. Reason: the agent was asked to perform a product evaluation and has examined many of the product features already.&#34;.
             - It may take several tries of RECALL to get the relevant information you need. If you don&#39;t find what you are looking for, you can try again with a **very** different &#34;mental query&#34;.
                 Be creative: you can use synonyms, related concepts, or any other strategy you think might help you to find the information you need. Avoid using the same terms in different queries, as it is likely to return the same results. Whenever necessary, you should retry RECALL a couple of times before giving up the location of more information.
@@ -924,8 +951,8 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
                 ```
             - If you did not find what you needed using RECALL after a few attempts, you can try RECALL_WITH_FULL_SCAN instead.
             - You **may** interleave THINK and RECALL / RECALL_WITH_FULL_SCAN so that you can better reflect on the information you are trying to recall.
-            - If you need information about a specific document, you **must** use CONSULT instead of RECALL / RECALL_WITH_FULL_SCAN. This is because RECALL / RECALL_WITH_FULL_SCAN **does not** allow you to select the specific document, and only brings small 
-                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content. 
+            - If you need information about a specific document, you **must** use CONSULT instead of RECALL / RECALL_WITH_FULL_SCAN. This is because RECALL / RECALL_WITH_FULL_SCAN **does not** allow you to select the specific document, and only brings small
+                relevant parts of variious documents - while CONSULT brings the precise document requested for your inspection, with its full content.
                 Example:
                 ```
                 LIST_DOCUMENTS
@@ -933,7 +960,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
                 &lt;THINK something about the retrieved document&gt;
                 &lt;TALK something&gt;
                 DONE
-                ``` 
+                ```
           &#34;&#34;&#34;
 
         return textwrap.dedent(prompt)</code></pre>
@@ -988,6 +1015,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
             requires_faculties (list): A list of mental faculties that this faculty requires to function properly.
         &#34;&#34;&#34;
         self.name = name
+
         if requires_faculties is None:
             self.requires_faculties = []
         else:
@@ -995,20 +1023,24 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
 
     def __str__(self) -&gt; str:
         return f&#34;Mental Faculty: {self.name}&#34;
+
     def __eq__(self, other):
         if isinstance(other, TinyMentalFaculty):
             return self.name == other.name
         return False
+
     def process_action(self, agent, action: dict) -&gt; bool:
         &#34;&#34;&#34;
         Processes an action related to this faculty.
 
         Args:
             action (dict): The action to process.
+
         Returns:
             bool: True if the action was successfully processed, False otherwise.
         &#34;&#34;&#34;
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
+
     def actions_definitions_prompt(self) -&gt; str:
         &#34;&#34;&#34;
         Returns the prompt for defining a actions related to this faculty.
@@ -1092,6 +1124,7 @@ Format is [<constraint1>, <constraint2>, &hellip;]</dd>
 
     Args:
         action (dict): The action to process.
+
     Returns:
         bool: True if the action was successfully processed, False otherwise.
     &#34;&#34;&#34;
@@ -1159,6 +1192,7 @@ humans and primates have as we know.</p>
         prompt = &#34;&#34;
         for tool in self.tools:
             prompt += tool.actions_constraints_prompt()
+
         return prompt</code></pre>
 </details>
 <h3>Ancestors</h3>

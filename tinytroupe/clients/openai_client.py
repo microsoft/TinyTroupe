@@ -2,15 +2,17 @@ import configparser
 import json
 import logging
 import os
+import tempfile
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Union
 
 import httpx
 import openai
 import tiktoken
 from openai import APITimeoutError, AzureOpenAI, OpenAI
+from pydantic import BaseModel
 
 from tinytroupe import config_manager, utils
 from tinytroupe.control import transactional
@@ -31,24 +33,52 @@ class LLMCacheBase:
     Subclasses inherit cache save/load functionality and the set_api_cache method.
     """
 
+    def _cached_payload(self, key):
+        """Return the stored provider response, or None when caching is off or the key is absent."""
+        return self.api_cache.get(key) if self.cache_api_calls else None
+
     def _save_cache(self):
         """
-        Saves the API cache to disk as a JSON file.
+        Atomically saves UTF-8 JSON, preserving the previous file on failure.
         """
-        with open(self.cache_file_name, "w", encoding="utf-8") as f:
-            json.dump(self.api_cache, f, ensure_ascii=False)
+        if self.cache_file_name is None:
+            raise ValueError("API cache is not configured; call set_api_cache first.")
+
+        cache_path = os.path.abspath(self.cache_file_name)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=os.path.dirname(cache_path),
+                prefix=f".{os.path.basename(cache_path)}.", suffix=".tmp", delete=False,
+            ) as f:
+                temporary_path = f.name
+                json.dump(self.api_cache, f, ensure_ascii=False)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temporary_path, cache_path)
+        finally:
+            if temporary_path is not None:
+                try:
+                    os.unlink(temporary_path)
+                except FileNotFoundError:
+                    pass
 
     def _load_cache(self):
         """
-        Loads the API cache from disk.
+        Loads a JSON object; missing files start empty, damaged files raise.
         """
         if os.path.exists(self.cache_file_name):
             try:
                 with open(self.cache_file_name, "r", encoding="utf-8") as f:
-                    return json.load(f)
-            except (json.JSONDecodeError, ValueError) as e:
-                logger.warning(f"Cache file exists but could not be loaded: {e}. Starting with empty cache.")
-                return {}
+                    cache = json.load(f)
+                if not isinstance(cache, dict):
+                    raise ValueError("expected a JSON object")
+                return cache
+            except ValueError as e:
+                raise ValueError(
+                    f"Cannot load API cache {self.cache_file_name!r}: {e}. "
+                    "Preserve the damaged file and restore a valid cache or choose a new path."
+                ) from e
         return {}
 
     @config_manager.config_defaults(cache_file_name="cache_file_name")
@@ -58,20 +88,31 @@ class LLMCacheBase:
 
         Args:
         cache_file_name (str): The name of the file to use for caching API calls.
+
+        A failed load disables caching and clears the file target and in-memory
+        cache, preventing subsequent saves from overwriting the damaged file.
+        Reconfigure only between requests. OpenAI/Azure cache access uses their
+        existing lock; this does not add inter-process synchronization.
         """
-        self.cache_api_calls = cache_api_calls
-        self.cache_file_name = cache_file_name
-        if self.cache_api_calls:
-            abs_path = os.path.abspath(self.cache_file_name)
-            exists = os.path.exists(abs_path)
-            logger.info(
-                f"API cache file location: {abs_path} (exists: {exists})"
-            )
-            # load the cache, if any
-            self.api_cache = self._load_cache()
-            logger.info(
-                f"API cache loaded with {len(self.api_cache)} entries."
-            )
+        with getattr(self, "_cache_lock", nullcontext()):
+            self.cache_api_calls = False
+            self.api_cache = {}
+            self.cache_file_name = cache_file_name
+            if cache_api_calls:
+                try:
+                    abs_path = os.path.abspath(self.cache_file_name)
+                    exists = os.path.exists(abs_path)
+                    logger.info(
+                        f"API cache file location: {abs_path} (exists: {exists})"
+                    )
+                    self.api_cache = self._load_cache()
+                except BaseException:
+                    self.cache_file_name = None
+                    raise
+                logger.info(
+                    f"API cache loaded with {len(self.api_cache)} entries."
+                )
+                self.cache_api_calls = True
 
 
 ###########################################################################
@@ -264,7 +305,7 @@ class OpenAIClient(LLMCacheBase):
 
         # We need to adapt the parameters to the API type, so we create a dictionary with them first
         chat_api_params = {
-            "model": model,
+            "model": self._chat_deployment(model),
             "messages": current_messages,
             "temperature": temperature,
             "max_completion_tokens": max_completion_tokens,
@@ -279,6 +320,9 @@ class OpenAIClient(LLMCacheBase):
 
         if response_format is not None:
             chat_api_params["response_format"] = response_format
+
+        if self._uses_reasoning_effort(model):
+            chat_api_params["reasoning_effort"] = config_manager.get("reasoning_effort")
 
         # remove any parameter that is None, so we use the API defaults
         chat_api_params = {k: v for k, v in chat_api_params.items() if v is not None}
@@ -303,7 +347,14 @@ class OpenAIClient(LLMCacheBase):
                 ###############################################################
                 # call the model, either from the cache or from the API
                 ###############################################################
-                cache_key = str((model, chat_api_params))  # need string to be hashable
+                cache_api_params = chat_api_params.copy()
+                if isinstance(response_format, type) and issubclass(response_format, BaseModel):
+                    # Both the format identity and its prompt-bearing schema affect the request.
+                    cache_api_params["response_format"] = (
+                        response_format,
+                        response_format.model_json_schema(),
+                    )
+                cache_key = str((model, cache_api_params))
                 self._thread_local.last_cache_key = cache_key  # per-thread tracking
 
                 pre_cached_response = self._get_cached_response(cache_key)
@@ -344,7 +395,7 @@ class OpenAIClient(LLMCacheBase):
                                         self.api_cache[cache_key] = cacheable_response
                                         self._save_cache()
                                 else:
-                                    response = existing
+                                    response = self._from_cached_format(existing)
 
                     raw_message = self._raw_model_response_extractor(response)
 
@@ -400,26 +451,28 @@ class OpenAIClient(LLMCacheBase):
         logger.error(f"Failed to get response after {max_attempts} attempts.")
         return None
 
+    def _chat_deployment(self, model: str) -> str:
+        """Return the wire request's model name, which Azure may override."""
+        return model
+
     def _raw_model_call(self, model, chat_api_params):
         """
         Calls the OpenAI API with the given parameters. Subclasses should
         override this method to implement their own API calls.
+        Adapt a local copy so retries retain the original cache parameters.
         """
+        chat_api_params = chat_api_params.copy()
         # adjust parameters depending on the model
-        if self._is_reasoning_model(model):
-            # Reasoning models have slightly different parameters
-            del chat_api_params["stream"]
-            del chat_api_params["temperature"]
-            del chat_api_params["top_p"]
-            del chat_api_params["frequency_penalty"]
-            del chat_api_params["presence_penalty"]
+        if self._uses_reasoning_effort(model):
+            # These endpoints accept effort rather than sampling controls.
+            for parameter in (
+                "stream", "temperature", "top_p", "frequency_penalty", "presence_penalty"
+            ):
+                chat_api_params.pop(parameter, None)
 
-            chat_api_params["max_completion_tokens"] = chat_api_params[
-                "max_completion_tokens"
-            ]
-            del chat_api_params["max_completion_tokens"]
-
-            chat_api_params["reasoning_effort"] = config_manager.get("reasoning_effort")
+            chat_api_params.setdefault(
+                "reasoning_effort", config_manager.get("reasoning_effort")
+            )
 
         # gpt-5 only supports temperature=1.0 (default), so remove temperature param if not default
         if "gpt-5" in model and "temperature" in chat_api_params:
@@ -456,8 +509,9 @@ class OpenAIClient(LLMCacheBase):
             )
             return self.client.chat.completions.create(**chat_api_params)
 
-    def _is_reasoning_model(self, model):
-        return "o1" in model or "o3" in model
+    def _uses_reasoning_effort(self, model):
+        """Identify endpoint parameter support, independently of model selection."""
+        return "o1" in model or "o3" in model or model.startswith("gpt-6")
 
     def _raw_model_response_extractor(self, response):
         """
@@ -531,15 +585,8 @@ class OpenAIClient(LLMCacheBase):
         self._thread_local.last_cache_key = None
 
     def _get_cached_response(self, cache_key):
-        if not self.cache_api_calls:
-            return None
-
-        cache_store = getattr(self, "api_cache", None)
-        if cache_store is None:
-            return None
-
         with self._cache_lock:
-            cached_dict = cache_store.get(cache_key)
+            cached_dict = self._cached_payload(cache_key)
             if cached_dict is None:
                 return None
             logger.info("API cache hit — returning cached LLM response.")
@@ -607,9 +654,9 @@ class OpenAIClient(LLMCacheBase):
                     "Token count: gpt-4 may update over time. Returning num tokens assuming gpt-4-0613."
                 )
                 return self._count_tokens(messages, model="gpt-4-0613")
-            elif "gpt-5" in model:
+            elif "gpt-5" in model or model.startswith("gpt-6"):
                 logger.debug(
-                    "Token count: no info on GPT-5 tokenizer yet, so we are just reusing GPT-4's."
+                    "Token count: estimating GPT-5/6 chat overhead using GPT-4's format."
                 )
                 return self._count_tokens(messages, model="gpt-4-0613")
             else:

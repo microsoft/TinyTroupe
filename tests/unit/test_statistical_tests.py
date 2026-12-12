@@ -20,6 +20,42 @@ except ImportError:
 from tinytroupe.experimentation.statistical_tests import StatisticalTester
 from testing_utils import *
 
+
+@pytest.mark.core
+@pytest.mark.parametrize("control, treatment, expected_overlap", [
+    ([1] * 11 + [2] * 9 + [3] * 13 + [4] * 10 + [5] * 7,
+     [2] * 33 + [3] * 17, 0.44),
+    ([3, 3], [3, 3, 3, 3], 1.0),
+    ([1, 1], [5, 5], 0.0),
+    ([1, 1, 2, 2], [1, 2], 1.0),
+    ([1, 2], [2, 3], 0.5),
+    ([100, 150], [150, 200], 0.5),
+])
+def test_ks_overlap_is_shared_probability_mass(control, treatment, expected_overlap):
+    """Histogram overlap integrates the minimum mass, not intersection over union."""
+    tester = StatisticalTester({"control": {"score": control}},
+                               {"treatment": {"score": treatment}})
+    result = tester.run_test("ks_test")["treatment"]["score"]
+    assert result["overlap_coefficient"] == pytest.approx(expected_overlap)
+    expected_ks = stats.ks_2samp(control, treatment)
+    assert result["ks_statistic"] == expected_ks.statistic
+    assert result["p_value"] == expected_ks.pvalue
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("invalid", [
+    [1, float("nan")], [1, float("inf")], [1, -float("inf")], [[1], [2]],
+])
+@pytest.mark.parametrize("invalid_control", [True, False])
+def test_ks_rejects_nonfinite_or_nonscalar_observations(invalid, invalid_control):
+    """Invalid samples must not become a missing or zero overlap statistic."""
+    control, treatment = (invalid, [1, 2]) if invalid_control else ([1, 2], invalid)
+    tester = StatisticalTester({"control": {"score": control}},
+                               {"treatment": {"score": treatment}})
+    with pytest.raises(ValueError, match="finite, one-dimensional"):
+        tester.run_test("ks_test")
+
+
 def test_statistical_tester_initialization():
     """Test StatisticalTester initialization with valid data."""
     

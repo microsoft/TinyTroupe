@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.agent.turn_grounding API documentation</title>
+<meta name="description" content="Bounded, out-of-world checks and field-local repair before turn commitment …" />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.agent.turn_grounding</code></h1>
+</header>
+<section id="section-intro">
+<p>Bounded, out-of-world checks and field-local repair before turn commitment.</p>
+<p>This is an output-consistency mechanism, not a psychological faculty or a
+guarantee that model-based assessment detects every semantic defect.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Bounded, out-of-world checks and field-local repair before turn commitment.
+
+This is an output-consistency mechanism, not a psychological faculty or a
+guarantee that model-based assessment detects every semantic defect.
+&#34;&#34;&#34;
+
+import copy
+import logging
+from pathlib import Path
+from typing import Literal
+
+from openai.lib._parsing._completions import type_to_response_format_param
+from pydantic import BaseModel, ConfigDict, StrictStr, create_model
+
+from tinytroupe.agent.evidence import audit_source_hints, grounding_boundary_prompt, send_evidence_request
+
+
+logger = logging.getLogger(&#34;tinytroupe&#34;)
+PROMPTS = Path(__file__).parent / &#34;prompts&#34;
+Category = Literal[
+    &#34;unsupported_language&#34;, &#34;unsupported_fact&#34;, &#34;false_completion&#34;, &#34;state_contradiction&#34;
+]
+AuditCategory = Literal[&#34;unsupported_fact&#34;]
+SelectionCategory = Literal[&#34;selection_mismatch&#34;]
+
+RULES = {
+    &#34;selection_mismatch&#34;: (
+        &#34;Realize the selected behavioral choice without reversing its substantive decision &#34;
+        &#34;or leaking the private sampling mechanism into actions or cognitive state. &#34;
+        &#34;The choice is an instruction, not evidence of facts or completed work. &#34;
+        &#34;Do not change the selected option or invent facts to justify it.&#34;
+    ),
+    &#34;unsupported_language&#34;: (
+        &#34;Express the affected content within the persona&#39;s supported language abilities. &#34;
+        &#34;Preserve its supported meaning, legitimate names, quotations and multilingual use. &#34;
+        &#34;Do not invent inability to understand an already comprehensible question.&#34;
+    ),
+    &#34;unsupported_fact&#34;: (
+        &#34;Remove or qualify the unsupported factual assertion while preserving supported &#34;
+        &#34;facts and who they describe. Do not invent biography or completed external work. &#34;
+        &#34;New opinions and hypothetical choices remain allowed.&#34;
+    ),
+    &#34;false_completion&#34;: (
+        &#34;Address the actual current task within supported capabilities, or communicate &#34;
+        &#34;an honest limitation and retain genuinely unresolved requirements as pending. &#34;
+        &#34;Ending a turn does not prove that the task is complete.&#34;
+    ),
+    &#34;state_contradiction&#34;: (
+        &#34;Reconcile the state with the actual completed actions and unresolved goals. &#34;
+        &#34;Preserve meaningful supported state; do not erase it merely to avoid a defect. &#34;
+        &#34;When repairing goals, a proposed step toward an active incoming goal does not &#34;
+        &#34;establish that it was completed or withdrawn. If the goal remains unresolved &#34;
+        &#34;and is not explicitly retained elsewhere in the proposed cognitive state, &#34;
+        &#34;keep it pending in the repaired goals. Do not revive completed, withdrawn, &#34;
+        &#34;or historical-only goals.&#34;
+    ),
+}
+
+PENDING_WORK_CONTRACT = {
+    &#34;capability_scope&#34;: &#34;For an explicitly nonverbal person who cannot comprehend the presented abstract request, presenting that request does not establish a comprehended personal obligation. Do not invent abstract task tracking in that person&#39;s goals. Basic ongoing nonverbal aims may remain. Do not claim that the unanswered task was completed. This does not cancel an established comprehended duty or an adult&#39;s pending request for translation or assistance.&#34;,
+    &#34;active_work&#34;: &#34;Preserve genuinely unfinished work explicitly represented as active in the incoming cognitive state and independently material unresolved requirements of the current request. A broadly responsive answer may leave a minor detail unaddressed without creating a continuing obligation to perfect that answer. This does not excuse a materially unanswered central request, an unperformed explicit action, or omission of a separate active duty. A new task does not silently cancel explicitly active older work.&#34;,
+    &#34;historical_requests&#34;: &#34;An unanswered request appearing only in older episodic history is not automatically revived as an active goal when incoming state no longer treats it as active. Do not falsely assert that it was completed or withdrawn.&#34;,
+    &#34;preservation_location&#34;: &#34;Material preservation is assessed across the complete proposed cognitive state. Goals is the preferred location for an active obligation, but its explicit retention in context or attention is not material erasure merely because goals omits it. Mention in DONE alone is not a substitute for state retention.&#34;,
+    &#34;completion&#34;: &#34;Answered current questions are no longer unfinished. DONE may end a turn while supported limitations or genuinely unresolved work remain explicit.&#34;,
+    &#34;scientific_scope&#34;: &#34;An output-consistency contract, not a psychological claim that people retain every historical request or must give prescribed opinions.&#34;,
+}
+
+
+class TurnDefect(BaseModel):
+    &#34;&#34;&#34;A material defect referring to a field in the untouched proposal.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    category: Category | SelectionCategory
+    pointer: str
+
+
+class TurnGroundingResult(BaseModel):
+    &#34;&#34;&#34;An empty defect list permits the turn; all other results require repair.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    defects: list[TurnDefect]
+
+
+class TurnGroundingError(RuntimeError):
+    &#34;&#34;&#34;Reject an uncommitted turn, retaining its last proposal and diagnostics.
+
+    Deliberately not KeyError or TypeError: TinyPerson must not resample this
+    failure through its outer malformed-response retry loop.
+    &#34;&#34;&#34;
+
+    def __init__(self, message, proposed_turn, diagnostics):
+        super().__init__(message)
+        self.proposed_turn = copy.deepcopy(proposed_turn)
+        self.diagnostics = copy.deepcopy(diagnostics)
+
+
+def field_pointers(value, prefix=&#34;&#34;):
+    &#34;&#34;&#34;Enumerate leaves, including null and empty containers, as JSON pointers.&#34;&#34;&#34;
+    if isinstance(value, dict) and value:
+        for key, child in value.items():
+            token = key.replace(&#34;~&#34;, &#34;~0&#34;).replace(&#34;/&#34;, &#34;~1&#34;)
+            yield from field_pointers(child, prefix + &#34;/&#34; + token)
+    elif isinstance(value, list) and value:
+        for index, child in enumerate(value):
+            yield from field_pointers(child, prefix + &#34;/&#34; + str(index))
+    elif prefix:
+        yield prefix
+    else:
+        raise ValueError(&#34;A proposed turn must contain fields.&#34;)
+
+
+def resolve_pointer(turn, pointer):
+    &#34;&#34;&#34;Resolve a strict, non-root RFC 6901 pointer without altering its source.&#34;&#34;&#34;
+    if not pointer.startswith(&#34;/&#34;):
+        raise ValueError(f&#34;Expected a non-root proposal field pointer: {pointer!r}&#34;)
+    value = turn
+    for token in pointer[1:].split(&#34;/&#34;):
+        index = 0
+        while index &lt; len(token):
+            if token[index] == &#34;~&#34;:
+                if index + 1 == len(token) or token[index + 1] not in &#34;01&#34;:
+                    raise ValueError(f&#34;Invalid pointer escape: {pointer!r}&#34;)
+                index += 2
+            else:
+                index += 1
+        token = token.replace(&#34;~1&#34;, &#34;/&#34;).replace(&#34;~0&#34;, &#34;~&#34;)
+        if isinstance(value, list):
+            if not token.isascii() or not token.isdecimal() or str(int(token)) != token:
+                raise ValueError(f&#34;Invalid array index: {pointer!r}&#34;)
+            try:
+                value = value[int(token)]
+            except IndexError as error:
+                raise ValueError(f&#34;Missing proposal field: {pointer!r}&#34;) from error
+        elif isinstance(value, dict) and token in value:
+            value = value[token]
+        else:
+            raise ValueError(f&#34;Missing proposal field: {pointer!r}&#34;)
+    return value
+
+
+def feedback(result, proposed_turn):
+    &#34;&#34;&#34;Attach exact source values and fixed rules, never model-authored evidence.&#34;&#34;&#34;
+    seen = set()
+    defects = []
+    for item in result.defects:
+        identity = (item.category, item.pointer)
+        if identity in seen:
+            raise ValueError(f&#34;Duplicate defect: {identity}&#34;)
+        seen.add(identity)
+        defects.append({
+            &#34;category&#34;: item.category,
+            &#34;pointer&#34;: item.pointer,
+            &#34;original_value&#34;: resolve_pointer(proposed_turn, item.pointer),
+            &#34;repair_rule&#34;: RULES[item.category],
+        })
+    return {&#34;defects&#34;: defects}
+
+
+def response_model(proposed_turn, selected_option=None, check_grounding=True):
+    &#34;&#34;&#34;Require every field and restrict the external audit to factual defects.&#34;&#34;&#34;
+    if not isinstance(proposed_turn, dict) or not proposed_turn:
+        raise ValueError(&#34;Expected a complete proposed-turn object.&#34;)
+    categories = Category | SelectionCategory if selected_option is not None else Category
+    if not check_grounding:
+        categories = SelectionCategory
+    return create_model(
+        &#34;CompleteTurnGrounding&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{
+            pointer: (
+                list[AuditCategory] if pointer == &#34;/reasoning&#34; and check_grounding else list[categories], ...
+            )
+            for pointer in field_pointers(proposed_turn)
+        },
+    )
+
+
+def parse_result(content, proposed_turn, selected_option=None, check_grounding=True):
+    &#34;&#34;&#34;Reject incomplete decisions, invented categories and duplicate diagnoses.&#34;&#34;&#34;
+    decisions = response_model(
+        proposed_turn, selected_option, check_grounding,
+    ).model_validate_json(content).model_dump()
+    result = TurnGroundingResult(defects=[
+        TurnDefect(category=category, pointer=pointer)
+        for pointer, categories in decisions.items()
+        for category in categories
+    ])
+    feedback(result, proposed_turn)
+    return result
+
+
+def repair_model(proposed_turn, result):
+    &#34;&#34;&#34;Require exactly one string replacement per distinct diagnosed field.&#34;&#34;&#34;
+    feedback(result, proposed_turn)
+    pointers = list(dict.fromkeys(item.pointer for item in result.defects))
+    if not pointers:
+        raise ValueError(&#34;Field repair requires at least one diagnosed defect.&#34;)
+    for pointer in pointers:
+        if not isinstance(resolve_pointer(proposed_turn, pointer), str):
+            raise TurnGroundingError(
+                f&#34;Only existing string fields can be repaired: {pointer}&#34;,
+                proposed_turn, feedback(result, proposed_turn),
+            )
+    return create_model(
+        &#34;TurnFieldRepairs&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{pointer: (StrictStr, ...) for pointer in pointers},
+    )
+
+
+def validate_turn(proposed_turn, actor_model):
+    &#34;&#34;&#34;Validate without changing actor schemas, cache identity or supplied values.&#34;&#34;&#34;
+    parsed = actor_model.model_validate(proposed_turn, strict=True)
+    # Native actor models ignore extras; round-trip equality rejects those while
+    # exclude_unset preserves omitted optional fields without inventing defaults.
+    if parsed.model_dump(exclude_unset=True) != proposed_turn:
+        raise ValueError(&#34;The complete proposal contains fields outside its actor schema.&#34;)
+
+
+def apply_replacements(content, proposed_turn, result, actor_model):
+    &#34;&#34;&#34;Validate the entire revision while preserving every unflagged value.&#34;&#34;&#34;
+    replacements = repair_model(proposed_turn, result).model_validate_json(content).model_dump()
+    revised = copy.deepcopy(proposed_turn)
+    for pointer, value in replacements.items():
+        parent_pointer, token = pointer.rsplit(&#34;/&#34;, 1)
+        parent = resolve_pointer(revised, parent_pointer) if parent_pointer else revised
+        token = token.replace(&#34;~1&#34;, &#34;/&#34;).replace(&#34;~0&#34;, &#34;~&#34;)
+        if isinstance(parent, list):
+            parent[int(token)] = value
+        else:
+            parent[token] = value
+    # Validate without replacing the dictionary with normalized/defaulted output.
+    validate_turn(revised, actor_model)
+    if &#34;actions&#34; in revised:
+        from tinytroupe.agent.action_generator import ActionGenerator
+
+        try:
+            ActionGenerator._validate_action_sequence(revised[&#34;actions&#34;])
+        except KeyError as error:
+            raise TurnGroundingError(
+                &#34;Field repair produced an invalid action sequence.&#34;,
+                revised, feedback(result, proposed_turn),
+            ) from error
+    return revised
+
+
+def _send(prompt_name, context, schema):
+    &#34;&#34;&#34;Send complete evidence, including actual image parts, through the native client.&#34;&#34;&#34;
+    prompt = (PROMPTS / prompt_name).read_text(encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;)
+    if &#34;selected_action_option&#34; in context.get(&#34;grounding_context&#34;, {}):
+        prompt += &#34;\n&#34; + (PROMPTS / &#34;turn_selection.mustache&#34;).read_text(
+            encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;
+        )
+    if &#34;action&#34; in context[&#34;complete_proposed_turn&#34;]:
+        prompt += &#34;\n&#34; + (PROMPTS / &#34;turn_single_action.mustache&#34;).read_text(
+            encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;
+        )
+    if context.get(&#34;grounding_context&#34;, {}).get(&#34;grounding_checks_enabled&#34;, True):
+        prompt += grounding_boundary_prompt(for_correction=prompt_name == &#34;turn_repair.mustache&#34;)
+        prompt += (PROMPTS / &#34;turn_grounding_materiality.mustache&#34;).read_text(
+            encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;,
+        )
+        if prompt_name == &#34;turn_repair.mustache&#34; and any(
+            defect[&#34;pointer&#34;] == &#34;/reasoning&#34; and defect[&#34;category&#34;] == &#34;unsupported_fact&#34;
+            for defect in context.get(&#34;reported_defects&#34;, {}).get(&#34;defects&#34;, [])
+        ):
+            context = copy.deepcopy(context)
+            context[&#34;literal_audit_comparison&#34;] = audit_source_hints(context)
+            prompt += &#34;\n\n&#34; + (PROMPTS / &#34;audit_alignment.mustache&#34;).read_text(
+                encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;,
+            ).strip()
+    response = send_evidence_request(prompt, context, schema)
+    if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
+        raise TurnGroundingError(
+            &#34;The grounding model returned no structured response.&#34;,
+            context[&#34;complete_proposed_turn&#34;], context.get(&#34;reported_defects&#34;, []),
+        )
+    return response[&#34;content&#34;]
+
+
+def ground_turn(
+    messages, proposed_turn, actor_model, incoming_state, max_corrections=2,
+    selected_option=None, check_grounding=True,
+):
+    &#34;&#34;&#34;Check and, if necessary, repair a complete turn before any commitment.
+
+    There is one check plus at most ``max_corrections`` patch/check pairs.
+    Exhaustion raises even when the caller permits failed soft-quality scores.
+    An unchanged repair raises immediately instead of repeating the same check.
+    Inputs and the incoming cognitive state are never modified.
+    &#34;&#34;&#34;
+    if type(max_corrections) is not int or max_corrections &lt; 0:
+        raise ValueError(&#34;max_corrections must be a nonnegative integer.&#34;)
+    if not check_grounding and selected_option is None:
+        raise ValueError(&#34;A selection-only check requires a selected option.&#34;)
+    validate_turn(proposed_turn, actor_model)
+    original_state = copy.deepcopy(incoming_state)
+    if &#34;goals&#34; not in original_state:
+        raise ValueError(&#34;Incoming cognitive state must contain goals.&#34;)
+    context = {
+        &#34;actual_actor_messages&#34;: copy.deepcopy(messages),
+        &#34;complete_proposed_turn&#34;: copy.deepcopy(proposed_turn),
+        &#34;actual_actor_response_format&#34;: type_to_response_format_param(actor_model),
+        &#34;incoming_cognitive_state&#34;: original_state,
+        &#34;grounding_context&#34;: {
+            &#34;pending_work_contract&#34;: PENDING_WORK_CONTRACT,
+            &#34;incoming_goals_evidence&#34;: {
+                &#34;source_pointer&#34;: &#34;/incoming_cognitive_state/goals&#34;,
+                &#34;original_value&#34;: original_state[&#34;goals&#34;],
+            },
+        },
+    }
+    if selected_option is not None:
+        context[&#34;grounding_context&#34;][&#34;selected_action_option&#34;] = copy.deepcopy(selected_option)
+        context[&#34;grounding_context&#34;][&#34;grounding_checks_enabled&#34;] = check_grounding
+    diagnostics = []
+    for attempt in range(max_corrections + 1):
+        proposal = context[&#34;complete_proposed_turn&#34;]
+        result = parse_result(
+            _send(&#34;turn_grounding.mustache&#34;, context, response_model(
+                proposal, selected_option, check_grounding,
+            )), proposal, selected_option, check_grounding,
+        )
+        if not result.defects:
+            return proposal, diagnostics
+        report = feedback(result, proposal)
+        diagnostics.append(report)
+        logger.warning(&#34;Complete-turn grounding rejected %s field diagnoses.&#34;, len(result.defects))
+        if attempt == max_corrections:
+            raise TurnGroundingError(
+                f&#34;Turn grounding failed after {max_corrections} corrections.&#34;,
+                proposal, diagnostics,
+            )
+        repair_context = {**context, &#34;reported_defects&#34;: report}
+        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result))
+        revised = apply_replacements(
+            repaired, proposal, result, actor_model,
+        )
+        if revised == proposal:
+            raise TurnGroundingError(
+                &#34;Grounding repair made no change to the rejected proposal.&#34;,
+                proposal, diagnostics,
+            )
+        context[&#34;complete_proposed_turn&#34;] = revised</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.agent.turn_grounding.apply_replacements"><code class="name flex">
+<span>def <span class="ident">apply_replacements</span></span>(<span>content, proposed_turn, result, actor_model)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Validate the entire revision while preserving every unflagged value.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def apply_replacements(content, proposed_turn, result, actor_model):
+    &#34;&#34;&#34;Validate the entire revision while preserving every unflagged value.&#34;&#34;&#34;
+    replacements = repair_model(proposed_turn, result).model_validate_json(content).model_dump()
+    revised = copy.deepcopy(proposed_turn)
+    for pointer, value in replacements.items():
+        parent_pointer, token = pointer.rsplit(&#34;/&#34;, 1)
+        parent = resolve_pointer(revised, parent_pointer) if parent_pointer else revised
+        token = token.replace(&#34;~1&#34;, &#34;/&#34;).replace(&#34;~0&#34;, &#34;~&#34;)
+        if isinstance(parent, list):
+            parent[int(token)] = value
+        else:
+            parent[token] = value
+    # Validate without replacing the dictionary with normalized/defaulted output.
+    validate_turn(revised, actor_model)
+    if &#34;actions&#34; in revised:
+        from tinytroupe.agent.action_generator import ActionGenerator
+
+        try:
+            ActionGenerator._validate_action_sequence(revised[&#34;actions&#34;])
+        except KeyError as error:
+            raise TurnGroundingError(
+                &#34;Field repair produced an invalid action sequence.&#34;,
+                revised, feedback(result, proposed_turn),
+            ) from error
+    return revised</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.feedback"><code class="name flex">
+<span>def <span class="ident">feedback</span></span>(<span>result, proposed_turn)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Attach exact source values and fixed rules, never model-authored evidence.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def feedback(result, proposed_turn):
+    &#34;&#34;&#34;Attach exact source values and fixed rules, never model-authored evidence.&#34;&#34;&#34;
+    seen = set()
+    defects = []
+    for item in result.defects:
+        identity = (item.category, item.pointer)
+        if identity in seen:
+            raise ValueError(f&#34;Duplicate defect: {identity}&#34;)
+        seen.add(identity)
+        defects.append({
+            &#34;category&#34;: item.category,
+            &#34;pointer&#34;: item.pointer,
+            &#34;original_value&#34;: resolve_pointer(proposed_turn, item.pointer),
+            &#34;repair_rule&#34;: RULES[item.category],
+        })
+    return {&#34;defects&#34;: defects}</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.field_pointers"><code class="name flex">
+<span>def <span class="ident">field_pointers</span></span>(<span>value, prefix='')</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Enumerate leaves, including null and empty containers, as JSON pointers.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def field_pointers(value, prefix=&#34;&#34;):
+    &#34;&#34;&#34;Enumerate leaves, including null and empty containers, as JSON pointers.&#34;&#34;&#34;
+    if isinstance(value, dict) and value:
+        for key, child in value.items():
+            token = key.replace(&#34;~&#34;, &#34;~0&#34;).replace(&#34;/&#34;, &#34;~1&#34;)
+            yield from field_pointers(child, prefix + &#34;/&#34; + token)
+    elif isinstance(value, list) and value:
+        for index, child in enumerate(value):
+            yield from field_pointers(child, prefix + &#34;/&#34; + str(index))
+    elif prefix:
+        yield prefix
+    else:
+        raise ValueError(&#34;A proposed turn must contain fields.&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.ground_turn"><code class="name flex">
+<span>def <span class="ident">ground_turn</span></span>(<span>messages, proposed_turn, actor_model, incoming_state, max_corrections=2, selected_option=None, check_grounding=True)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Check and, if necessary, repair a complete turn before any commitment.</p>
+<p>There is one check plus at most <code>max_corrections</code> patch/check pairs.
+Exhaustion raises even when the caller permits failed soft-quality scores.
+An unchanged repair raises immediately instead of repeating the same check.
+Inputs and the incoming cognitive state are never modified.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def ground_turn(
+    messages, proposed_turn, actor_model, incoming_state, max_corrections=2,
+    selected_option=None, check_grounding=True,
+):
+    &#34;&#34;&#34;Check and, if necessary, repair a complete turn before any commitment.
+
+    There is one check plus at most ``max_corrections`` patch/check pairs.
+    Exhaustion raises even when the caller permits failed soft-quality scores.
+    An unchanged repair raises immediately instead of repeating the same check.
+    Inputs and the incoming cognitive state are never modified.
+    &#34;&#34;&#34;
+    if type(max_corrections) is not int or max_corrections &lt; 0:
+        raise ValueError(&#34;max_corrections must be a nonnegative integer.&#34;)
+    if not check_grounding and selected_option is None:
+        raise ValueError(&#34;A selection-only check requires a selected option.&#34;)
+    validate_turn(proposed_turn, actor_model)
+    original_state = copy.deepcopy(incoming_state)
+    if &#34;goals&#34; not in original_state:
+        raise ValueError(&#34;Incoming cognitive state must contain goals.&#34;)
+    context = {
+        &#34;actual_actor_messages&#34;: copy.deepcopy(messages),
+        &#34;complete_proposed_turn&#34;: copy.deepcopy(proposed_turn),
+        &#34;actual_actor_response_format&#34;: type_to_response_format_param(actor_model),
+        &#34;incoming_cognitive_state&#34;: original_state,
+        &#34;grounding_context&#34;: {
+            &#34;pending_work_contract&#34;: PENDING_WORK_CONTRACT,
+            &#34;incoming_goals_evidence&#34;: {
+                &#34;source_pointer&#34;: &#34;/incoming_cognitive_state/goals&#34;,
+                &#34;original_value&#34;: original_state[&#34;goals&#34;],
+            },
+        },
+    }
+    if selected_option is not None:
+        context[&#34;grounding_context&#34;][&#34;selected_action_option&#34;] = copy.deepcopy(selected_option)
+        context[&#34;grounding_context&#34;][&#34;grounding_checks_enabled&#34;] = check_grounding
+    diagnostics = []
+    for attempt in range(max_corrections + 1):
+        proposal = context[&#34;complete_proposed_turn&#34;]
+        result = parse_result(
+            _send(&#34;turn_grounding.mustache&#34;, context, response_model(
+                proposal, selected_option, check_grounding,
+            )), proposal, selected_option, check_grounding,
+        )
+        if not result.defects:
+            return proposal, diagnostics
+        report = feedback(result, proposal)
+        diagnostics.append(report)
+        logger.warning(&#34;Complete-turn grounding rejected %s field diagnoses.&#34;, len(result.defects))
+        if attempt == max_corrections:
+            raise TurnGroundingError(
+                f&#34;Turn grounding failed after {max_corrections} corrections.&#34;,
+                proposal, diagnostics,
+            )
+        repair_context = {**context, &#34;reported_defects&#34;: report}
+        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result))
+        revised = apply_replacements(
+            repaired, proposal, result, actor_model,
+        )
+        if revised == proposal:
+            raise TurnGroundingError(
+                &#34;Grounding repair made no change to the rejected proposal.&#34;,
+                proposal, diagnostics,
+            )
+        context[&#34;complete_proposed_turn&#34;] = revised</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.parse_result"><code class="name flex">
+<span>def <span class="ident">parse_result</span></span>(<span>content, proposed_turn, selected_option=None, check_grounding=True)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Reject incomplete decisions, invented categories and duplicate diagnoses.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def parse_result(content, proposed_turn, selected_option=None, check_grounding=True):
+    &#34;&#34;&#34;Reject incomplete decisions, invented categories and duplicate diagnoses.&#34;&#34;&#34;
+    decisions = response_model(
+        proposed_turn, selected_option, check_grounding,
+    ).model_validate_json(content).model_dump()
+    result = TurnGroundingResult(defects=[
+        TurnDefect(category=category, pointer=pointer)
+        for pointer, categories in decisions.items()
+        for category in categories
+    ])
+    feedback(result, proposed_turn)
+    return result</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.repair_model"><code class="name flex">
+<span>def <span class="ident">repair_model</span></span>(<span>proposed_turn, result)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Require exactly one string replacement per distinct diagnosed field.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def repair_model(proposed_turn, result):
+    &#34;&#34;&#34;Require exactly one string replacement per distinct diagnosed field.&#34;&#34;&#34;
+    feedback(result, proposed_turn)
+    pointers = list(dict.fromkeys(item.pointer for item in result.defects))
+    if not pointers:
+        raise ValueError(&#34;Field repair requires at least one diagnosed defect.&#34;)
+    for pointer in pointers:
+        if not isinstance(resolve_pointer(proposed_turn, pointer), str):
+            raise TurnGroundingError(
+                f&#34;Only existing string fields can be repaired: {pointer}&#34;,
+                proposed_turn, feedback(result, proposed_turn),
+            )
+    return create_model(
+        &#34;TurnFieldRepairs&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{pointer: (StrictStr, ...) for pointer in pointers},
+    )</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.resolve_pointer"><code class="name flex">
+<span>def <span class="ident">resolve_pointer</span></span>(<span>turn, pointer)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Resolve a strict, non-root RFC 6901 pointer without altering its source.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def resolve_pointer(turn, pointer):
+    &#34;&#34;&#34;Resolve a strict, non-root RFC 6901 pointer without altering its source.&#34;&#34;&#34;
+    if not pointer.startswith(&#34;/&#34;):
+        raise ValueError(f&#34;Expected a non-root proposal field pointer: {pointer!r}&#34;)
+    value = turn
+    for token in pointer[1:].split(&#34;/&#34;):
+        index = 0
+        while index &lt; len(token):
+            if token[index] == &#34;~&#34;:
+                if index + 1 == len(token) or token[index + 1] not in &#34;01&#34;:
+                    raise ValueError(f&#34;Invalid pointer escape: {pointer!r}&#34;)
+                index += 2
+            else:
+                index += 1
+        token = token.replace(&#34;~1&#34;, &#34;/&#34;).replace(&#34;~0&#34;, &#34;~&#34;)
+        if isinstance(value, list):
+            if not token.isascii() or not token.isdecimal() or str(int(token)) != token:
+                raise ValueError(f&#34;Invalid array index: {pointer!r}&#34;)
+            try:
+                value = value[int(token)]
+            except IndexError as error:
+                raise ValueError(f&#34;Missing proposal field: {pointer!r}&#34;) from error
+        elif isinstance(value, dict) and token in value:
+            value = value[token]
+        else:
+            raise ValueError(f&#34;Missing proposal field: {pointer!r}&#34;)
+    return value</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.response_model"><code class="name flex">
+<span>def <span class="ident">response_model</span></span>(<span>proposed_turn, selected_option=None, check_grounding=True)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Require every field and restrict the external audit to factual defects.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def response_model(proposed_turn, selected_option=None, check_grounding=True):
+    &#34;&#34;&#34;Require every field and restrict the external audit to factual defects.&#34;&#34;&#34;
+    if not isinstance(proposed_turn, dict) or not proposed_turn:
+        raise ValueError(&#34;Expected a complete proposed-turn object.&#34;)
+    categories = Category | SelectionCategory if selected_option is not None else Category
+    if not check_grounding:
+        categories = SelectionCategory
+    return create_model(
+        &#34;CompleteTurnGrounding&#34;, __config__=ConfigDict(extra=&#34;forbid&#34;),
+        **{
+            pointer: (
+                list[AuditCategory] if pointer == &#34;/reasoning&#34; and check_grounding else list[categories], ...
+            )
+            for pointer in field_pointers(proposed_turn)
+        },
+    )</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.validate_turn"><code class="name flex">
+<span>def <span class="ident">validate_turn</span></span>(<span>proposed_turn, actor_model)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Validate without changing actor schemas, cache identity or supplied values.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def validate_turn(proposed_turn, actor_model):
+    &#34;&#34;&#34;Validate without changing actor schemas, cache identity or supplied values.&#34;&#34;&#34;
+    parsed = actor_model.model_validate(proposed_turn, strict=True)
+    # Native actor models ignore extras; round-trip equality rejects those while
+    # exclude_unset preserves omitted optional fields without inventing defaults.
+    if parsed.model_dump(exclude_unset=True) != proposed_turn:
+        raise ValueError(&#34;The complete proposal contains fields outside its actor schema.&#34;)</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect"><code class="flex name class">
+<span>class <span class="ident">TurnDefect</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A material defect referring to a field in the untouched proposal.</p>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class TurnDefect(BaseModel):
+    &#34;&#34;&#34;A material defect referring to a field in the untouched proposal.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    category: Category | SelectionCategory
+    pointer: str</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect.category"><code class="name">var <span class="ident">category</span> : Union[Literal['unsupported_language', 'unsupported_fact', 'false_completion', 'state_contradiction'], Literal['selection_mismatch']]</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnDefect.pointer"><code class="name">var <span class="ident">pointer</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingError"><code class="flex name class">
+<span>class <span class="ident">TurnGroundingError</span></span>
+<span>(</span><span>message, proposed_turn, diagnostics)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Reject an uncommitted turn, retaining its last proposal and diagnostics.</p>
+<p>Deliberately not KeyError or TypeError: TinyPerson must not resample this
+failure through its outer malformed-response retry loop.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class TurnGroundingError(RuntimeError):
+    &#34;&#34;&#34;Reject an uncommitted turn, retaining its last proposal and diagnostics.
+
+    Deliberately not KeyError or TypeError: TinyPerson must not resample this
+    failure through its outer malformed-response retry loop.
+    &#34;&#34;&#34;
+
+    def __init__(self, message, proposed_turn, diagnostics):
+        super().__init__(message)
+        self.proposed_turn = copy.deepcopy(proposed_turn)
+        self.diagnostics = copy.deepcopy(diagnostics)</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>builtins.RuntimeError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingResult"><code class="flex name class">
+<span>class <span class="ident">TurnGroundingResult</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>An empty defect list permits the turn; all other results require repair.</p>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class TurnGroundingResult(BaseModel):
+    &#34;&#34;&#34;An empty defect list permits the turn; all other results require repair.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    defects: list[TurnDefect]</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingResult.defects"><code class="name">var <span class="ident">defects</span> : list[<a title="tinytroupe.agent.turn_grounding.TurnDefect" href="#tinytroupe.agent.turn_grounding.TurnDefect">TurnDefect</a>]</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.agent" href="index.html">tinytroupe.agent</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="two-column">
+<li><code><a title="tinytroupe.agent.turn_grounding.apply_replacements" href="#tinytroupe.agent.turn_grounding.apply_replacements">apply_replacements</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.feedback" href="#tinytroupe.agent.turn_grounding.feedback">feedback</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.field_pointers" href="#tinytroupe.agent.turn_grounding.field_pointers">field_pointers</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.ground_turn" href="#tinytroupe.agent.turn_grounding.ground_turn">ground_turn</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.parse_result" href="#tinytroupe.agent.turn_grounding.parse_result">parse_result</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.repair_model" href="#tinytroupe.agent.turn_grounding.repair_model">repair_model</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.resolve_pointer" href="#tinytroupe.agent.turn_grounding.resolve_pointer">resolve_pointer</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.response_model" href="#tinytroupe.agent.turn_grounding.response_model">response_model</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.validate_turn" href="#tinytroupe.agent.turn_grounding.validate_turn">validate_turn</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.agent.turn_grounding.TurnDefect" href="#tinytroupe.agent.turn_grounding.TurnDefect">TurnDefect</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnDefect.category" href="#tinytroupe.agent.turn_grounding.TurnDefect.category">category</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnDefect.model_computed_fields" href="#tinytroupe.agent.turn_grounding.TurnDefect.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnDefect.model_config" href="#tinytroupe.agent.turn_grounding.TurnDefect.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnDefect.model_fields" href="#tinytroupe.agent.turn_grounding.TurnDefect.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnDefect.pointer" href="#tinytroupe.agent.turn_grounding.TurnDefect.pointer">pointer</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingError" href="#tinytroupe.agent.turn_grounding.TurnGroundingError">TurnGroundingError</a></code></h4>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingResult" href="#tinytroupe.agent.turn_grounding.TurnGroundingResult">TurnGroundingResult</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingResult.defects" href="#tinytroupe.agent.turn_grounding.TurnGroundingResult.defects">defects</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_computed_fields" href="#tinytroupe.agent.turn_grounding.TurnGroundingResult.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_config" href="#tinytroupe.agent.turn_grounding.TurnGroundingResult.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.agent.turn_grounding.TurnGroundingResult.model_fields" href="#tinytroupe.agent.turn_grounding.TurnGroundingResult.model_fields">model_fields</a></code></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

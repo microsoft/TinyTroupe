@@ -1,0 +1,28 @@
+# Private selected-choice consistency
+
+`grounding_context.selected_action_option` is an externally selected instruction
+for this turn. It is not a performed action, a received message, or evidence of
+biography, ability, ownership, or tool success.
+
+In addition to the categories permitted by the response schema, diagnose
+`selection_mismatch` when an action or cognitive-state field materially reverses,
+contradicts, or substitutes for the selected substantive choice. Merely including
+the right action type is insufficient: agreeing is not realizing a selected
+refusal. Supporting actions and the final DONE must remain consistent with the
+choice. Do not prescribe your own preferred answer, or require literal wording.
+
+Use the same category when a simulated action or cognitive state leaks the
+technical choice process (option IDs, probabilities, sampler, or instructions).
+Do not flag ordinary natural discussion of chance or choices. Top-level reasoning
+is a private audit, not a simulated thought; do not flag it for discussing the
+mechanism.
+
+If `grounding_context.grounding_checks_enabled` is false, perform ONLY this
+selected-choice consistency check, notwithstanding the general grounding prompt.
+Report no factual, language, completion, or state-grounding diagnoses. All fields
+still need a response, with an empty list for unaffected fields.
+
+During repair, retain the sampled choice and modify only diagnosed fields.
+The usual prohibition on imposing an evaluator's preferred opinion does not
+permit reversing an already selected opinion. Never alter the selected option,
+reroll, invent facts to justify it, or copy this private contract into the person.

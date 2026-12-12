@@ -39,32 +39,62 @@ class TinyEnricher(JsonSerializableRegistry):
         self.use_past_results_in_context = use_past_results_in_context
 
         self.context_cache = []
-    
-    def enrich_content(self, requirements: str, content:str, content_type:str =None, context_info:str =&#34;&#34;, context_cache:list=None, verbose:bool=False):
+
+    def enrich_content(
+        self, requirements: str, content: str, content_type: str = None,
+        context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
+        *, min_length: int | None = None,
+    ) -&gt; str:
+        &#34;&#34;&#34;Return complete enriched content, preserving prose around embedded blocks.
+
+        ``min_length`` is an optional nonnegative minimum in Unicode code points,
+        including whitespace. An undersized response receives one revision request
+        with its measured length. Raise ValueError if that revision is still short,
+        rather than returning content that violates the declared bound.
+        &#34;&#34;&#34;
+        if min_length is not None and (type(min_length) is not int or min_length &lt; 0):
+            raise ValueError(&#34;min_length must be a nonnegative integer or None.&#34;)
 
         rendering_configs = {&#34;requirements&#34;: requirements,
                              &#34;content&#34;: content,
-                             &#34;content_type&#34;: content_type, 
+                             &#34;content_type&#34;: content_type,
                              &#34;context_info&#34;: context_info,
-                             &#34;context_cache&#34;: context_cache}
+                             &#34;context_cache&#34;: context_cache,
+                             &#34;min_length&#34;: min_length}
 
-        messages = utils.compose_initial_LLM_messages_with_templates(&#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;, 
-                                                                     base_module_folder = &#34;enrichment&#34;,
-                                                                     rendering_configs=rendering_configs)
-        
-        next_message = client().send_message(messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0)
-        
-        debug_msg = f&#34;Enrichment result message: {next_message}&#34;
-        logger.debug(debug_msg)
-        if verbose:
-            print(debug_msg)
+        messages = []
+        for attempt in range(2):
+            rendered = utils.compose_initial_LLM_messages_with_templates(
+                &#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;,
+                base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
+            )
+            messages.extend(rendered if attempt == 0 else rendered[1:])
+            next_message = client().send_message(
+                messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
+            )
 
-        if next_message is not None:
-            result = utils.extract_code_block(next_message[&#34;content&#34;])
-        else:
-            result = None
+            debug_msg = f&#34;Enrichment result message: {next_message}&#34;
+            logger.debug(debug_msg)
+            if verbose:
+                print(debug_msg)
 
-        return result
+            if next_message is None or not isinstance(next_message.get(&#34;content&#34;), str):
+                raise RuntimeError(&#34;Content enrichment did not return textual content.&#34;)
+            result = next_message[&#34;content&#34;]
+            if min_length is None or len(result) &gt;= min_length:
+                return result
+            if attempt == 0:
+                logger.warning(
+                    &#34;Enriched content has %s characters; at least %s are required. &#34;
+                    &#34;Requesting one revision.&#34;, len(result), min_length,
+                )
+                messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: result})
+                rendering_configs.update(revision=True, previous_length=len(result))
+
+        raise ValueError(
+            f&#34;Enriched content has {len(result)} characters after two attempts; &#34;
+            f&#34;at least {min_length} are required.&#34;
+        )
     </code></pre>
 </details>
 </section>
@@ -93,32 +123,62 @@ class TinyEnricher(JsonSerializableRegistry):
         self.use_past_results_in_context = use_past_results_in_context
 
         self.context_cache = []
-    
-    def enrich_content(self, requirements: str, content:str, content_type:str =None, context_info:str =&#34;&#34;, context_cache:list=None, verbose:bool=False):
+
+    def enrich_content(
+        self, requirements: str, content: str, content_type: str = None,
+        context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
+        *, min_length: int | None = None,
+    ) -&gt; str:
+        &#34;&#34;&#34;Return complete enriched content, preserving prose around embedded blocks.
+
+        ``min_length`` is an optional nonnegative minimum in Unicode code points,
+        including whitespace. An undersized response receives one revision request
+        with its measured length. Raise ValueError if that revision is still short,
+        rather than returning content that violates the declared bound.
+        &#34;&#34;&#34;
+        if min_length is not None and (type(min_length) is not int or min_length &lt; 0):
+            raise ValueError(&#34;min_length must be a nonnegative integer or None.&#34;)
 
         rendering_configs = {&#34;requirements&#34;: requirements,
                              &#34;content&#34;: content,
-                             &#34;content_type&#34;: content_type, 
+                             &#34;content_type&#34;: content_type,
                              &#34;context_info&#34;: context_info,
-                             &#34;context_cache&#34;: context_cache}
+                             &#34;context_cache&#34;: context_cache,
+                             &#34;min_length&#34;: min_length}
 
-        messages = utils.compose_initial_LLM_messages_with_templates(&#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;, 
-                                                                     base_module_folder = &#34;enrichment&#34;,
-                                                                     rendering_configs=rendering_configs)
-        
-        next_message = client().send_message(messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0)
-        
-        debug_msg = f&#34;Enrichment result message: {next_message}&#34;
-        logger.debug(debug_msg)
-        if verbose:
-            print(debug_msg)
+        messages = []
+        for attempt in range(2):
+            rendered = utils.compose_initial_LLM_messages_with_templates(
+                &#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;,
+                base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
+            )
+            messages.extend(rendered if attempt == 0 else rendered[1:])
+            next_message = client().send_message(
+                messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
+            )
 
-        if next_message is not None:
-            result = utils.extract_code_block(next_message[&#34;content&#34;])
-        else:
-            result = None
+            debug_msg = f&#34;Enrichment result message: {next_message}&#34;
+            logger.debug(debug_msg)
+            if verbose:
+                print(debug_msg)
 
-        return result</code></pre>
+            if next_message is None or not isinstance(next_message.get(&#34;content&#34;), str):
+                raise RuntimeError(&#34;Content enrichment did not return textual content.&#34;)
+            result = next_message[&#34;content&#34;]
+            if min_length is None or len(result) &gt;= min_length:
+                return result
+            if attempt == 0:
+                logger.warning(
+                    &#34;Enriched content has %s characters; at least %s are required. &#34;
+                    &#34;Requesting one revision.&#34;, len(result), min_length,
+                )
+                messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: result})
+                rendering_configs.update(revision=True, previous_length=len(result))
+
+        raise ValueError(
+            f&#34;Enriched content has {len(result)} characters after two attempts; &#34;
+            f&#34;at least {min_length} are required.&#34;
+        )</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
@@ -127,39 +187,73 @@ class TinyEnricher(JsonSerializableRegistry):
 <h3>Methods</h3>
 <dl>
 <dt id="tinytroupe.enrichment.tiny_enricher.TinyEnricher.enrich_content"><code class="name flex">
-<span>def <span class="ident">enrich_content</span></span>(<span>self, requirements: str, content: str, content_type: str = None, context_info: str = '', context_cache: list = None, verbose: bool = False)</span>
+<span>def <span class="ident">enrich_content</span></span>(<span>self, requirements: str, content: str, content_type: str = None, context_info: str = '', context_cache: list = None, verbose: bool = False, *, min_length: int | None = None) ‑> str</span>
 </code></dt>
 <dd>
-<div class="desc"></div>
+<div class="desc"><p>Return complete enriched content, preserving prose around embedded blocks.</p>
+<p><code>min_length</code> is an optional nonnegative minimum in Unicode code points,
+including whitespace. An undersized response receives one revision request
+with its measured length. Raise ValueError if that revision is still short,
+rather than returning content that violates the declared bound.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def enrich_content(self, requirements: str, content:str, content_type:str =None, context_info:str =&#34;&#34;, context_cache:list=None, verbose:bool=False):
+<pre><code class="python">def enrich_content(
+    self, requirements: str, content: str, content_type: str = None,
+    context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
+    *, min_length: int | None = None,
+) -&gt; str:
+    &#34;&#34;&#34;Return complete enriched content, preserving prose around embedded blocks.
+
+    ``min_length`` is an optional nonnegative minimum in Unicode code points,
+    including whitespace. An undersized response receives one revision request
+    with its measured length. Raise ValueError if that revision is still short,
+    rather than returning content that violates the declared bound.
+    &#34;&#34;&#34;
+    if min_length is not None and (type(min_length) is not int or min_length &lt; 0):
+        raise ValueError(&#34;min_length must be a nonnegative integer or None.&#34;)
 
     rendering_configs = {&#34;requirements&#34;: requirements,
                          &#34;content&#34;: content,
-                         &#34;content_type&#34;: content_type, 
+                         &#34;content_type&#34;: content_type,
                          &#34;context_info&#34;: context_info,
-                         &#34;context_cache&#34;: context_cache}
+                         &#34;context_cache&#34;: context_cache,
+                         &#34;min_length&#34;: min_length}
 
-    messages = utils.compose_initial_LLM_messages_with_templates(&#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;, 
-                                                                 base_module_folder = &#34;enrichment&#34;,
-                                                                 rendering_configs=rendering_configs)
-    
-    next_message = client().send_message(messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0)
-    
-    debug_msg = f&#34;Enrichment result message: {next_message}&#34;
-    logger.debug(debug_msg)
-    if verbose:
-        print(debug_msg)
+    messages = []
+    for attempt in range(2):
+        rendered = utils.compose_initial_LLM_messages_with_templates(
+            &#34;enricher.system.mustache&#34;, &#34;enricher.user.mustache&#34;,
+            base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
+        )
+        messages.extend(rendered if attempt == 0 else rendered[1:])
+        next_message = client().send_message(
+            messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
+        )
 
-    if next_message is not None:
-        result = utils.extract_code_block(next_message[&#34;content&#34;])
-    else:
-        result = None
+        debug_msg = f&#34;Enrichment result message: {next_message}&#34;
+        logger.debug(debug_msg)
+        if verbose:
+            print(debug_msg)
 
-    return result</code></pre>
+        if next_message is None or not isinstance(next_message.get(&#34;content&#34;), str):
+            raise RuntimeError(&#34;Content enrichment did not return textual content.&#34;)
+        result = next_message[&#34;content&#34;]
+        if min_length is None or len(result) &gt;= min_length:
+            return result
+        if attempt == 0:
+            logger.warning(
+                &#34;Enriched content has %s characters; at least %s are required. &#34;
+                &#34;Requesting one revision.&#34;, len(result), min_length,
+            )
+            messages.append({&#34;role&#34;: &#34;assistant&#34;, &#34;content&#34;: result})
+            rendering_configs.update(revision=True, previous_length=len(result))
+
+    raise ValueError(
+        f&#34;Enriched content has {len(result)} characters after two attempts; &#34;
+        f&#34;at least {min_length} are required.&#34;
+    )</code></pre>
 </details>
 </dd>
 </dl>
