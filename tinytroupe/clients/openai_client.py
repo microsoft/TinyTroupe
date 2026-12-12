@@ -33,6 +33,10 @@ class LLMCacheBase:
     Subclasses inherit cache save/load functionality and the set_api_cache method.
     """
 
+    def _cached_payload(self, key):
+        """Return the stored provider response, or None when caching is off or the key is absent."""
+        return self.api_cache.get(key) if self.cache_api_calls else None
+
     def _save_cache(self):
         """
         Atomically saves UTF-8 JSON, preserving the previous file on failure.
@@ -391,7 +395,7 @@ class OpenAIClient(LLMCacheBase):
                                         self.api_cache[cache_key] = cacheable_response
                                         self._save_cache()
                                 else:
-                                    response = existing
+                                    response = self._from_cached_format(existing)
 
                     raw_message = self._raw_model_response_extractor(response)
 
@@ -581,15 +585,8 @@ class OpenAIClient(LLMCacheBase):
         self._thread_local.last_cache_key = None
 
     def _get_cached_response(self, cache_key):
-        if not self.cache_api_calls:
-            return None
-
-        cache_store = getattr(self, "api_cache", None)
-        if cache_store is None:
-            return None
-
         with self._cache_lock:
-            cached_dict = cache_store.get(cache_key)
+            cached_dict = self._cached_payload(cache_key)
             if cached_dict is None:
                 return None
             logger.info("API cache hit — returning cached LLM response.")

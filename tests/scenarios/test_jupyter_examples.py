@@ -113,8 +113,9 @@ def test_notebook_factory_configuration(notebook_path):
 @pytest.mark.slow
 @pytest.mark.examples
 @pytest.mark.notebooks
+@pytest.mark.real_llm
 @pytest.mark.parametrize("notebook_path", get_notebooks(NOTEBOOK_FOLDER))
-def test_notebook_execution(notebook_path):
+def test_notebook_execution(notebook_path, request):
     """Execute a Jupyter notebook and assert that no exceptions occur, printing execution time with emojis."""
 
     with open(notebook_path, "r", encoding="utf-8") as nb_file:
@@ -128,6 +129,13 @@ def test_notebook_execution(notebook_path):
         # Execute the notebook
         print(f"🚀 Executing notebook: {notebook_path} with kernel: {KERNEL_NAME}")
         ep = ExecutePreprocessor(timeout=TIMEOUT, kernel_name=KERNEL_NAME)
+        if request.node.execution_count > 1:
+            # The notebook runs in a separate interpreter; do not save retry
+            # instrumentation as a cell in the example.
+            tests_dir = str(Path(__file__).resolve().parents[1])
+            startup = (f"import sys; sys.path.insert(0, {tests_dir!r}); import pytest; "
+                       "from llm_trials import refresh_trial_cache; refresh_trial_cache(pytest.MonkeyPatch())")
+            ep.extra_arguments = [f"--IPKernelApp.exec_lines={startup}"]
 
         start_time = time.time()
         try:
