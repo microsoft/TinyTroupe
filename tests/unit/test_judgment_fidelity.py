@@ -4,6 +4,7 @@ import ast
 import json
 from pathlib import Path
 
+import chevron
 import pytest
 
 from testing_utils import setup
@@ -81,6 +82,12 @@ def test_biography_preservation_keeps_primary_requirement_precedence():
     assert "each compatible supplied concrete characteristic" in source
     assert "exact field name, a colon and space, and its exact supplied value" in source
     assert "A circumstance that makes an action easier or more attractive is not an exclusive" in source
+
+
+def test_biography_prompt_preserves_sampled_json_verbatim():
+    template = (ROOT / "tinytroupe/factory/prompts/generate_person.mustache").read_text(encoding="utf-8")
+    sample = json.dumps({"occupation": "R&D engineer", "instrument": 'A 12" ruler'})
+    assert sample in chevron.render(template, {"agent_particularities": sample})
 
 
 def test_children_offer_retains_prices_and_distinguishes_access_and_review():
