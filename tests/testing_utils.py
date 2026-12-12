@@ -120,8 +120,8 @@ class PropositionAssessment(BaseModel):
     holds: bool
 
 
-def proposition_holds(proposition: str) -> bool:
-    """Judge a proposition's stated requirements with a structured evidence-based verdict."""
+def assess_proposition(proposition: str) -> PropositionAssessment:
+    """Return both the verdict and the evidence the evaluator used to reach it."""
     system_prompt = (
         "Check whether the following proposition is true or false. Assess only the "
         "requirements it states; do not add requirements or weaken its quantifiers. "
@@ -151,7 +151,12 @@ def proposition_holds(proposition: str) -> bool:
     logging.getLogger("tinytroupe").debug(
         "Proposition assessment: %s", assessment.model_dump()
     )
-    return assessment.holds
+    return assessment
+
+
+def proposition_holds(proposition: str) -> bool:
+    """Judge a proposition's stated requirements."""
+    return assess_proposition(proposition).holds
 
 
 def create_test_system_user_message(user_prompt, system_prompt="You are a helpful AI assistant."):

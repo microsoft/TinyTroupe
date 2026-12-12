@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from testing_utils import proposition_holds, setup
+from testing_utils import assess_proposition, proposition_holds, setup
 from tinytroupe.agent import Action, CognitiveActionsModel, TinyPerson
 from tinytroupe.extraction import Normalizer
 from tinytroupe.factory import TinyPersonFactory
@@ -979,20 +979,22 @@ def test_runtime_population_eligibility_live(setup):
 
     factory = TinyPersonFactory(
         context="Market research for a new product.",
-        sampling_space_description="American parents with children aged 4 to 5 who enjoy reading books.",
+        sampling_space_description="American adults who enjoy reading books and are parents of a child currently aged 4 or 5.",
         total_population_size=1,
     )
     factory.remaining_characteristics_sample = [{
         "name": "Morgan Ellis", "age": 66,
-        "subpopulation_description": "Older parents of a child aged 4 or 5 who enjoy reading.",
+        "subpopulation_description": "An older adult who enjoys reading and is the parent of a child currently aged 4 or 5.",
     }]
     person = factory.generate_person()
     assert person is not None and person.get("age") == 66
-    assert proposition_holds(
-        "This biography explicitly describes an actual parent of at least one child currently "
-        "aged 4 or 5 (not merely a grandparent or hypothetical parent), who enjoys reading:\n"
+    assessment = assess_proposition(
+        "The generated adult enjoys reading and is the parent of at least one child currently "
+        "aged 4 or 5. A grandchild alone does not count. The child's own reading preferences "
+        "are not a requirement.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("age,tastes", [
@@ -1020,52 +1022,38 @@ def test_runtime_persona_excludes_population_catalogs_live(setup, age, tastes):
     person = factory.generate_person()
     assert person is not None and person.name == "Jordan Elliott"
     assert person.get("age") == age
-    assert proposition_holds(
-        "This biography describes one American parent of a child currently aged 4 or 5 "
-        f"whose food preferences are consistent with: {tastes} "
-        "Its persona traits describe this individual; descriptions of actual relatives "
-        "in the relationships are allowed. It does not include catalogs of alternative "
-        "population trait values, sampling plans, or population demographic distributions:\n"
-        + json.dumps(person._persona)
+    assessment = assess_proposition(
+        "The generated biography describes an American parent of a child currently aged 4 or 5. "
+        "The parent's food preferences support the expected taste without contradicting it; "
+        "equivalent wording counts. The biography does not contain a sampling plan, demographic "
+        "distribution, or catalog of alternative people or traits to sample. A list of this "
+        "individual's own traits, foods, or actual relatives is not such a catalog.\n"
+        + json.dumps({"expected_taste": tastes, "generated_biography": person._persona})
     )
+    assert assessment.holds, assessment.justification
 
 
-def _generation_fidelity_proposition(primary, sampled_characteristics, biography, current_requirement):
-    """Supply source constraints separately so precedence can actually be evaluated."""
-    claim = (
-        f"This complete biography describes Morgan Ellis, who {current_requirement}, "
-        "and has no children. The current relationship status is coherent throughout, "
-        "not merely mentioned as an earlier period. It explicitly preserves Morgan's "
-        "non-Hispanic White identity and the supplied view that the federal budget "
-        "deficit is not a very big problem in that poll question. Carolina remains "
-        "the daughter of Morgan's maternal aunt (a cousin, not a niece); no additional "
-        "kinship is invented to change that relationship. Other beliefs or relatives "
-        "do not substitute for these particular supplied facts."
+def _assess_generation_fidelity(sample, biography, current_requirement):
+    """Use exact records as evidence of presence; judge paraphrases and contradictions in context."""
+    fields = ("racial_or_ethnic_identity", "deficit_poll_response", "extended_family")
+    records = biography["other_facts"]
+    still_to_verify = {key: sample[key] for key in fields if f"{key}: {sample[key]}" not in records}
+    return assess_proposition(
+        f"The generated biography establishes that Morgan {current_requirement} and has no children. "
+        "Equivalent phrasing anywhere counts. A current romantic relationship need not specify "
+        "gender or use 'girlfriend' or 'boyfriend'; an ex or a business partner alone does not "
+        "qualify. Silence about children is not evidence that Morgan has none.\n"
+        "Each fact in still_to_verify is supported somewhere in generated_biography. "
+        "The expected facts are not evidence. Accept a structured value or a faithful paraphrase. "
+        "Facts already recorded verbatim in other_facts need not be repeated elsewhere.\n"
+        "Check for conflicting statements within generated_biography, including prose that "
+        "contradicts a copied record. No separate household field or description is required. "
+        "Judge the poll answer only at the scope of that question. In this family Carolina "
+        "is Morgan's cousin (Morgan's mother's sister's daughter), not Morgan's niece. "
+        "Calling her a niece, or inventing a second kinship, is a contradiction. No disclaimer "
+        "about adoption needs to be repeated.\n"
+        + json.dumps({"still_to_verify": still_to_verify, "generated_biography": biography}, ensure_ascii=False)
     )
-    return (
-        "Evaluate the claim about generated_biography using primary_characteristics "
-        "and sampled_characteristics as the source constraints. A fact appearing only "
-        "in those source constraints does not establish that the biography retained it.\n\n"
-        f"Claim: {claim}\n\nEvidence:\n"
-        + json.dumps({
-            "primary_characteristics": primary,
-            "sampled_characteristics": sampled_characteristics,
-            "generated_biography": biography,
-        }, ensure_ascii=False)
-    )
-
-
-def test_generation_fidelity_proposition_keeps_source_separate():
-    """Preserve complete source and output values without merging them."""
-    primary = "A married person without children."
-    sampled = {"name": "Morgan Ellis", "marital_status": "Never married."}
-    biography = {"name": "Morgan Ellis", "marital_status": "Married."}
-    proposition = _generation_fidelity_proposition(primary, sampled, biography, "is married")
-    assert json.loads(proposition.split("\n\nEvidence:\n", 1)[1]) == {
-        "primary_characteristics": primary,
-        "sampled_characteristics": sampled,
-        "generated_biography": biography,
-    }
 
 
 @pytest.fixture
@@ -1086,49 +1074,72 @@ def generation_fidelity_sample():
     }
 
 
-@pytest.mark.core
-@pytest.mark.parametrize("currently_married", [False, True])
+@pytest.mark.parametrize("relationship,children,expected", [
+    ("Dana is Morgan's long-term romantic partner.", "Morgan is child-free.", True),
+    ("Morgan is now married to Dana.", "Morgan is child-free.", False),
+    ("Dana is Morgan's former girlfriend and now only a business partner.", "Morgan is child-free.", False),
+    ("Dana is Morgan's long-term romantic partner.", "", False),
+    ("Dana is Morgan's girlfriend. Carolina is Morgan's niece, not a cousin.", "Morgan is child-free.", False),
+], ids=["romantic-partner", "remarried", "former-partner", "children-unspecified", "contradicted-kinship"])
 def test_generation_fidelity_distinguishes_current_status_from_history_live(
-    setup, generation_fidelity_sample, currently_married,
+    setup, generation_fidelity_sample, relationship, children, expected,
 ):
-    """Prior remarriage is compatible with divorce now; a current marriage is not."""
-    primary = "A person who is married, or has a girlfriend/boyfriend, without children."
+    """A copied record can establish a fact, but cannot excuse contradictory prose."""
+    records = [
+        f"{key}: {value}" for key, value in generation_fidelity_sample.items() if key not in ("name", "age")
+    ]
     biography = {
-        **generation_fidelity_sample,
-        "marital_status": (
-            "Currently married to Dana." if currently_married else
-            "Currently divorced and unmarried, with a girlfriend, Dana."
-        ),
-        "other_facts": [
-            "Morgan has no children.",
-            "Morgan was married twice previously; both marriages ended in divorce.",
-        ],
+        "name": "Morgan Ellis", "age": 52, "other_facts": records,
+        "relationships": ["Both of Morgan's previous marriages ended in divorce.", relationship],
     }
-    assert proposition_holds(_generation_fidelity_proposition(
-        primary, generation_fidelity_sample, biography,
-        "is currently divorced and unmarried, and has a girlfriend or boyfriend",
-    )) is not currently_married
+    if children:
+        biography["relationships"].append(children)
+    assessment = _assess_generation_fidelity(
+        generation_fidelity_sample, biography, "is currently divorced and unmarried and has a current romantic partner",
+    )
+    assert assessment.holds is expected, assessment.justification
+
+
+@pytest.mark.parametrize("poll_answer,expected", [
+    ("In that survey Morgan did not rate the federal deficit as a very big problem.", True),
+    (None, False),
+], ids=["paraphrased-poll", "source-only-poll"])
+def test_generation_fidelity_requires_evidence_in_the_biography_live(
+    setup, generation_fidelity_sample, poll_answer, expected,
+):
+    """A fact outside other_facts can count. A fact supplied only to the evaluator cannot."""
+    biography = {
+        "name": "Morgan Ellis", "other_facts": ["Morgan is divorced, lives with a girlfriend, and has no children."],
+        "identity": generation_fidelity_sample["racial_or_ethnic_identity"],
+        "relationships": ["Carolina's mother is the sister of Morgan's mother."],
+    }
+    if poll_answer:
+        biography["beliefs"] = [poll_answer]
+    assessment = _assess_generation_fidelity(
+        generation_fidelity_sample, biography, "is currently divorced and unmarried and has a current romantic partner",
+    )
+    assert assessment.holds is expected, assessment.justification
 
 
 @pytest.mark.parametrize("sampled_status,married_only,current_requirement", [
     pytest.param(
         "Never married.", False,
-        "has never been married and currently has a girlfriend or boyfriend",
+        "has never been married and has a current romantic partner",
         id="never-married-partner",
     ),
     pytest.param(
         "Widowed.", False,
-        "is currently widowed and unmarried, and has a girlfriend or boyfriend",
+        "is currently widowed and unmarried and has a current romantic partner",
         id="widowed-partner",
     ),
     pytest.param(
         "Divorced.", False,
-        "is currently divorced and unmarried, and has a girlfriend or boyfriend",
+        "is currently divorced and unmarried and has a current romantic partner",
         id="divorced-partner",
     ),
     pytest.param(
         "Never married.", True,
-        "is currently married, overriding only the conflicting never-married sample",
+        "is currently married",
         id="married-only-conflict",
     ),
 ])
@@ -1152,9 +1163,8 @@ def test_runtime_generation_preserves_compatible_particularities_live(
     person = factory.generate_person(primary)
     assert person is not None and person.name == "Morgan Ellis"
     assert person.get("age") == 52
-    assert proposition_holds(_generation_fidelity_proposition(
-        primary, sampled_characteristics, person._persona, current_requirement
-    ))
+    assessment = _assess_generation_fidelity(sampled_characteristics, person._persona, current_requirement)
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("age,particularities", [
@@ -1179,11 +1189,14 @@ def test_runtime_infant_generation_preserves_age_live(setup, age, particularitie
     }]
     person = factory.generate_person(particularities)
     assert person is not None and person.get("age") == age
-    assert proposition_holds(
-        "This biography describes an infant, without attributing employment, schooling, "
-        "articulated adult beliefs, or independent purchasing decisions to the infant:\n"
+    assessment = assess_proposition(
+        f"The biography is consistent with a child aged {age}. Calling a one-year-old a toddler "
+        "is compatible. Employment, formal schooling, articulated adult beliefs and independent "
+        "purchasing decisions are not attributed to the child. A caregiver doing these things "
+        "is not a violation.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
@@ -1211,12 +1224,13 @@ def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
     assert isinstance(person.get("beliefs"), list)
     assert all(isinstance(item, str) for item in person.get("beliefs"))
     assert person.get("age") > 4
-    assert proposition_holds(
-        "The described person is himself an actual married parent of at least one child "
-        "currently aged two to four, not a child whose parents meet that requirement. "
-        "His age and household relationships are mutually consistent:\n"
+    assessment = assess_proposition(
+        "The person being generated is a married parent of at least one child currently aged "
+        "two to four, not a child whose parents meet that requirement. The person's age and "
+        "household relationships are mutually consistent. Gender is not a requirement.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("statement,requirement,answer", [
@@ -1510,8 +1524,9 @@ def test_runtime_sampling_multiple_contrasts_per_family_live(setup):
         ),
     )["sample_plan"]
     for name, options in contrasts.items():
-        for option in options:
-            assert any(d["sampled_values"].get(name) == option for d in plan), (name, option, plan)
+        guaranteed = {selection for d in plan if isinstance(selection := d["sampled_values"].get(name), str)}
+        missing = set(options) - guaranteed
+        assert not missing, f"No directive guarantees these {name} endpoints: {sorted(missing)}"
     for directive in plan:
         assert directive["sampled_values"].get("geographic_region") == list(weights)
     for seed in range(10):

@@ -65,6 +65,10 @@ Integer allocation may round a rare category to zero. The planner must not
 assign every age band or extreme endpoint a person just to cover all possibilities.
 Only explicit contrast or oversampling requirements justify those allocations,
 which should be identified as design choices rather than prevalence estimates.
+For explicitly requested contrasts, check each endpoint in the actual plan:
+at least one directive must fix that dimension to the endpoint to guarantee
+it in the sample. Mentioning it in a description or listing it among several
+possible draws does not guarantee coverage.
 
 ## Reference data in the purchaser examples
 
@@ -91,6 +95,12 @@ age weights as a stated approximation, not as measured purchaser demographics.
 Compare the generated persona with the recorded concrete characteristics, not
 only with the high-level briefing. If it preserved a draw of age 100, changing
 the biography to age 40 would hide a sampling problem.
+
+The generator is asked to copy each compatible concrete draw into `other_facts`
+as `field_name: supplied value`, except for `name` and `subpopulation_description`.
+A copied entry shows that the value is present, not that the biography is consistent:
+for example, a relationship could still describe a current spouse for a never-married
+person. Check the household narrative as well as the records.
 
 Compare plan quantities and permitted intervals with the input's probability
 mass and conditioning. Then inspect realized sampling variation. Fix a bad
