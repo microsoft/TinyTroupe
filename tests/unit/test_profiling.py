@@ -92,6 +92,101 @@ class TestProfiler:
         """Create a profiler with more attributes for advanced testing."""
         return Profiler(attributes=["age", "nationality", "occupation.title", "actions_count", "social_connections"])
 
+    @pytest.mark.core
+    @pytest.mark.parametrize("representation", ["legacy_dict", "nested_dict", "tiny_person"])
+    def test_profile_persona_preferences(self, setup, representation):
+        """Canonical preferences and legacy flat dictionaries retain all profile facets."""
+        preferences = {
+            "interests": ["pottery"],
+            "likes": ["fresh vegetables"],
+            "dislikes": ["loud music"],
+        }
+        if representation == "tiny_person":
+            agent = TinyPerson("Preference Profile")
+            agent.define("preferences", preferences)
+        elif representation == "nested_dict":
+            agent = {"preferences": preferences}
+        else:
+            agent = preferences
+
+        profiler = Profiler()
+        profiler.profile([agent], plot=False)
+        facets = profiler.analysis_results["persona_composition"]
+
+        assert facets["interests"]["count"].sum() == 1
+        assert facets["interests"]["agent_count"].sum() == 1
+        assert facets["likes_dislikes"]["likes"].sum() == 1
+        assert facets["likes_dislikes"]["dislikes"].sum() == 1
+
+    @pytest.fixture
+    def contrasting_preferences(self):
+        """Include repeated descriptions and a description with both preference signs."""
+        return [
+            {"preferences": {"likes": ["Fresh vegetables", "Jazz"],
+                             "dislikes": ["Stale vegetables", "Loud music"]}},
+            {"preferences": {"likes": ["Fresh vegetables"],
+                             "dislikes": ["Fresh vegetables", "Loud music"]}},
+        ]
+
+    @pytest.mark.core
+    def test_likes_dislikes_share_one_taxonomy(self, setup, monkeypatch, contrasting_preferences):
+        """Independent valid partitions cannot supply comparable signed category counts."""
+        calls = []
+
+        def normalize(elements, **kwargs):
+            labels = ("Food", "Music") if not calls else ("Meals", "Sound")
+            calls.append(list(elements))
+            result = Mock()
+            result.normalized_mapping.return_value = {
+                labels[0]: [item for item in elements if "vegetables" in item],
+                labels[1]: [item for item in elements if "vegetables" not in item],
+            }
+            return result
+
+        monkeypatch.setattr("tinytroupe.profiling.Normalizer", normalize)
+        profiler = Profiler(normalization_max_clusters=2)
+        profiler.profile(contrasting_preferences, plot=False)
+        assert calls == [["Fresh vegetables", "Jazz", "Stale vegetables", "Loud music"]]
+        frame = profiler.analysis_results["persona_composition"]["likes_dislikes"].set_index("category")
+        assert frame.loc["Food"].to_dict() == {
+            "likes": 2, "dislikes": 2, "net_score": 0, "total": 4,
+        }
+        assert frame.loc["Music"].to_dict() == {
+            "likes": 1, "dislikes": 2, "net_score": -1, "total": 3,
+        }
+
+    @pytest.mark.core
+    def test_likes_dislikes_use_real_shared_topics(self, setup, contrasting_preferences):
+        """Use a real semantic partition without fixing its choice of category labels."""
+        profiler = Profiler(normalization_max_clusters=2)
+        profiler.profile(contrasting_preferences, plot=False)
+        frame = profiler.analysis_results["persona_composition"]["likes_dislikes"]
+        assert len(frame) == 2
+        assert set(frame[["likes", "dislikes", "net_score", "total"]].itertuples(
+            index=False, name=None,
+        )) == {(2, 2, 0, 4), (1, 2, -1, 3)}
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("likes, dislikes, expected", [
+        (["Fresh vegetables"], [], (1, 0, 1, 1)),
+        ([], ["Stale vegetables"], (0, 1, -1, 1)),
+        ([], [], None),
+    ])
+    def test_likes_dislikes_preserve_one_sided_counts(self, setup, monkeypatch, likes, dislikes, expected):
+        """A missing sign is zero only when its source collection is actually empty."""
+        normalizer = Mock()
+        normalizer.return_value.normalized_mapping.return_value = {"Food": likes + dislikes}
+        monkeypatch.setattr("tinytroupe.profiling.Normalizer", normalizer)
+        profiler = Profiler()
+        profiler.profile([{"preferences": {"likes": likes, "dislikes": dislikes}}], plot=False)
+        frame = profiler.analysis_results["persona_composition"]["likes_dislikes"]
+        if expected is None:
+            assert frame.empty
+            normalizer.assert_not_called()
+        else:
+            normalizer.assert_called_once()
+            assert tuple(frame.iloc[0][["likes", "dislikes", "net_score", "total"]]) == expected
+
     def test_profiler_initialization(self):
         """Test that the profiler initializes correctly."""
         profiler = Profiler()
@@ -100,6 +195,52 @@ class TestProfiler:
         assert profiler.attributes_distributions == {}
         assert profiler.agents == []
         assert profiler.analysis_results == {}
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("as_person", [False, True])
+    def test_structured_persona_facets_reach_real_normalization(self, setup, as_person):
+        """Structured fields must survive extraction, real clustering and coverage counting."""
+        definition = {
+            "long_term_goals": ["Keep close contact with family."],
+            "health": {"mobility": "Uses a walking stick; takes short walks."},
+            "style": {"speech": "Speaks softly and pauses before answering."},
+            "behaviors": {"routines": {"weekday": "Reads at 6:30 a.m. before breakfast."}},
+            "relationships": [{"name": "Sam", "description": "A close friend."}],
+        }
+        if as_person:
+            agent = TinyPerson("Structured Profile")
+            agent.include_persona_definitions(definition)
+        else:
+            agent = definition
+        missing_style = {"personality": {"traits": ["Very ambitious"]}}
+        profiler = Profiler()
+        profiler.profile([agent, missing_style], plot=False)
+        facets = profiler.analysis_results["persona_composition"]
+        expected = {
+            "goals": "Keep close contact with family.",
+            "health": "mobility: Uses a walking stick; takes short walks.",
+            "communication_style": "speech: Speaks softly and pauses before answering.",
+            "routines": "weekday: Reads at 6:30 a.m. before breakfast.",
+            "relationship_roles": "friend",
+        }
+        for facet, original in expected.items():
+            frame = facets[facet]
+            assert frame["count"].sum() == 1
+            assert frame["agent_count"].sum() == 1
+            assert frame["agent_proportion"].iloc[0] == 0.5
+            assert original in [example for examples in frame["examples"] for example in examples]
+
+    @pytest.mark.core
+    def test_facet_descriptions_preserve_nested_values(self):
+        """Missing data is empty, while structured labels, false and zero remain evidence."""
+        assert Profiler._facet_descriptions(None) == []
+        assert Profiler._facet_descriptions({"empty": [], "unset": None}) == []
+        assert Profiler._facet_descriptions(
+            {"physical": {"pain": ["Mild", "Intermittent"], "smokes": False, "admissions": 0}}
+        ) == ["physical: pain: Mild", "physical: pain: Intermittent",
+              "physical: smokes: False", "physical: admissions: 0"]
+        with pytest.raises(TypeError, match="Unsupported"):
+            Profiler._facet_descriptions(object())
 
     def test_profiler_custom_attributes(self):
         """Test profiler initialization with custom attributes."""
@@ -196,6 +337,66 @@ class TestProfiler:
         assert "demographics" in advanced_profiler.analysis_results
         assert "correlations" in advanced_profiler.analysis_results
         # Note: persona_composition requires Normalizer and may not always be present
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("extra_age, included", [
+        (36, [28, 42, 36]),
+        ("35\u201344; exact age within the band is unspecified", [28, 42]),
+        ("35", [28, 42]),
+        (None, [28, 42]),
+        (True, [28, 42]),
+        (float("nan"), [28, 42]),
+        (float("inf"), [28, 42]),
+        (float("-inf"), [28, 42]),
+    ])
+    def test_age_plot_uses_numeric_analysis_snapshot(self, profiler, extra_age, included, tmp_path):
+        """Bands remain unspecified, and plotted observations match the reported mean."""
+        from contextlib import nullcontext
+        import matplotlib.pyplot as plt
+
+        agents = [{"age": 28}, {"age": 42}, {"age": extra_age}]
+        profiler.profile(agents, plot=False, advanced_analysis=False)
+        warning = pytest.warns(UserWarning, match="2/3.*finite numeric ages") if len(included) < 3 else nullcontext()
+        with warning:
+            demo = profiler._analyze_demographics()
+        profiler.analysis_results["demographics"] = demo
+        assert demo["age_values"] == included
+        assert demo["age_stats"]["mean"] == pytest.approx(np.mean(included))
+        assert demo["age_coverage"] == {"included": len(included), "total": 3}
+        assert agents[2]["age"] is extra_age
+
+        agents[0]["age"] = 99
+        with patch("matplotlib.pyplot.show"):
+            try:
+                frames = profiler._plot_demographics()
+                assert frames["age"]["age"].tolist() == included
+                assert plt.gcf().axes[0].get_title() == f"Age Distribution ({len(included)}/3 agents)"
+                assert profiler.plot_data["demographics_age"].equals(frames["age"])
+            finally:
+                plt.close(plt.gcf())
+        report = tmp_path / "age-report.txt"
+        profiler.export_analysis_report(str(report))
+        assert f"Numeric age coverage: {len(included)}/3 agents." in report.read_text(encoding="utf-8")
+
+    @pytest.mark.core
+    def test_age_plot_without_numeric_ages(self, profiler):
+        """An entirely unspecified cohort has neither an invented mean nor a histogram."""
+        import matplotlib.pyplot as plt
+
+        profiler.agents = [{"age": "35-44"}, {"age": None}]
+        with pytest.warns(UserWarning, match="0/2.*finite numeric ages"):
+            demo = profiler._analyze_demographics()
+        assert "age_stats" not in demo
+        profiler.analysis_results["demographics"] = demo
+        with patch("matplotlib.pyplot.show"):
+            try:
+                frames = profiler._plot_demographics()
+                axis = plt.gcf().axes[0]
+                assert frames["age"].empty
+                assert not axis.patches and not axis.lines
+                assert axis.texts[0].get_text() == "No finite numeric ages; no ages imputed."
+            finally:
+                plt.close(plt.gcf())
 
     def test_demographics_analysis(self, profiler, sample_agent_dicts):
         """Test demographic analysis functionality."""

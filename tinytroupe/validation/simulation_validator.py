@@ -39,7 +39,8 @@ class SimulationExperimentDataset(BaseModel):
         result_types: Map indicating whether each result is "aggregate" or "per_agent"
         data_types: Map indicating the data type for each result ("numeric", "categorical", "ordinal", "ranking", "count", "proportion", "binary")
         categorical_mappings: Internal mappings from categorical strings to ordinal values
-        ordinal_mappings: Internal mappings for ordinal data with explicit ordering
+        ordinal_mappings: Mappings from ordered category labels to numeric values
+        ordinal_info: Observed levels of numeric ordinal data, separate from category labels
         ranking_info: Information about ranking data (items being ranked, ranking direction)
         agent_names: Optional list of agent names (can be referenced by index in results)
         agent_justifications: List of justifications (with optional agent references)
@@ -53,6 +54,9 @@ class SimulationExperimentDataset(BaseModel):
     data_types: Dict[str, str] = Field(default_factory=dict, description="Map indicating data type: 'numeric', 'categorical', 'ordinal', 'ranking', 'count', 'proportion', 'binary'")
     categorical_mappings: Dict[str, Dict[str, int]] = Field(default_factory=dict, description="Internal mappings from categorical strings to ordinal values")
     ordinal_mappings: Dict[str, Dict[str, int]] = Field(default_factory=dict, description="Internal mappings for ordinal data with explicit ordering")
+    ordinal_info: Dict[str, Dict[str, Union[int, float, List[Union[int, float]]]]] = Field(
+        default_factory=dict, description="Observed numeric ordinal levels, not category mappings"
+    )
     ranking_info: Dict[str, Dict[str, Any]] = Field(default_factory=dict, description="Information about ranking data (items, direction, etc.)")
     agent_names: Optional[List[Optional[str]]] = Field(None, description="Optional list of agent names for reference (can contain None for unnamed agents)")
     agent_justifications: List[Union[str, Dict[str, Union[str, int]]]] = Field(
@@ -108,7 +112,8 @@ class SimulationExperimentDataset(BaseModel):
                 self._process_proportion_data_for_metric(metric_name, metric_data)
             elif data_type == "binary":
                 self._process_binary_data_for_metric(metric_name, metric_data)
-            # "numeric" requires no special processing
+            elif data_type != "numeric":
+                raise ValueError(f"Unsupported data type '{data_type}' for metric '{metric_name}'.")
     
     def _detect_data_type(self, data: Union[float, int, bool, str, List, None]) -> str:
         """Auto-detect the data type based on the data content."""
@@ -216,7 +221,7 @@ class SimulationExperimentDataset(BaseModel):
                 
                 # Convert to ordinal values
                 self.key_results[metric_name] = self._convert_to_ordinal(metric_data, ordinal_mapping)
-        else:
+        elif metric_name not in self.ordinal_mappings:
             # Numeric ordinal data - validate that values are reasonable
             self._validate_ordinal_numeric_data(metric_name, metric_data)
     
@@ -325,12 +330,7 @@ class SimulationExperimentDataset(BaseModel):
         
         if valid_data:
             unique_values = sorted(set(valid_data))
-            # Check if values are reasonable for ordinal data (consecutive or at least ordered)
-            if len(unique_values) < 2:
-                return  # Single value is fine
-            
-            # Store ordinal information
-            self.ordinal_mappings[metric_name] = {
+            self.ordinal_info[metric_name] = {
                 "min_value": min(unique_values),
                 "max_value": max(unique_values),
                 "unique_values": unique_values,
@@ -338,26 +338,23 @@ class SimulationExperimentDataset(BaseModel):
             }
     
     def _validate_ranking_data(self, metric_name: str, metric_data):
-        """Validate ranking data structure."""
+        """Validate positive whole-number ranks, including floats from nullable columns."""
         valid_data = self._get_valid_numeric_data(metric_data)
         
         if not valid_data:
             return
+
+        for value in valid_data:
+            is_whole_number = isinstance(value, int) or value.is_integer()
+            if not is_whole_number:
+                raise ValueError(f"Ranking data for metric '{metric_name}' must contain whole-number positions, found: {value}")
         
         unique_ranks = set(valid_data)
         min_rank = min(unique_ranks)
-        max_rank = max(unique_ranks)
         
         # Check for reasonable ranking structure
         if min_rank < 1:
             raise ValueError(f"Ranking data for metric '{metric_name}' should start from 1, found minimum: {min_rank}")
-        
-        # Check for gaps in ranking (warning, not error)
-        expected_ranks = set(range(min_rank, max_rank + 1))
-        missing_ranks = expected_ranks - unique_ranks
-        if missing_ranks:
-            # This is often okay in ranking data (tied ranks, incomplete rankings)
-            pass
     
     def _get_valid_numeric_data(self, data) -> List[Union[int, float]]:
         """Get valid numeric data from a metric, handling both single values and lists."""
@@ -611,25 +608,10 @@ class SimulationExperimentDataset(BaseModel):
         
         elif data_type == "ordinal":
             if metric_name in self.ordinal_mappings:
-                mapping = self.ordinal_mappings[metric_name]
-                if isinstance(mapping, dict):
-                    # Check if this is a string-to-number mapping (categorical ordinal)
-                    # vs info dict (numeric ordinal)
-                    if "min_value" in mapping or "max_value" in mapping:
-                        # Numeric ordinal info
-                        info["ordinal_info"] = mapping.copy()
-                    elif all(isinstance(k, str) for k in mapping.keys()) and all(isinstance(v, int) for v in mapping.values()):
-                        # String-based ordinal - safely sort by values
-                        try:
-                            info["ordinal_categories"] = [cat for cat, _ in sorted(mapping.items(), key=lambda x: x[1])]
-                            info["ordinal_mapping"] = mapping.copy()
-                        except TypeError:
-                            # Fallback if sorting fails
-                            info["ordinal_categories"] = list(mapping.keys())
-                            info["ordinal_mapping"] = mapping.copy()
-                    else:
-                        # Unknown ordinal format, treat as info
-                        info["ordinal_info"] = mapping.copy()
+                info["ordinal_categories"] = self.get_categorical_values(metric_name)
+                info["ordinal_mapping"] = self.ordinal_mappings[metric_name].copy()
+            elif metric_name in self.ordinal_info:
+                info["ordinal_info"] = self.ordinal_info[metric_name].copy()
         
         elif data_type == "ranking" and metric_name in self.ranking_info:
             info["ranking_info"] = self.ranking_info[metric_name].copy()
@@ -1302,7 +1284,8 @@ class SimulationExperimentEmpiricalValidator:
                                    ordinal_ranking_options: Optional[List[str]] = None,
                                    dataset_name: Optional[str] = None,
                                    dataset_description: Optional[str] = None,
-                                   encoding: str = "utf-8") -> 'SimulationExperimentDataset':
+                                   encoding: str = "utf-8",
+                                   data_types: Optional[Dict[str, str]] = None) -> 'SimulationExperimentDataset':
         """
         Read empirical data from a CSV file and convert it to a SimulationExperimentDataset.
         
@@ -1323,6 +1306,8 @@ class SimulationExperimentEmpiricalValidator:
             dataset_name: Optional name for the dataset
             dataset_description: Optional description of the dataset
             encoding: File encoding (default: utf-8)
+            data_types: Optional declared types keyed by result column, for example
+                {"Vote": "ordinal"}. These take precedence over inference from observed values.
             
         Returns:
             SimulationExperimentDataset object populated with the CSV data
@@ -1361,7 +1346,8 @@ class SimulationExperimentEmpiricalValidator:
             ordinal_ranking_separator=ordinal_ranking_separator,
             ordinal_ranking_options=ordinal_ranking_options,
             dataset_name=dataset_name or f"Empirical_Data_{file_path.stem}",
-            dataset_description=dataset_description or f"Empirical data loaded from {file_path.name}"
+            dataset_description=dataset_description or f"Empirical data loaded from {file_path.name}",
+            data_types=data_types,
         )
     
     @classmethod
@@ -1377,7 +1363,8 @@ class SimulationExperimentEmpiricalValidator:
                                          ordinal_ranking_separator: str = "-",
                                          ordinal_ranking_options: Optional[List[str]] = None,
                                          dataset_name: Optional[str] = None,
-                                         dataset_description: Optional[str] = None) -> 'SimulationExperimentDataset':
+                                         dataset_description: Optional[str] = None,
+                                         data_types: Optional[Dict[str, str]] = None) -> 'SimulationExperimentDataset':
         """
         Read empirical data from a pandas DataFrame and convert it to a SimulationExperimentDataset.
         
@@ -1400,6 +1387,8 @@ class SimulationExperimentEmpiricalValidator:
             ordinal_ranking_options: List of options being ranked (if None, auto-detected from data)
             dataset_name: Optional name for the dataset
             dataset_description: Optional description of the dataset
+            data_types: Optional declared types keyed by result column, for example
+                {"Vote": "ordinal"}. These take precedence over inference from observed values.
             
         Returns:
             SimulationExperimentDataset object populated with the DataFrame data
@@ -1428,7 +1417,8 @@ class SimulationExperimentEmpiricalValidator:
             ordinal_ranking_separator=ordinal_ranking_separator,
             ordinal_ranking_options=ordinal_ranking_options,
             dataset_name=dataset_name or "Empirical_Data_from_DataFrame",
-            dataset_description=dataset_description or "Empirical data loaded from pandas DataFrame"
+            dataset_description=dataset_description or "Empirical data loaded from pandas DataFrame",
+            data_types=data_types,
         )
     
     @classmethod
@@ -1444,7 +1434,8 @@ class SimulationExperimentEmpiricalValidator:
                                              ordinal_ranking_separator: str,
                                              ordinal_ranking_options: Optional[List[str]],
                                              dataset_name: str,
-                                             dataset_description: str) -> 'SimulationExperimentDataset':
+                                             dataset_description: str,
+                                             data_types: Optional[Dict[str, str]] = None) -> 'SimulationExperimentDataset':
         """
         Common processing method for both CSV and DataFrame inputs.
         
@@ -1474,7 +1465,15 @@ class SimulationExperimentEmpiricalValidator:
             raise ValueError(f"Unsupported experimental_data_type: {experimental_data_type}. "
                            f"Supported types: 'single_value_per_agent', 'ranking_per_agent', 'ordinal_ranking_per_agent'")
         
-        # Process data types after all data is loaded
+        if data_types is not None:
+            if not isinstance(data_types, dict):
+                raise TypeError("data_types must map result names to declared data types.")
+            dataset.data_types = {**dataset.data_types, **data_types}
+            unknown_metrics = dataset.data_types.keys() - dataset.key_results.keys()
+            if unknown_metrics:
+                raise ValueError(f"Unknown metrics in data_types: {sorted(unknown_metrics)}")
+
+        # Apply declared types before inference and type-specific conversion.
         dataset._process_data_types()
         
         return dataset

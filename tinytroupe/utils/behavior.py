@@ -70,3 +70,16 @@ def next_action_jaccard_similarity(agent, proposed_next_action):
     
     # Single action case
     return _compute_single_action_jaccard_similarity(current_action, proposed_next_action)
+
+
+def action_sequence_jaccard_similarities(agent, actions):
+    """Measure consecutive proposed actions without first committing any of them."""
+    previous = agent.last_remembered_action()
+    similarities = []
+    for action in actions:
+        similarities.append(
+            0.0 if previous is None
+            else _compute_single_action_jaccard_similarity(previous, action)
+        )
+        previous = action
+    return similarities

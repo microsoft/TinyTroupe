@@ -49,6 +49,12 @@ class AzureClient(OpenAIClient):
         logger.debug(&#34;Initializing AzureClient&#34;)
         super().__init__(cache_api_calls, cache_file_name)
 
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        if model == config_manager.get(&#34;model&#34;):
+            return config_manager.get(&#34;azure_chat_deployment&#34;) or model
+        return model
+
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):
         &#34;&#34;&#34;
@@ -66,7 +72,7 @@ class AzureClient(OpenAIClient):
                 pool=5.0              # Pool timeout (fixed at 5s)
             )
         )
-        
+
         if os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
             logger.info(&#34;Using Azure OpenAI Service API with key...&#34;)
             self.client = AzureOpenAI(
@@ -121,6 +127,12 @@ class AzureClient(OpenAIClient):
         logger.debug(&#34;Initializing AzureClient&#34;)
         super().__init__(cache_api_calls, cache_file_name)
 
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        if model == config_manager.get(&#34;model&#34;):
+            return config_manager.get(&#34;azure_chat_deployment&#34;) or model
+        return model
+
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):
         &#34;&#34;&#34;
@@ -138,7 +150,7 @@ class AzureClient(OpenAIClient):
                 pool=5.0              # Pool timeout (fixed at 5s)
             )
         )
-        
+
         if os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
             logger.info(&#34;Using Azure OpenAI Service API with key...&#34;)
             self.client = AzureOpenAI(
@@ -167,6 +179,7 @@ class AzureClient(OpenAIClient):
 <h3>Ancestors</h3>
 <ul class="hlist">
 <li><a title="tinytroupe.clients.openai_client.OpenAIClient" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient">OpenAIClient</a></li>
+<li><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></li>
 </ul>
 <h3>Inherited members</h3>
 <ul class="hlist">
@@ -174,10 +187,11 @@ class AzureClient(OpenAIClient):
 <ul class="hlist">
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats">get_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_embedding" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.get_embedding">get_embedding</a></code></li>
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats">reset_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.send_message" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.send_message">send_message</a></code></li>
-<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.set_api_cache" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.set_api_cache">set_api_cache</a></code></li>
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.set_api_cache" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache">set_api_cache</a></code></li>
 </ul>
 </li>
 </ul>

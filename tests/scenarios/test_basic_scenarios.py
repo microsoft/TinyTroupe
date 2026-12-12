@@ -30,6 +30,7 @@ from testing_utils import *
 class TestBasicScenarios:
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_basic_scenario_1(self):
         control.reset()
 

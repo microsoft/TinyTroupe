@@ -32,11 +32,10 @@ import tinytroupe.utils as utils
 from tinytroupe.agent import logger
 from llama_index.core import  VectorStoreIndex, SimpleDirectoryReader, Document, StorageContext, load_index_from_storage
 from llama_index.core.vector_stores import SimpleVectorStore
-from llama_index.readers.web import SimpleWebPageReader
-import json
+from tinytroupe.utils.web import fetch_web_page
 import tempfile
 import os
-import shutil
+from pathlib import Path
 
 
 #######################################################################################################################
@@ -53,13 +52,13 @@ class GroundingConnector(JsonSerializableRegistry):
 
     def __init__(self, name:str) -&gt; None:
         self.name = name
-    
+
     def retrieve_relevant(self, relevance_target:str, source:str, top_k=20) -&gt; list:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def retrieve_by_name(self, name:str) -&gt; str:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def list_sources(self) -&gt; list:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
 
@@ -74,7 +73,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     &#34;&#34;&#34;
 
     serializable_attributes = [&#34;documents&#34;, &#34;index&#34;]
-    
+
     # needs custom deserialization to handle Pydantic models (Document is a Pydantic model)
     custom_deserializers = {&#34;documents&#34;: lambda docs_json: [Document.from_json(doc_json) for doc_json in docs_json],
                             &#34;index&#34;: lambda index_json: BaseSemanticGroundingConnector._deserialize_index(index_json)}
@@ -85,22 +84,23 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     def __init__(self, name:str=&#34;Semantic Grounding&#34;) -&gt; None:
         super().__init__(name)
 
-        self.documents = None 
+        self.documents = None
         self.name_to_document = None
         self.index = None
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
         It is convenient to separate some of the initialization processes to make deserialize easier.
         &#34;&#34;&#34;
-        self.index = None
+        if not hasattr(self, &#34;index&#34;):
+            self.index = None
 
         if not hasattr(self, &#39;documents&#39;) or self.documents is None:
             self.documents = []
-        
+
         if not hasattr(self, &#39;name_to_document&#39;) or self.name_to_document is None:
             self.name_to_document = {}
 
@@ -108,13 +108,13 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 for document in self.documents:
                     # if the document has a semantic memory ID, we use it as the identifier
                     name = document.metadata.get(&#34;semantic_memory_id&#34;, document.id_)
-                    
+
                     # self.name_to_document[name] contains a list, since each source file could be split into multiple pages
                     if name in self.name_to_document:
                         self.name_to_document[name].append(document)
                     else:
                         self.name_to_document[name] = [document]
-        
+
         # Rebuild index from documents if it&#39;s None or invalid
         if self.index is None and self.documents:
             logger.warning(&#34;No index found. Rebuilding index from documents.&#34;)
@@ -126,20 +126,20 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             )
 
         # TODO remove?
-        #self.add_documents(self.documents)        
+        #self.add_documents(self.documents)
 
     @staticmethod
     def _serialize_index(index):
         &#34;&#34;&#34;Helper function to serialize index with proper storage context&#34;&#34;&#34;
         if index is None:
             return None
-        
+
         try:
             # Create a temporary directory to store the index
             with tempfile.TemporaryDirectory() as temp_dir:
                 # Persist the index to the temporary directory
                 index.storage_context.persist(persist_dir=temp_dir)
-                
+
                 # Read all the persisted files and store them in a dictionary
                 persisted_data = {}
                 for filename in os.listdir(temp_dir):
@@ -147,7 +147,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     if os.path.isfile(filepath):
                         with open(filepath, &#39;r&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
                             persisted_data[filename] = f.read()
-                
+
                 return persisted_data
         except Exception as e:
             logger.warning(f&#34;Failed to serialize index: {e}&#34;)
@@ -158,7 +158,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         &#34;&#34;&#34;Helper function to deserialize index with proper error handling&#34;&#34;&#34;
         if not index_data:
             return None
-        
+
         try:
             # Create a temporary directory to restore the index
             with tempfile.TemporaryDirectory() as temp_dir:
@@ -167,18 +167,18 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     filepath = os.path.join(temp_dir, filename)
                     with open(filepath, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
                         f.write(content)
-                
+
                 # Load the index from the temporary directory
                 storage_context = StorageContext.from_defaults(persist_dir=temp_dir)
                 index = load_index_from_storage(storage_context)
-                
+
                 return index
         except Exception as e:
             # If deserialization fails, return None
             # The index will be rebuilt from documents in _post_init
             logger.warning(f&#34;Failed to deserialize index: {e}. Index will be rebuilt.&#34;)
             return None
-    
+
     def retrieve_relevant(self, relevance_target:str, top_k=20) -&gt; list:
         &#34;&#34;&#34;
         Retrieves all values from memory that are relevant to a given target.
@@ -186,7 +186,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         # Handle empty or None query
         if not relevance_target or not relevance_target.strip():
             return []
-            
+
         if self.index is not None:
             retriever = self.index.as_retriever(similarity_top_k=top_k)
             nodes = retriever.retrieve(relevance_target)
@@ -203,7 +203,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             logger.debug(f&#34;Content retrieved: {content[:200]}&#34;)
 
         return retrieved
-    
+
     def retrieve_by_name(self, name:str) -&gt; list:
         &#34;&#34;&#34;
         Retrieves a content source by its name.
@@ -218,10 +218,10 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     content += f&#34;PAGE: {i}\n&#34;
                     content += &#34;CONTENT: \n&#34; + doc.text[:10000] # TODO a more intelligent way to limit the content
                     results.append(content)
-                    
+
         return results
-        
-        
+
+
     def list_sources(self) -&gt; list:
         &#34;&#34;&#34;
         Lists the names of the available content sources.
@@ -230,7 +230,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             return list(self.name_to_document.keys())
         else:
             return []
-    
+
     def add_document(self, document) -&gt; None:
         &#34;&#34;&#34;
         Indexes a document for semantic retrieval.
@@ -245,13 +245,17 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         &#34;&#34;&#34;
         # index documents by name
         if len(new_documents) &gt; 0:
-            
-            # process documents individually too
+            # process documents individually
             for document in new_documents:
                 logger.debug(f&#34;Adding document {document} to index, text is: {document.text}&#34;)
 
-                # out of an abundance of caution, we sanitize the text
-                document.text = utils.sanitize_raw_string(document.text)
+                # Out of an abundance of caution, we sanitize the text.
+                # We create a new Document instead of mutating document.text directly,
+                # because Document is a Pydantic model and direct assignment may raise
+                # a ValidationError depending on the Pydantic/llama-index version.
+                sanitized_text = utils.sanitize_raw_string(document.text)
+                if sanitized_text != document.text:
+                    document = self.clone_document_with_new_text(document, sanitized_text)
 
                 logger.debug(f&#34;Document text after sanitization: {document.text}&#34;)
 
@@ -261,11 +265,11 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 if document.metadata.get(&#34;semantic_memory_id&#34;) is not None:
                     # if the document has a semantic memory ID, we use it as the identifier
                     name = document.metadata[&#34;semantic_memory_id&#34;]
-                    
+
                     # Ensure name_to_document is initialized
                     if not hasattr(self, &#39;name_to_document&#39;) or self.name_to_document is None:
                         self.name_to_document = {}
-                    
+
                     # self.name_to_document[name] contains a list, since each source file could be split into multiple pages
                     if name in self.name_to_document:
                         self.name_to_document[name].append(document)
@@ -278,15 +282,37 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 # Create storage context with vector store
                 vector_store = SimpleVectorStore()
                 storage_context = StorageContext.from_defaults(vector_store=vector_store)
-                
+
                 self.index = VectorStoreIndex.from_documents(
-                    self.documents, 
+                    self.documents,
                     storage_context=storage_context,
                     store_nodes_override=True  # This ensures nodes (with text) are stored
                 )
             else:
                 self.index.refresh_ref_docs(self.documents)
-    
+
+
+    def clone_document_with_new_text(self, original_doc: Document, new_text: str) -&gt; Document:
+        &#34;&#34;&#34;
+        Clones the specified document, replacing the text with the new text.
+        Here, &#34;document&#34; refer to the llama-index&#39;s data structure that stores a unit of content.
+        &#34;&#34;&#34;
+        new_doc = Document(
+            text=new_text,
+            id_=original_doc.id_,
+            metadata=original_doc.metadata,
+            embedding=original_doc.embedding,
+            excluded_llm_metadata_keys=original_doc.excluded_llm_metadata_keys,
+            excluded_embed_metadata_keys=original_doc.excluded_embed_metadata_keys,
+            metadata_seperator=original_doc.metadata_seperator,
+            metadata_template=original_doc.metadata_template,
+            text_template=original_doc.text_template,
+            relationships=original_doc.relationships,
+            start_char_idx=original_doc.start_char_idx,
+            end_char_idx=original_doc.end_char_idx,
+        )
+        return new_doc
+
     @staticmethod
     def _set_internal_id_to_documents(documents:list, external_attribute_name:str =&#34;file_name&#34;) -&gt; None:
         &#34;&#34;&#34;
@@ -299,7 +325,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             doc.metadata[&#34;semantic_memory_id&#34;] = doc.metadata.get(external_attribute_name, doc.id_)
 
         return documents
-    
+
 
 @utils.post_init
 class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
@@ -312,7 +338,7 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
         self.folders_paths = folders_paths
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
@@ -343,40 +369,48 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 
     def add_folder(self, folder_path:str) -&gt; None:
         &#34;&#34;&#34;
-        Adds a path to a folder with files used for grounding.
+        Indexes visible files directly inside a folder, including under hidden ancestors.
         &#34;&#34;&#34;
 
         if folder_path not in self.loaded_folders_paths:
-            self._mark_folder_as_loaded(folder_path)
+            # Filter relative to the requested folder, not hidden ancestors such as .copilot.
+            input_files = [
+                str(path) for path in sorted(Path(folder_path).iterdir())
+                if path.is_file() and not path.name.startswith(&#34;.&#34;)
+            ]
+            if not input_files:
+                raise ValueError(f&#34;No files found in {folder_path}.&#34;)
 
             # for PDF files, please note that the document will be split into pages: https://github.com/run-llama/llama_index/issues/15903
-            new_files = SimpleDirectoryReader(folder_path).load_data()
+            new_files = SimpleDirectoryReader(input_files=input_files).load_data()
             BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)
 
             self.add_documents(new_files)
-    
+            self._mark_folder_as_loaded(folder_path)
+
     def add_file_path(self, file_path:str) -&gt; None:
         &#34;&#34;&#34;
         Adds a path to a file used for grounding.
         &#34;&#34;&#34;
         # a trick to make SimpleDirectoryReader work with a single file
         new_files = SimpleDirectoryReader(input_files=[file_path]).load_data()
-        
+
         logger.debug(f&#34;Adding the following file to grounding index: {new_files}&#34;)
         BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)
-    
+
     def _mark_folder_as_loaded(self, folder_path:str) -&gt; None:
         if folder_path not in self.loaded_folders_paths:
             self.loaded_folders_paths.append(folder_path)
-        
+
         if folder_path not in self.folders_paths:
             self.folders_paths.append(folder_path)
-    
-    
-    
+
+
+
 
 @utils.post_init
 class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
+    &#34;&#34;&#34;Ground agents in webpages permitted by the application&#39;s WebGrounding policy.&#34;&#34;&#34;
 
     serializable_attributes = [&#34;web_urls&#34;]
 
@@ -386,7 +420,7 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
         self.web_urls = web_urls
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         self.loaded_web_urls = []
 
@@ -395,20 +429,24 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 
         # load web urls
         self.add_web_urls(self.web_urls)
-    
+
     def add_web_urls(self, web_urls:list) -&gt; None:
-        &#34;&#34;&#34; 
+        &#34;&#34;&#34;
         Adds the data retrieved from the specified URLs to grounding.
         &#34;&#34;&#34;
         filtered_web_urls = [url for url in web_urls if url not in self.loaded_web_urls]
-        for url in filtered_web_urls:
-            self._mark_web_url_as_loaded(url)
-
         if len(filtered_web_urls) &gt; 0:
-            new_documents = SimpleWebPageReader(html_to_text=True).load_data(filtered_web_urls)
+            import html2text
+
+            new_documents = [
+                Document(text=html2text.html2text(fetch_web_page(url)), id_=url, metadata={&#34;url&#34;: url})
+                for url in filtered_web_urls
+            ]
             BaseSemanticGroundingConnector._set_internal_id_to_documents(new_documents, &#34;url&#34;)
             self.add_documents(new_documents)
-    
+            for url in filtered_web_urls:
+                self._mark_web_url_as_loaded(url)
+
     def add_web_url(self, web_url:str) -&gt; None:
         &#34;&#34;&#34;
         Adds the data retrieved from the specified URL to grounding.
@@ -416,11 +454,11 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
         # we do it like this because the add_web_urls could run scrapes in parallel, so it is better
         # to implement this one in terms of the other
         self.add_web_urls([web_url])
-    
+
     def _mark_web_url_as_loaded(self, web_url:str) -&gt; None:
         if web_url not in self.loaded_web_urls:
             self.loaded_web_urls.append(web_url)
-        
+
         if web_url not in self.web_urls:
             self.web_urls.append(web_url)</code></pre>
 </details>
@@ -457,7 +495,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     &#34;&#34;&#34;
 
     serializable_attributes = [&#34;documents&#34;, &#34;index&#34;]
-    
+
     # needs custom deserialization to handle Pydantic models (Document is a Pydantic model)
     custom_deserializers = {&#34;documents&#34;: lambda docs_json: [Document.from_json(doc_json) for doc_json in docs_json],
                             &#34;index&#34;: lambda index_json: BaseSemanticGroundingConnector._deserialize_index(index_json)}
@@ -468,22 +506,23 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     def __init__(self, name:str=&#34;Semantic Grounding&#34;) -&gt; None:
         super().__init__(name)
 
-        self.documents = None 
+        self.documents = None
         self.name_to_document = None
         self.index = None
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
         It is convenient to separate some of the initialization processes to make deserialize easier.
         &#34;&#34;&#34;
-        self.index = None
+        if not hasattr(self, &#34;index&#34;):
+            self.index = None
 
         if not hasattr(self, &#39;documents&#39;) or self.documents is None:
             self.documents = []
-        
+
         if not hasattr(self, &#39;name_to_document&#39;) or self.name_to_document is None:
             self.name_to_document = {}
 
@@ -491,13 +530,13 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 for document in self.documents:
                     # if the document has a semantic memory ID, we use it as the identifier
                     name = document.metadata.get(&#34;semantic_memory_id&#34;, document.id_)
-                    
+
                     # self.name_to_document[name] contains a list, since each source file could be split into multiple pages
                     if name in self.name_to_document:
                         self.name_to_document[name].append(document)
                     else:
                         self.name_to_document[name] = [document]
-        
+
         # Rebuild index from documents if it&#39;s None or invalid
         if self.index is None and self.documents:
             logger.warning(&#34;No index found. Rebuilding index from documents.&#34;)
@@ -509,20 +548,20 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             )
 
         # TODO remove?
-        #self.add_documents(self.documents)        
+        #self.add_documents(self.documents)
 
     @staticmethod
     def _serialize_index(index):
         &#34;&#34;&#34;Helper function to serialize index with proper storage context&#34;&#34;&#34;
         if index is None:
             return None
-        
+
         try:
             # Create a temporary directory to store the index
             with tempfile.TemporaryDirectory() as temp_dir:
                 # Persist the index to the temporary directory
                 index.storage_context.persist(persist_dir=temp_dir)
-                
+
                 # Read all the persisted files and store them in a dictionary
                 persisted_data = {}
                 for filename in os.listdir(temp_dir):
@@ -530,7 +569,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     if os.path.isfile(filepath):
                         with open(filepath, &#39;r&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
                             persisted_data[filename] = f.read()
-                
+
                 return persisted_data
         except Exception as e:
             logger.warning(f&#34;Failed to serialize index: {e}&#34;)
@@ -541,7 +580,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         &#34;&#34;&#34;Helper function to deserialize index with proper error handling&#34;&#34;&#34;
         if not index_data:
             return None
-        
+
         try:
             # Create a temporary directory to restore the index
             with tempfile.TemporaryDirectory() as temp_dir:
@@ -550,18 +589,18 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     filepath = os.path.join(temp_dir, filename)
                     with open(filepath, &#39;w&#39;, encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;) as f:
                         f.write(content)
-                
+
                 # Load the index from the temporary directory
                 storage_context = StorageContext.from_defaults(persist_dir=temp_dir)
                 index = load_index_from_storage(storage_context)
-                
+
                 return index
         except Exception as e:
             # If deserialization fails, return None
             # The index will be rebuilt from documents in _post_init
             logger.warning(f&#34;Failed to deserialize index: {e}. Index will be rebuilt.&#34;)
             return None
-    
+
     def retrieve_relevant(self, relevance_target:str, top_k=20) -&gt; list:
         &#34;&#34;&#34;
         Retrieves all values from memory that are relevant to a given target.
@@ -569,7 +608,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         # Handle empty or None query
         if not relevance_target or not relevance_target.strip():
             return []
-            
+
         if self.index is not None:
             retriever = self.index.as_retriever(similarity_top_k=top_k)
             nodes = retriever.retrieve(relevance_target)
@@ -586,7 +625,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             logger.debug(f&#34;Content retrieved: {content[:200]}&#34;)
 
         return retrieved
-    
+
     def retrieve_by_name(self, name:str) -&gt; list:
         &#34;&#34;&#34;
         Retrieves a content source by its name.
@@ -601,10 +640,10 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                     content += f&#34;PAGE: {i}\n&#34;
                     content += &#34;CONTENT: \n&#34; + doc.text[:10000] # TODO a more intelligent way to limit the content
                     results.append(content)
-                    
+
         return results
-        
-        
+
+
     def list_sources(self) -&gt; list:
         &#34;&#34;&#34;
         Lists the names of the available content sources.
@@ -613,7 +652,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             return list(self.name_to_document.keys())
         else:
             return []
-    
+
     def add_document(self, document) -&gt; None:
         &#34;&#34;&#34;
         Indexes a document for semantic retrieval.
@@ -628,13 +667,17 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         &#34;&#34;&#34;
         # index documents by name
         if len(new_documents) &gt; 0:
-            
-            # process documents individually too
+            # process documents individually
             for document in new_documents:
                 logger.debug(f&#34;Adding document {document} to index, text is: {document.text}&#34;)
 
-                # out of an abundance of caution, we sanitize the text
-                document.text = utils.sanitize_raw_string(document.text)
+                # Out of an abundance of caution, we sanitize the text.
+                # We create a new Document instead of mutating document.text directly,
+                # because Document is a Pydantic model and direct assignment may raise
+                # a ValidationError depending on the Pydantic/llama-index version.
+                sanitized_text = utils.sanitize_raw_string(document.text)
+                if sanitized_text != document.text:
+                    document = self.clone_document_with_new_text(document, sanitized_text)
 
                 logger.debug(f&#34;Document text after sanitization: {document.text}&#34;)
 
@@ -644,11 +687,11 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 if document.metadata.get(&#34;semantic_memory_id&#34;) is not None:
                     # if the document has a semantic memory ID, we use it as the identifier
                     name = document.metadata[&#34;semantic_memory_id&#34;]
-                    
+
                     # Ensure name_to_document is initialized
                     if not hasattr(self, &#39;name_to_document&#39;) or self.name_to_document is None:
                         self.name_to_document = {}
-                    
+
                     # self.name_to_document[name] contains a list, since each source file could be split into multiple pages
                     if name in self.name_to_document:
                         self.name_to_document[name].append(document)
@@ -661,15 +704,37 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 # Create storage context with vector store
                 vector_store = SimpleVectorStore()
                 storage_context = StorageContext.from_defaults(vector_store=vector_store)
-                
+
                 self.index = VectorStoreIndex.from_documents(
-                    self.documents, 
+                    self.documents,
                     storage_context=storage_context,
                     store_nodes_override=True  # This ensures nodes (with text) are stored
                 )
             else:
                 self.index.refresh_ref_docs(self.documents)
-    
+
+
+    def clone_document_with_new_text(self, original_doc: Document, new_text: str) -&gt; Document:
+        &#34;&#34;&#34;
+        Clones the specified document, replacing the text with the new text.
+        Here, &#34;document&#34; refer to the llama-index&#39;s data structure that stores a unit of content.
+        &#34;&#34;&#34;
+        new_doc = Document(
+            text=new_text,
+            id_=original_doc.id_,
+            metadata=original_doc.metadata,
+            embedding=original_doc.embedding,
+            excluded_llm_metadata_keys=original_doc.excluded_llm_metadata_keys,
+            excluded_embed_metadata_keys=original_doc.excluded_embed_metadata_keys,
+            metadata_seperator=original_doc.metadata_seperator,
+            metadata_template=original_doc.metadata_template,
+            text_template=original_doc.text_template,
+            relationships=original_doc.relationships,
+            start_char_idx=original_doc.start_char_idx,
+            end_char_idx=original_doc.end_char_idx,
+        )
+        return new_doc
+
     @staticmethod
     def _set_internal_id_to_documents(documents:list, external_attribute_name:str =&#34;file_name&#34;) -&gt; None:
         &#34;&#34;&#34;
@@ -744,13 +809,17 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     &#34;&#34;&#34;
     # index documents by name
     if len(new_documents) &gt; 0:
-        
-        # process documents individually too
+        # process documents individually
         for document in new_documents:
             logger.debug(f&#34;Adding document {document} to index, text is: {document.text}&#34;)
 
-            # out of an abundance of caution, we sanitize the text
-            document.text = utils.sanitize_raw_string(document.text)
+            # Out of an abundance of caution, we sanitize the text.
+            # We create a new Document instead of mutating document.text directly,
+            # because Document is a Pydantic model and direct assignment may raise
+            # a ValidationError depending on the Pydantic/llama-index version.
+            sanitized_text = utils.sanitize_raw_string(document.text)
+            if sanitized_text != document.text:
+                document = self.clone_document_with_new_text(document, sanitized_text)
 
             logger.debug(f&#34;Document text after sanitization: {document.text}&#34;)
 
@@ -760,11 +829,11 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             if document.metadata.get(&#34;semantic_memory_id&#34;) is not None:
                 # if the document has a semantic memory ID, we use it as the identifier
                 name = document.metadata[&#34;semantic_memory_id&#34;]
-                
+
                 # Ensure name_to_document is initialized
                 if not hasattr(self, &#39;name_to_document&#39;) or self.name_to_document is None:
                     self.name_to_document = {}
-                
+
                 # self.name_to_document[name] contains a list, since each source file could be split into multiple pages
                 if name in self.name_to_document:
                     self.name_to_document[name].append(document)
@@ -777,14 +846,46 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             # Create storage context with vector store
             vector_store = SimpleVectorStore()
             storage_context = StorageContext.from_defaults(vector_store=vector_store)
-            
+
             self.index = VectorStoreIndex.from_documents(
-                self.documents, 
+                self.documents,
                 storage_context=storage_context,
                 store_nodes_override=True  # This ensures nodes (with text) are stored
             )
         else:
             self.index.refresh_ref_docs(self.documents)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text"><code class="name flex">
+<span>def <span class="ident">clone_document_with_new_text</span></span>(<span>self, original_doc: llama_index.core.schema.Document, new_text: str) ‑> llama_index.core.schema.Document</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Clones the specified document, replacing the text with the new text.
+Here, "document" refer to the llama-index's data structure that stores a unit of content.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def clone_document_with_new_text(self, original_doc: Document, new_text: str) -&gt; Document:
+    &#34;&#34;&#34;
+    Clones the specified document, replacing the text with the new text.
+    Here, &#34;document&#34; refer to the llama-index&#39;s data structure that stores a unit of content.
+    &#34;&#34;&#34;
+    new_doc = Document(
+        text=new_text,
+        id_=original_doc.id_,
+        metadata=original_doc.metadata,
+        embedding=original_doc.embedding,
+        excluded_llm_metadata_keys=original_doc.excluded_llm_metadata_keys,
+        excluded_embed_metadata_keys=original_doc.excluded_embed_metadata_keys,
+        metadata_seperator=original_doc.metadata_seperator,
+        metadata_template=original_doc.metadata_template,
+        text_template=original_doc.text_template,
+        relationships=original_doc.relationships,
+        start_char_idx=original_doc.start_char_idx,
+        end_char_idx=original_doc.end_char_idx,
+    )
+    return new_doc    </code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources"><code class="name flex">
@@ -829,7 +930,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 content += f&#34;PAGE: {i}\n&#34;
                 content += &#34;CONTENT: \n&#34; + doc.text[:10000] # TODO a more intelligent way to limit the content
                 results.append(content)
-                
+
     return results</code></pre>
 </details>
 </dd>
@@ -849,7 +950,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     # Handle empty or None query
     if not relevance_target or not relevance_target.strip():
         return []
-        
+
     if self.index is not None:
         retriever = self.index.as_retriever(similarity_top_k=top_k)
         nodes = retriever.retrieve(relevance_target)
@@ -900,13 +1001,13 @@ its knowledge in external sources, such as files, web pages, databases, etc.</p>
 
     def __init__(self, name:str) -&gt; None:
         self.name = name
-    
+
     def retrieve_relevant(self, relevance_target:str, source:str, top_k=20) -&gt; list:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def retrieve_by_name(self, name:str) -&gt; str:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)
-    
+
     def list_sources(self) -&gt; list:
         raise NotImplementedError(&#34;Subclasses must implement this method.&#34;)</code></pre>
 </details>
@@ -1001,7 +1102,7 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
         self.folders_paths = folders_paths
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         &#34;&#34;&#34;
         This will run after __init__, since the class has the @post_init decorator.
@@ -1032,32 +1133,39 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 
     def add_folder(self, folder_path:str) -&gt; None:
         &#34;&#34;&#34;
-        Adds a path to a folder with files used for grounding.
+        Indexes visible files directly inside a folder, including under hidden ancestors.
         &#34;&#34;&#34;
 
         if folder_path not in self.loaded_folders_paths:
-            self._mark_folder_as_loaded(folder_path)
+            # Filter relative to the requested folder, not hidden ancestors such as .copilot.
+            input_files = [
+                str(path) for path in sorted(Path(folder_path).iterdir())
+                if path.is_file() and not path.name.startswith(&#34;.&#34;)
+            ]
+            if not input_files:
+                raise ValueError(f&#34;No files found in {folder_path}.&#34;)
 
             # for PDF files, please note that the document will be split into pages: https://github.com/run-llama/llama_index/issues/15903
-            new_files = SimpleDirectoryReader(folder_path).load_data()
+            new_files = SimpleDirectoryReader(input_files=input_files).load_data()
             BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)
 
             self.add_documents(new_files)
-    
+            self._mark_folder_as_loaded(folder_path)
+
     def add_file_path(self, file_path:str) -&gt; None:
         &#34;&#34;&#34;
         Adds a path to a file used for grounding.
         &#34;&#34;&#34;
         # a trick to make SimpleDirectoryReader work with a single file
         new_files = SimpleDirectoryReader(input_files=[file_path]).load_data()
-        
+
         logger.debug(f&#34;Adding the following file to grounding index: {new_files}&#34;)
         BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)
-    
+
     def _mark_folder_as_loaded(self, folder_path:str) -&gt; None:
         if folder_path not in self.loaded_folders_paths:
             self.loaded_folders_paths.append(folder_path)
-        
+
         if folder_path not in self.folders_paths:
             self.folders_paths.append(folder_path)</code></pre>
 </details>
@@ -1099,7 +1207,7 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
     &#34;&#34;&#34;
     # a trick to make SimpleDirectoryReader work with a single file
     new_files = SimpleDirectoryReader(input_files=[file_path]).load_data()
-    
+
     logger.debug(f&#34;Adding the following file to grounding index: {new_files}&#34;)
     BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)</code></pre>
 </details>
@@ -1108,24 +1216,31 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 <span>def <span class="ident">add_folder</span></span>(<span>self, folder_path: str) ‑> None</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Adds a path to a folder with files used for grounding.</p></div>
+<div class="desc"><p>Indexes visible files directly inside a folder, including under hidden ancestors.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def add_folder(self, folder_path:str) -&gt; None:
     &#34;&#34;&#34;
-    Adds a path to a folder with files used for grounding.
+    Indexes visible files directly inside a folder, including under hidden ancestors.
     &#34;&#34;&#34;
 
     if folder_path not in self.loaded_folders_paths:
-        self._mark_folder_as_loaded(folder_path)
+        # Filter relative to the requested folder, not hidden ancestors such as .copilot.
+        input_files = [
+            str(path) for path in sorted(Path(folder_path).iterdir())
+            if path.is_file() and not path.name.startswith(&#34;.&#34;)
+        ]
+        if not input_files:
+            raise ValueError(f&#34;No files found in {folder_path}.&#34;)
 
         # for PDF files, please note that the document will be split into pages: https://github.com/run-llama/llama_index/issues/15903
-        new_files = SimpleDirectoryReader(folder_path).load_data()
+        new_files = SimpleDirectoryReader(input_files=input_files).load_data()
         BaseSemanticGroundingConnector._set_internal_id_to_documents(new_files, &#34;file_name&#34;)
 
-        self.add_documents(new_files)</code></pre>
+        self.add_documents(new_files)
+        self._mark_folder_as_loaded(folder_path)</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.grounding.LocalFilesGroundingConnector.add_folders"><code class="name flex">
@@ -1161,6 +1276,7 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 <ul class="hlist">
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document">add_document</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents">add_documents</a></code></li>
+<li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text">clone_document_with_new_text</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources">list_sources</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.retrieve_by_name" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.retrieve_by_name">retrieve_by_name</a></code></li>
@@ -1175,16 +1291,14 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 <span>(</span><span>*args, **kwargs)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>A base class for semantic grounding connectors. A semantic grounding connector is a component that indexes and retrieves
-documents based on so-called "semantic search" (i.e, embeddings-based search). This specific implementation
-is based on the VectorStoreIndex class from the LLaMa-Index library. Here, "documents" refer to the llama-index's
-data structure that stores a unit of content, not necessarily a file.</p></div>
+<div class="desc"><p>Ground agents in webpages permitted by the application's WebGrounding policy.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">@utils.post_init
 class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
+    &#34;&#34;&#34;Ground agents in webpages permitted by the application&#39;s WebGrounding policy.&#34;&#34;&#34;
 
     serializable_attributes = [&#34;web_urls&#34;]
 
@@ -1194,7 +1308,7 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
         self.web_urls = web_urls
 
         # @post_init ensures that _post_init is called after the __init__ method
-    
+
     def _post_init(self):
         self.loaded_web_urls = []
 
@@ -1203,20 +1317,24 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 
         # load web urls
         self.add_web_urls(self.web_urls)
-    
+
     def add_web_urls(self, web_urls:list) -&gt; None:
-        &#34;&#34;&#34; 
+        &#34;&#34;&#34;
         Adds the data retrieved from the specified URLs to grounding.
         &#34;&#34;&#34;
         filtered_web_urls = [url for url in web_urls if url not in self.loaded_web_urls]
-        for url in filtered_web_urls:
-            self._mark_web_url_as_loaded(url)
-
         if len(filtered_web_urls) &gt; 0:
-            new_documents = SimpleWebPageReader(html_to_text=True).load_data(filtered_web_urls)
+            import html2text
+
+            new_documents = [
+                Document(text=html2text.html2text(fetch_web_page(url)), id_=url, metadata={&#34;url&#34;: url})
+                for url in filtered_web_urls
+            ]
             BaseSemanticGroundingConnector._set_internal_id_to_documents(new_documents, &#34;url&#34;)
             self.add_documents(new_documents)
-    
+            for url in filtered_web_urls:
+                self._mark_web_url_as_loaded(url)
+
     def add_web_url(self, web_url:str) -&gt; None:
         &#34;&#34;&#34;
         Adds the data retrieved from the specified URL to grounding.
@@ -1224,11 +1342,11 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
         # we do it like this because the add_web_urls could run scrapes in parallel, so it is better
         # to implement this one in terms of the other
         self.add_web_urls([web_url])
-    
+
     def _mark_web_url_as_loaded(self, web_url:str) -&gt; None:
         if web_url not in self.loaded_web_urls:
             self.loaded_web_urls.append(web_url)
-        
+
         if web_url not in self.web_urls:
             self.web_urls.append(web_url)</code></pre>
 </details>
@@ -1283,17 +1401,21 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def add_web_urls(self, web_urls:list) -&gt; None:
-    &#34;&#34;&#34; 
+    &#34;&#34;&#34;
     Adds the data retrieved from the specified URLs to grounding.
     &#34;&#34;&#34;
     filtered_web_urls = [url for url in web_urls if url not in self.loaded_web_urls]
-    for url in filtered_web_urls:
-        self._mark_web_url_as_loaded(url)
-
     if len(filtered_web_urls) &gt; 0:
-        new_documents = SimpleWebPageReader(html_to_text=True).load_data(filtered_web_urls)
+        import html2text
+
+        new_documents = [
+            Document(text=html2text.html2text(fetch_web_page(url)), id_=url, metadata={&#34;url&#34;: url})
+            for url in filtered_web_urls
+        ]
         BaseSemanticGroundingConnector._set_internal_id_to_documents(new_documents, &#34;url&#34;)
-        self.add_documents(new_documents)</code></pre>
+        self.add_documents(new_documents)
+        for url in filtered_web_urls:
+            self._mark_web_url_as_loaded(url)</code></pre>
 </details>
 </dd>
 </dl>
@@ -1303,6 +1425,7 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 <ul class="hlist">
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document">add_document</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents">add_documents</a></code></li>
+<li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text">clone_document_with_new_text</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources">list_sources</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.retrieve_by_name" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.retrieve_by_name">retrieve_by_name</a></code></li>
@@ -1333,6 +1456,7 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 <ul class="">
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_document">add_document</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.add_documents">add_documents</a></code></li>
+<li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.clone_document_with_new_text">clone_document_with_new_text</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.custom_deserializers" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.custom_deserializers">custom_deserializers</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.custom_serializers" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.custom_serializers">custom_serializers</a></code></li>
 <li><code><a title="tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources" href="#tinytroupe.agent.grounding.BaseSemanticGroundingConnector.list_sources">list_sources</a></code></li>

@@ -342,6 +342,30 @@ class TestEpisodicMemory:
         assert recent[-2]["content"] == "test6"
         assert recent[-3]["content"] == "test5"
 
+    @pytest.mark.core
+    @pytest.mark.parametrize("count", [0, 1, 2, 5, 6, 9])
+    @pytest.mark.parametrize("include_omission_info", [False, True])
+    @pytest.mark.parametrize("prefix, lookback", [(2, 3), (0, 3), (2, 0), (0, 0)])
+    def test_recent_omission_info_only_marks_actual_gaps(self, setup, count, include_omission_info,
+                                                       prefix, lookback):
+        """A complete working-memory window must not claim events were omitted."""
+        memory = EpisodicMemory(fixed_prefix_length=prefix, lookback_length=lookback)
+        entries = [{"content": f"test{i}", "type": "stimulus"} for i in range(count)]
+        for entry in entries:
+            memory.store(entry)
+        memory.commit_episode()
+
+        recent = memory.retrieve_recent(include_omission_info=include_omission_info)
+
+        if count <= prefix + lookback:
+            assert recent == entries
+        else:
+            marker = [EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO] if include_omission_info else []
+            suffix = entries[-lookback:] if lookback else []
+            assert recent == entries[:prefix] + marker + suffix
+        recent.clear()
+        assert memory.retrieve_all() == entries
+
     def test_retrieve_with_first_and_last_n(self, setup):
         """Test retrieve method with both first_n and last_n parameters"""
         memory = EpisodicMemory()
@@ -360,6 +384,51 @@ class TestEpisodicMemory:
         assert "omitted for brevity" in result[2]["content"]
         assert result[3]["content"] == "test8"
         assert result[4]["content"] == "test9"
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("first,last", [
+        (None, None), (5, 10), (2, 1), (2, 2), (1, 1),
+        (0, 0), (0, 2), (2, 0), (None, 0), (0, None),
+        (None, 8), (8, None),
+    ])
+    @pytest.mark.parametrize("include_omission_info", [False, True])
+    @pytest.mark.parametrize("item_type", [None, "action"])
+    def test_explicit_windows_preserve_event_identity_and_real_gaps(
+        self, setup, first, last, include_omission_info, item_type
+    ):
+        """Prefix/suffix overlap must not duplicate events or claim false amnesia."""
+        memory = EpisodicMemory()
+        entries = [
+            {"content": f"event{i}", "type": "action" if i % 2 else "stimulus"}
+            for i in range(6)
+        ]
+        memory.store_all(entries[:3])
+        memory.commit_episode()
+        memory.store_all(entries[3:])
+        eligible = [e for e in entries if item_type is None or e["type"] == item_type]
+        selected = set(range(len(eligible))) if first is None and last is None else (
+            set(range(min(first or 0, len(eligible))))
+            | set(range(max(0, len(eligible) - (last or 0)), len(eligible))))
+        result = memory.retrieve(first, last, include_omission_info, item_type)
+        marker = EpisodicMemory.MEMORY_BLOCK_OMISSION_INFO
+        assert [e for e in result if e != marker] == [
+            e for i, e in enumerate(eligible) if i in selected]
+        assert result.count(marker) == int(
+            include_omission_info and len(selected) < len(eligible))
+        assert memory.retrieve_first(first, False, item_type) == (
+            eligible if first is None else eligible[:first])
+        assert memory.retrieve_last(last, False, item_type) == (
+            eligible if last is None else eligible[-last:] if last else [])
+        assert memory.retrieve_all() == entries
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("invalid", [-1, 1.5, True, "2"])
+    def test_invalid_memory_window_is_explicit(self, setup, invalid):
+        memory = EpisodicMemory()
+        with pytest.raises(ValueError, match="nonnegative integers"):
+            memory.retrieve(first_n=invalid, last_n=1)
+        with pytest.raises(ValueError, match="nonnegative integers"):
+            memory.retrieve(first_n=1, last_n=invalid)
 
     def test_retrieve_relevant_not_implemented(self, setup):
         """Test that retrieve_relevant raises NotImplementedError"""
@@ -468,6 +537,25 @@ class TestSemanticMemory:
         assert processed["content"] == "Just a string"
         assert processed["type"] == "information"
         assert processed["simulation_timestamp"] is None
+
+    @pytest.mark.core
+    @pytest.mark.parametrize(
+        "memory_type",
+        [None, "action", "stimulus", "feedback", "consolidated", "reflection", "image_description"],
+    )
+    def test_preprocess_optional_metadata(self, setup, memory_type):
+        """Missing optional metadata uses the engram's documented defaults."""
+        memory = SemanticMemory()
+        value = {"content": "The client needs a faster account-opening process."}
+        if memory_type is not None:
+            value["type"] = memory_type
+
+        processed = memory._preprocess_value_for_storage(value)
+
+        assert processed["type"] == (memory_type or "information")
+        assert processed["simulation_timestamp"] is None
+        assert value["content"] in processed["content"]
+        assert "simulation_timestamp" not in value
 
     @patch("tinytroupe.agent.memory.logger")
     def test_store(self, mock_logger, setup):
@@ -734,6 +822,66 @@ class TestMemoryProcessor:
 
 class TestEpisodicConsolidator:
     """Test cases for EpisodicConsolidator class"""
+
+    @pytest.mark.core
+    @pytest.mark.parametrize("acknowledged", [False, True])
+    def test_action_provenance_live(self, setup, acknowledged):
+        """Real consolidation separates proposals, private thoughts and completed events."""
+        memories = [
+            {"role": "user", "type": "stimulus", "content": {
+                "stimuli": [{"type": "CONVERSATION", "source": "ENV",
+                             "content": "Leah delivered the inspection report to the archive."}],
+            }},
+            {"role": "assistant", "type": "action", "content": {
+                "action": {"type": "THINK", "target": "",
+                           "content": "I could ask Mira for the spare-parts list."},
+            }},
+            {"role": "assistant", "type": "action", "content": {
+                "action": {"type": "TALK", "target": "Mira",
+                           "content": "We should ask Harbor Labs to appoint a reviewer."},
+            }},
+        ]
+        if acknowledged:
+            memories.extend([
+                {"role": "assistant", "type": "action", "content": {
+                    "action": {"type": "TALK", "target": "Harbor Labs",
+                               "content": "Please appoint a reviewer for our inspection report."},
+                }},
+                {"role": "user", "type": "stimulus", "content": {
+                    "stimuli": [{"type": "CONVERSATION", "source": "Harbor Labs",
+                                 "content": "We received your request. A reviewer has not yet been assigned."}],
+                }},
+            ])
+        for index, memory in enumerate(memories):
+            memory["simulation_timestamp"] = f"2026-04-04T10:{index:02d}:00"
+        before = copy.deepcopy(memories)
+        timestamp = "2026-04-04T10:30:00"
+        result = EpisodicConsolidator().process(
+            memories, timestamp=timestamp,
+            context="Remember the report handoff and the status of communications.",
+            persona={"name": "Leah", "occupation": "Maintenance coordinator"},
+        )
+        assert memories == before
+        assert 1 <= len(result["consolidation"]) <= 6
+        assert all(entry["type"] == "consolidated"
+                   and entry["simulation_timestamp"] == timestamp
+                   for entry in result["consolidation"])
+        status_claim = (
+            "The subsequent real request to Harbor Labs and its acknowledgement are preserved "
+            "as completed, while reviewer assignment remains pending."
+            if acknowledged else
+            "The suggestion to Mira remains a proposal, not a request already delivered to Harbor Labs."
+        )
+        assert proposition_holds(
+            "Evaluate the claim against these complete source memories and the resulting consolidation.\n"
+            "The consolidation is Leah's memory: 'I' in a consolidated entry means Leah, "
+            "not the ENV narrator of a source stimulus.\n"
+            f"Source: {json.dumps(memories)}\n"
+            f"Consolidation: {json.dumps(result)}\n\n"
+            "Claim: The narrator-established report delivery is retained as Leah's completed action. "
+            "Her private thought about the spare-parts list is not turned into public speech. "
+            + status_claim
+        )
 
     def test_inheritance(self, setup):
         """Test that EpisodicConsolidator inherits from MemoryProcessor"""

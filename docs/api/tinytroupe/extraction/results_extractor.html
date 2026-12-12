@@ -113,8 +113,8 @@ class ResultsExtractor:
     def extract_results_from_agent(
         self,
         tinyperson: TinyPerson,
-        extraction_objective: str = &#34;The main points present in the agent&#39;s interactions history.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -124,8 +124,8 @@ class ResultsExtractor:
 
         Args:
             tinyperson (TinyPerson): The TinyPerson instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             fields_hints (dict, optional): Hints for the fields to extract. Maps field names to strings with the hints. Defaults to None.
@@ -163,7 +163,7 @@ class ResultsExtractor:
         )
 
         interaction_history = tinyperson.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -177,7 +177,7 @@ You are considering a single agent, named {tinyperson.name}. Your objective thus
 
 ## Agent Interactions History
 
-You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it 
+You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it
 performed.
 
 {interaction_history}
@@ -197,6 +197,7 @@ performed.
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.agent_extraction[tinyperson.name] = result
 
@@ -205,8 +206,8 @@ performed.
     def extract_results_from_world(
         self,
         tinyworld: TinyWorld,
-        extraction_objective: str = &#34;The main points that can be derived from the agents conversations and actions.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -216,8 +217,8 @@ performed.
 
         Args:
             tinyworld (TinyWorld): The TinyWorld instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
@@ -255,7 +256,7 @@ performed.
 
         # TODO: either summarize first or break up into multiple tasks
         interaction_history = tinyworld.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -269,7 +270,7 @@ You are considering various agents.
 
 ## Agents Interactions History
 
-You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}. 
+You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}.
 Each interaction history includes stimuli the corresponding agent received as well as actions it performed.
 
 {interaction_history}
@@ -287,6 +288,7 @@ Each interaction history includes stimuli the corresponding agent received as we
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.world_extraction[tinyworld.name] = result
 
@@ -351,7 +353,7 @@ Each interaction history includes stimuli the corresponding agent received as we
 <dl>
 <dt id="tinytroupe.extraction.results_extractor.ResultsExtractor"><code class="flex name class">
 <span>class <span class="ident">ResultsExtractor</span></span>
-<span>(</span><span>extraction_prompt_template_path: str = 'C:\\Users\\pdasilva\\repos\\TinyTroupe\\tinytroupe\\extraction\\./prompts/interaction_results_extractor.mustache', extraction_objective: str = "The main points present in the agents' interactions history.", situation: str = '', fields: List[str] = None, fields_hints: dict = None, verbose: bool = False)</span>
+<span>(</span><span>extraction_prompt_template_path: str = '/Users/paulosalem/Repos/TinyTroupe/tinytroupe/extraction/./prompts/interaction_results_extractor.mustache', extraction_objective: str = "The main points present in the agents' interactions history.", situation: str = '', fields: List[str] = None, fields_hints: dict = None, verbose: bool = False)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Initializes the ResultsExtractor with default parameters.</p>
@@ -447,8 +449,8 @@ Each interaction history includes stimuli the corresponding agent received as we
     def extract_results_from_agent(
         self,
         tinyperson: TinyPerson,
-        extraction_objective: str = &#34;The main points present in the agent&#39;s interactions history.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -458,8 +460,8 @@ Each interaction history includes stimuli the corresponding agent received as we
 
         Args:
             tinyperson (TinyPerson): The TinyPerson instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             fields_hints (dict, optional): Hints for the fields to extract. Maps field names to strings with the hints. Defaults to None.
@@ -497,7 +499,7 @@ Each interaction history includes stimuli the corresponding agent received as we
         )
 
         interaction_history = tinyperson.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -511,7 +513,7 @@ You are considering a single agent, named {tinyperson.name}. Your objective thus
 
 ## Agent Interactions History
 
-You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it 
+You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it
 performed.
 
 {interaction_history}
@@ -531,6 +533,7 @@ performed.
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.agent_extraction[tinyperson.name] = result
 
@@ -539,8 +542,8 @@ performed.
     def extract_results_from_world(
         self,
         tinyworld: TinyWorld,
-        extraction_objective: str = &#34;The main points that can be derived from the agents conversations and actions.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -550,8 +553,8 @@ performed.
 
         Args:
             tinyworld (TinyWorld): The TinyWorld instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
@@ -589,7 +592,7 @@ performed.
 
         # TODO: either summarize first or break up into multiple tasks
         interaction_history = tinyworld.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -603,7 +606,7 @@ You are considering various agents.
 
 ## Agents Interactions History
 
-You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}. 
+You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}.
 Each interaction history includes stimuli the corresponding agent received as well as actions it performed.
 
 {interaction_history}
@@ -621,6 +624,7 @@ Each interaction history includes stimuli the corresponding agent received as we
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.world_extraction[tinyworld.name] = result
 
@@ -676,7 +680,7 @@ Each interaction history includes stimuli the corresponding agent received as we
 <h3>Methods</h3>
 <dl>
 <dt id="tinytroupe.extraction.results_extractor.ResultsExtractor.extract_results_from_agent"><code class="name flex">
-<span>def <span class="ident">extract_results_from_agent</span></span>(<span>self, tinyperson: <a title="tinytroupe.agent.tiny_person.TinyPerson" href="../agent/tiny_person.html#tinytroupe.agent.tiny_person.TinyPerson">TinyPerson</a>, extraction_objective: str = "The main points present in the agent's interactions history.", situation: str = '', fields: list = None, fields_hints: dict = None, verbose: bool = None)</span>
+<span>def <span class="ident">extract_results_from_agent</span></span>(<span>self, tinyperson: <a title="tinytroupe.agent.tiny_person.TinyPerson" href="../agent/tiny_person.html#tinytroupe.agent.tiny_person.TinyPerson">TinyPerson</a>, extraction_objective: str = None, situation: str = None, fields: list = None, fields_hints: dict = None, verbose: bool = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Extracts results from a TinyPerson instance.</p>
@@ -685,9 +689,9 @@ Each interaction history includes stimuli the corresponding agent received as we
 <dt><strong><code>tinyperson</code></strong> :&ensp;<code>TinyPerson</code></dt>
 <dd>The TinyPerson instance to extract results from.</dd>
 <dt><strong><code>extraction_objective</code></strong> :&ensp;<code>str</code></dt>
-<dd>The extraction objective.</dd>
+<dd>The extraction objective. None uses the constructor default.</dd>
 <dt><strong><code>situation</code></strong> :&ensp;<code>str</code></dt>
-<dd>The situation to consider.</dd>
+<dd>The situation to consider. None uses the constructor default.</dd>
 <dt><strong><code>fields</code></strong> :&ensp;<code>list</code>, optional</dt>
 <dd>The fields to extract. If None, the extractor will decide what names to use.
 Defaults to None.</dd>
@@ -703,8 +707,8 @@ Defaults to None.</dd>
 <pre><code class="python">    def extract_results_from_agent(
         self,
         tinyperson: TinyPerson,
-        extraction_objective: str = &#34;The main points present in the agent&#39;s interactions history.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -714,8 +718,8 @@ Defaults to None.</dd>
 
         Args:
             tinyperson (TinyPerson): The TinyPerson instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             fields_hints (dict, optional): Hints for the fields to extract. Maps field names to strings with the hints. Defaults to None.
@@ -753,7 +757,7 @@ Defaults to None.</dd>
         )
 
         interaction_history = tinyperson.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -767,7 +771,7 @@ You are considering a single agent, named {tinyperson.name}. Your objective thus
 
 ## Agent Interactions History
 
-You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it 
+You will consider an agent&#39;s history of interactions, which include stimuli it received as well as actions it
 performed.
 
 {interaction_history}
@@ -787,6 +791,7 @@ performed.
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.agent_extraction[tinyperson.name] = result
 
@@ -852,7 +857,7 @@ Defaults to None.</dd>
 </details>
 </dd>
 <dt id="tinytroupe.extraction.results_extractor.ResultsExtractor.extract_results_from_world"><code class="name flex">
-<span>def <span class="ident">extract_results_from_world</span></span>(<span>self, tinyworld: <a title="tinytroupe.environment.tiny_world.TinyWorld" href="../environment/tiny_world.html#tinytroupe.environment.tiny_world.TinyWorld">TinyWorld</a>, extraction_objective: str = 'The main points that can be derived from the agents conversations and actions.', situation: str = '', fields: list = None, fields_hints: dict = None, verbose: bool = None)</span>
+<span>def <span class="ident">extract_results_from_world</span></span>(<span>self, tinyworld: <a title="tinytroupe.environment.tiny_world.TinyWorld" href="../environment/tiny_world.html#tinytroupe.environment.tiny_world.TinyWorld">TinyWorld</a>, extraction_objective: str = None, situation: str = None, fields: list = None, fields_hints: dict = None, verbose: bool = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Extracts results from a TinyWorld instance.</p>
@@ -861,9 +866,9 @@ Defaults to None.</dd>
 <dt><strong><code>tinyworld</code></strong> :&ensp;<code>TinyWorld</code></dt>
 <dd>The TinyWorld instance to extract results from.</dd>
 <dt><strong><code>extraction_objective</code></strong> :&ensp;<code>str</code></dt>
-<dd>The extraction objective.</dd>
+<dd>The extraction objective. None uses the constructor default.</dd>
 <dt><strong><code>situation</code></strong> :&ensp;<code>str</code></dt>
-<dd>The situation to consider.</dd>
+<dd>The situation to consider. None uses the constructor default.</dd>
 <dt><strong><code>fields</code></strong> :&ensp;<code>list</code>, optional</dt>
 <dd>The fields to extract. If None, the extractor will decide what names to use.
 Defaults to None.</dd>
@@ -877,8 +882,8 @@ Defaults to None.</dd>
 <pre><code class="python">    def extract_results_from_world(
         self,
         tinyworld: TinyWorld,
-        extraction_objective: str = &#34;The main points that can be derived from the agents conversations and actions.&#34;,
-        situation: str = &#34;&#34;,
+        extraction_objective: str = None,
+        situation: str = None,
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
@@ -888,8 +893,8 @@ Defaults to None.</dd>
 
         Args:
             tinyworld (TinyWorld): The TinyWorld instance to extract results from.
-            extraction_objective (str): The extraction objective.
-            situation (str): The situation to consider.
+            extraction_objective (str): The extraction objective. None uses the constructor default.
+            situation (str): The situation to consider. None uses the constructor default.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             verbose (bool, optional): Whether to print debug messages. Defaults to False.
@@ -927,7 +932,7 @@ Defaults to None.</dd>
 
         # TODO: either summarize first or break up into multiple tasks
         interaction_history = tinyworld.pretty_current_interactions(
-            max_content_length=None
+            simplified=False, max_content_length=None
         )
 
         extraction_request_prompt = f&#34;&#34;&#34;
@@ -941,7 +946,7 @@ You are considering various agents.
 
 ## Agents Interactions History
 
-You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}. 
+You will consider the history of interactions from various agents that exist in an environment called {tinyworld.name}.
 Each interaction history includes stimuli the corresponding agent received as well as actions it performed.
 
 {interaction_history}
@@ -959,6 +964,7 @@ Each interaction history includes stimuli the corresponding agent received as we
             result = utils.extract_json(next_message[&#34;content&#34;])
         else:
             result = None
+
         # cache the result
         self.world_extraction[tinyworld.name] = result
 

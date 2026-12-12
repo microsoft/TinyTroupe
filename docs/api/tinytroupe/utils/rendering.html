@@ -36,7 +36,7 @@ from tinytroupe.utils import logger
 
 
 ################################################################################
-# Rendering and markup 
+# Rendering and markup
 ################################################################################
 def inject_html_css_style_prefix(html, style_prefix_attributes):
     &#34;&#34;&#34;
@@ -90,7 +90,7 @@ def indent_at_current_level(text: str) -&gt; str:
     with open(filename, &#39;r&#39;, encoding=&#39;utf-8&#39;, errors=&#39;replace&#39;) as f:
         lines = f.readlines()
     current_line = lines[line - 1]
-    
+
     indent= len(current_line) - len(current_line.lstrip())
 
     # first dedent the text to remove any leading whitespace
@@ -101,13 +101,13 @@ def indent_at_current_level(text: str) -&gt; str:
 
 
 class RichTextStyle:
-    
+
     # Consult color options here: https://rich.readthedocs.io/en/stable/appendix/colors.html
 
     STIMULUS_CONVERSATION_STYLE = &#34;bold italic cyan1&#34;
     STIMULUS_THOUGHT_STYLE = &#34;dim italic cyan1&#34;
     STIMULUS_DEFAULT_STYLE = &#34;italic&#34;
-    
+
     ACTION_DONE_STYLE = &#34;grey82&#34;
     ACTION_TALK_STYLE = &#34;bold green3&#34;
     ACTION_THINK_STYLE = &#34;green&#34;
@@ -124,7 +124,7 @@ class RichTextStyle:
                 return cls.STIMULUS_THOUGHT_STYLE
             else:
                 return cls.STIMULUS_DEFAULT_STYLE
-            
+
         elif kind == &#34;action&#34;:
             if event_type == &#34;DONE&#34;:
                 return cls.ACTION_DONE_STYLE
@@ -134,7 +134,7 @@ class RichTextStyle:
                 return cls.ACTION_THINK_STYLE
             else:
                 return cls.ACTION_DEFAULT_STYLE
-        
+
         elif kind == &#34;intervention&#34;:
             return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
 </details>
@@ -205,7 +205,7 @@ If the maximum length is <code>None</code>, the content is returned as is.</p></
     with open(filename, &#39;r&#39;, encoding=&#39;utf-8&#39;, errors=&#39;replace&#39;) as f:
         lines = f.readlines()
     current_line = lines[line - 1]
-    
+
     indent= len(current_line) - len(current_line.lstrip())
 
     # first dedent the text to remove any leading whitespace
@@ -285,13 +285,13 @@ inject_html_css_style_prefix('<div style="color: red;">Hello</div>', 'font-size:
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class RichTextStyle:
-    
+
     # Consult color options here: https://rich.readthedocs.io/en/stable/appendix/colors.html
 
     STIMULUS_CONVERSATION_STYLE = &#34;bold italic cyan1&#34;
     STIMULUS_THOUGHT_STYLE = &#34;dim italic cyan1&#34;
     STIMULUS_DEFAULT_STYLE = &#34;italic&#34;
-    
+
     ACTION_DONE_STYLE = &#34;grey82&#34;
     ACTION_TALK_STYLE = &#34;bold green3&#34;
     ACTION_THINK_STYLE = &#34;green&#34;
@@ -308,7 +308,7 @@ inject_html_css_style_prefix('<div style="color: red;">Hello</div>', 'font-size:
                 return cls.STIMULUS_THOUGHT_STYLE
             else:
                 return cls.STIMULUS_DEFAULT_STYLE
-            
+
         elif kind == &#34;action&#34;:
             if event_type == &#34;DONE&#34;:
                 return cls.ACTION_DONE_STYLE
@@ -318,7 +318,7 @@ inject_html_css_style_prefix('<div style="color: red;">Hello</div>', 'font-size:
                 return cls.ACTION_THINK_STYLE
             else:
                 return cls.ACTION_DEFAULT_STYLE
-        
+
         elif kind == &#34;intervention&#34;:
             return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
 </details>
@@ -377,7 +377,7 @@ def get_style_for(cls, kind:str, event_type:str=None):
             return cls.STIMULUS_THOUGHT_STYLE
         else:
             return cls.STIMULUS_DEFAULT_STYLE
-        
+
     elif kind == &#34;action&#34;:
         if event_type == &#34;DONE&#34;:
             return cls.ACTION_DONE_STYLE
@@ -387,7 +387,7 @@ def get_style_for(cls, kind:str, event_type:str=None):
             return cls.ACTION_THINK_STYLE
         else:
             return cls.ACTION_DEFAULT_STYLE
-    
+
     elif kind == &#34;intervention&#34;:
         return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
 </details>

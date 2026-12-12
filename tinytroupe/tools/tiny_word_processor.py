@@ -23,7 +23,8 @@ class TinyWordProcessor(TinyTool):
                                                     content=content, 
                                                     content_type="Document", 
                                                     context_info=None,
-                                                    context_cache=None, verbose=False)    
+                                                    context_cache=None, verbose=False,
+                                                    min_length=5 * len(content))
             
         if self.exporter is not None:
             if author is not None:

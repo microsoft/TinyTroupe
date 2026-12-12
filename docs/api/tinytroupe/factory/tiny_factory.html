@@ -34,17 +34,17 @@ import tinytroupe.utils as utils
 
 class TinyFactory:
     &#34;&#34;&#34;
-    A base class for various types of factories. This is important because it makes it easier to extend the system, particularly 
+    A base class for various types of factories. This is important because it makes it easier to extend the system, particularly
     regarding transaction caching.
     &#34;&#34;&#34;
 
-    # common randomizer used for samplings, with a default initial seed to allow for reproducibility. 
+    # common randomizer used for samplings, with a default initial seed to allow for reproducibility.
     # subclases can use this directly as well.
     randomizer = random.Random(42)
 
     # A dict of all factories created so far.
     all_factories = {} # name -&gt; factories
-    
+
     def __init__(self, simulation_id:str=None) -&gt; None:
         &#34;&#34;&#34;
         Initialize a TinyFactory instance.
@@ -56,10 +56,10 @@ class TinyFactory:
         self.simulation_id = simulation_id
 
         TinyFactory.add_factory(self)
-    
+
     def __repr__(self):
         return f&#34;TinyFactory(name=&#39;{self.name}&#39;)&#34;
-    
+
     @staticmethod
     def set_simulation_for_free_factories(simulation):
         &#34;&#34;&#34;
@@ -80,7 +80,7 @@ class TinyFactory:
             raise ValueError(f&#34;Factory names must be unique, but &#39;{factory.name}&#39; is already defined.&#34;)
         else:
             TinyFactory.all_factories[factory.name] = factory
-    
+
     @classmethod
     def clear_factories(cls):
         &#34;&#34;&#34;
@@ -100,7 +100,7 @@ class TinyFactory:
     # Caching mechanisms
     #
     # Factories can also be cached in a transactional way. This is necessary because the agents they
-    # generate can be cached, and we need to ensure that the factory itself is also cached in a 
+    # generate can be cached, and we need to ensure that the factory itself is also cached in a
     # consistent way.
     ################################################################################################
 
@@ -151,17 +151,17 @@ regarding transaction caching.</p>
 </summary>
 <pre><code class="python">class TinyFactory:
     &#34;&#34;&#34;
-    A base class for various types of factories. This is important because it makes it easier to extend the system, particularly 
+    A base class for various types of factories. This is important because it makes it easier to extend the system, particularly
     regarding transaction caching.
     &#34;&#34;&#34;
 
-    # common randomizer used for samplings, with a default initial seed to allow for reproducibility. 
+    # common randomizer used for samplings, with a default initial seed to allow for reproducibility.
     # subclases can use this directly as well.
     randomizer = random.Random(42)
 
     # A dict of all factories created so far.
     all_factories = {} # name -&gt; factories
-    
+
     def __init__(self, simulation_id:str=None) -&gt; None:
         &#34;&#34;&#34;
         Initialize a TinyFactory instance.
@@ -173,10 +173,10 @@ regarding transaction caching.</p>
         self.simulation_id = simulation_id
 
         TinyFactory.add_factory(self)
-    
+
     def __repr__(self):
         return f&#34;TinyFactory(name=&#39;{self.name}&#39;)&#34;
-    
+
     @staticmethod
     def set_simulation_for_free_factories(simulation):
         &#34;&#34;&#34;
@@ -197,7 +197,7 @@ regarding transaction caching.</p>
             raise ValueError(f&#34;Factory names must be unique, but &#39;{factory.name}&#39; is already defined.&#34;)
         else:
             TinyFactory.all_factories[factory.name] = factory
-    
+
     @classmethod
     def clear_factories(cls):
         &#34;&#34;&#34;
@@ -217,7 +217,7 @@ regarding transaction caching.</p>
     # Caching mechanisms
     #
     # Factories can also be cached in a transactional way. This is necessary because the agents they
-    # generate can be cached, and we need to ensure that the factory itself is also cached in a 
+    # generate can be cached, and we need to ensure that the factory itself is also cached in a
     # consistent way.
     ################################################################################################
 

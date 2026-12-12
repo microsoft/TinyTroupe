@@ -35,40 +35,40 @@ from tinytroupe.experimentation import logger
 
 class StatisticalTester:
     &#34;&#34;&#34;
-    A class to perform statistical tests on experiment results. To do so, a control is defined, and then one or 
+    A class to perform statistical tests on experiment results. To do so, a control is defined, and then one or
     more treatments are compared to the control. The class supports various statistical tests, including t-tests,
     Mann-Whitney U tests, and ANOVA. The user can specify the type of test to run, the significance level, and
     the specific metrics to analyze. The results of the tests are returned in a structured format.
     &#34;&#34;&#34;
 
-    def __init__(self, control_experiment_data: Dict[str, list], 
+    def __init__(self, control_experiment_data: Dict[str, list],
                  treatments_experiment_data: Dict[str, Dict[str, list]],
                  results_key:str = None):
         &#34;&#34;&#34;
         Initialize with experiment results.
-        
+
         Args:
-            control_experiment_data (dict): Dictionary containing control experiment results with keys 
+            control_experiment_data (dict): Dictionary containing control experiment results with keys
                 as metric names and values as lists of values.
                 e.g.,{&#34;control_exp&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4], ...}}
-           treatments_experiment_data (dict): Dictionary containing experiment results with keys 
+           treatments_experiment_data (dict): Dictionary containing experiment results with keys
                 as experiment IDs and values as dicts of metric names to lists of values.
-                e.g., {&#34;exp1&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]}, 
+                e.g., {&#34;exp1&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]},
                        &#34;exp2&#34;: {&#34;metric1&#34;: [0.5, 0.6], &#34;metric2&#34;: [0.7, 0.8]}, ...}
         &#34;&#34;&#34;
-        
+
         # if results_key is provided, use it to extract the relevant data from the control and treatment data
         # e.g., {&#34;exp1&#34;: {&#34;results&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]}}
         if results_key:
             control_experiment_data = {k: v[results_key] for k, v in control_experiment_data.items()}
             treatments_experiment_data = {k: v[results_key] for k, v in treatments_experiment_data.items()}
-            
+
         self.control_experiment_data = control_experiment_data
         self.treatments_experiment_data = treatments_experiment_data
-        
+
         # Validate input data
         self._validate_input_data()
-    
+
     def _validate_input_data(self):
         &#34;&#34;&#34;Validate the input data formats and structure.&#34;&#34;&#34;
         # Check that control and treatments are dictionaries
@@ -76,7 +76,7 @@ class StatisticalTester:
             raise TypeError(&#34;Control experiment data must be a dictionary&#34;)
         if not isinstance(self.treatments_experiment_data, dict):
             raise TypeError(&#34;Treatments experiment data must be a dictionary&#34;)
-        
+
         # Check that control has at least one experiment
         if not self.control_experiment_data:
             raise ValueError(&#34;Control experiment data cannot be empty&#34;)
@@ -84,58 +84,58 @@ class StatisticalTester:
         # Check only one control
         if len(self.control_experiment_data) &gt; 1:
             raise ValueError(&#34;Only one control experiment is allowed&#34;)
-            
+
         # Validate control experiment structure
         for control_id, control_metrics in self.control_experiment_data.items():
             if not isinstance(control_metrics, dict):
                 raise TypeError(f&#34;Metrics for control experiment &#39;{control_id}&#39; must be a dictionary&#34;)
-            
+
             # Check that the metrics dictionary is not empty
             if not control_metrics:
                 raise ValueError(f&#34;Control experiment &#39;{control_id}&#39; has no metrics&#34;)
-                
+
             # Validate that metric values are lists
             for metric, values in control_metrics.items():
                 if not isinstance(values, list):
                     raise TypeError(f&#34;Values for metric &#39;{metric}&#39; in control experiment &#39;{control_id}&#39; must be a list&#34;)
-        
+
         # Check treatments have at least one experiment
         if not self.treatments_experiment_data:
             raise ValueError(&#34;Treatments experiment data cannot be empty&#34;)
-        
+
         # Validate treatment experiment structure
         for treatment_id, treatment_data in self.treatments_experiment_data.items():
             if not isinstance(treatment_data, dict):
                 raise TypeError(f&#34;Data for treatment &#39;{treatment_id}&#39; must be a dictionary&#34;)
-                
+
             # Check that the metrics dictionary is not empty
             if not treatment_data:
                 raise ValueError(f&#34;Treatment &#39;{treatment_id}&#39; has no metrics&#34;)
-            
+
             # Get all control metrics for overlap checking
             all_control_metrics = set()
             for control_metrics in self.control_experiment_data.values():
                 all_control_metrics.update(control_metrics.keys())
-                
+
             # Check if there&#39;s any overlap between control and treatment metrics
             common_metrics = all_control_metrics.intersection(set(treatment_data.keys()))
             if not common_metrics:
                 logger.warning(f&#34;Treatment &#39;{treatment_id}&#39; has no metrics in common with any control experiment&#34;)
-            
+
             # Check that treatment metrics are lists
             for metric, values in treatment_data.items():
                 if not isinstance(values, list):
                     raise TypeError(f&#34;Values for metric &#39;{metric}&#39; in treatment &#39;{treatment_id}&#39; must be a list&#34;)
-    
-    def run_test(self, 
-                test_type: str=&#34;welch_t_test&#34;, 
-                alpha: float = 0.05, 
+
+    def run_test(self,
+                test_type: str=&#34;welch_t_test&#34;,
+                alpha: float = 0.05,
                 **kwargs) -&gt; Dict[str, Dict[str, Any]]:
         &#34;&#34;&#34;
         Run the specified statistical test on the control and treatments data.
 
         Args:
-            test_type (str): Type of statistical test to run. 
+            test_type (str): Type of statistical test to run.
                 Options: &#39;t_test&#39;, &#39;welch_t_test&#39;, &#39;mann_whitney&#39;, &#39;anova&#39;, &#39;chi_square&#39;, &#39;ks_test&#39;
             alpha (float): Significance level, defaults to 0.05
             **kwargs: Additional arguments for specific test types.
@@ -152,10 +152,10 @@ class StatisticalTester:
             &#39;chi_square&#39;: self._run_chi_square,
             &#39;ks_test&#39;: self._run_ks_test
         }
-        
+
         if test_type not in supported_tests:
             raise ValueError(f&#34;Unsupported test type: {test_type}. Supported types: {list(supported_tests.keys())}&#34;)
-            
+
         results = {}
         for control_id, control_data in self.control_experiment_data.items():
             # get all metrics from control data
@@ -163,57 +163,57 @@ class StatisticalTester:
             metrics.update(control_data.keys())
             for treatment_id, treatment_data in self.treatments_experiment_data.items():
                 results[treatment_id] = {}
-                
+
                 for metric in metrics:
                     # Skip metrics not in treatment data
                     if metric not in treatment_data:
                         logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
                         continue
-                    
+
                     control_values = control_data[metric]
                     treatment_values = treatment_data[metric]
-                    
+
                     # Skip if either control or treatment has no values
                     if len(control_values) == 0 or len(treatment_values) == 0:
                         logger.warning(f&#34;Skipping metric &#39;{metric}&#39; for treatment &#39;{treatment_id}&#39; due to empty values&#34;)
                         continue
-                    
+
                     # Run the selected test and convert to JSON serializable types
                     test_result = supported_tests[test_type](control_values, treatment_values, alpha, **kwargs)
                     results[treatment_id][metric] = convert_to_serializable(test_result)
-        
+
         return results
-    
+
     def _run_t_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Student&#39;s t-test (equal variance assumed).&#34;&#34;&#34;
         # Convert to numpy arrays for calculations
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
         mean_diff = treatment_mean - control_mean
-        
+
         # Run the t-test
         t_stat, p_value = stats.ttest_ind(control, treatment, equal_var=True)
-        
+
         # Calculate confidence interval
         control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        pooled_std = np.sqrt(((len(control) - 1) * control_std**2 + 
-                              (len(treatment) - 1) * treatment_std**2) / 
+        pooled_std = np.sqrt(((len(control) - 1) * control_std**2 +
+                              (len(treatment) - 1) * treatment_std**2) /
                             (len(control) + len(treatment) - 2))
-        
+
         se = pooled_std * np.sqrt(1/len(control) + 1/len(treatment))
         critical_value = stats.t.ppf(1 - alpha/2, len(control) + len(treatment) - 2)
         margin_error = critical_value * se
         ci_lower = mean_diff - margin_error
         ci_upper = mean_diff + margin_error
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Student t-test (equal variance)&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -231,42 +231,42 @@ class StatisticalTester:
             &#39;treatment_std&#39;: treatment_std,
             &#39;effect_size&#39;: cohen_d(control, treatment)
         }
-    
+
     def _run_welch_t_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Welch&#39;s t-test (unequal variance).&#34;&#34;&#34;
         # Convert to numpy arrays for calculations
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
         mean_diff = treatment_mean - control_mean
-        
+
         # Run Welch&#39;s t-test
         t_stat, p_value = stats.ttest_ind(control, treatment, equal_var=False)
-        
+
         # Calculate confidence interval (for Welch&#39;s t-test)
         control_var = np.var(control, ddof=1)
         treatment_var = np.var(treatment, ddof=1)
-        
+
         # Calculate effective degrees of freedom (Welch-Satterthwaite equation)
         v_num = (control_var/len(control) + treatment_var/len(treatment))**2
         v_denom = (control_var/len(control))**2/(len(control)-1) + (treatment_var/len(treatment))**2/(len(treatment)-1)
         df = v_num / v_denom if v_denom &gt; 0 else float(&#39;inf&#39;)
-        
+
         se = np.sqrt(control_var/len(control) + treatment_var/len(treatment))
         critical_value = stats.t.ppf(1 - alpha/2, df)
         margin_error = critical_value * se
         ci_lower = mean_diff - margin_error
         ci_upper = mean_diff + margin_error
-        
+
         control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Welch t-test (unequal variance)&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -285,21 +285,21 @@ class StatisticalTester:
             &#39;treatment_std&#39;: treatment_std,
             &#39;effect_size&#39;: cohen_d(control, treatment)
         }
-    
+
     def _run_mann_whitney(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Mann-Whitney U test (non-parametric test).&#34;&#34;&#34;
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_median = np.median(control)
         treatment_median = np.median(treatment)
         median_diff = treatment_median - control_median
-        
+
         # Run the Mann-Whitney U test
         u_stat, p_value = stats.mannwhitneyu(control, treatment, alternative=&#39;two-sided&#39;)
-        
+
         # Calculate common language effect size
         # (probability that a randomly selected value from treatment is greater than control)
         count = 0
@@ -308,16 +308,16 @@ class StatisticalTester:
                 if tc &gt; cc:
                     count += 1
         cles = count / (len(treatment) * len(control))
-        
+
         # Calculate approximate confidence interval using bootstrap
         try:
             from scipy.stats import bootstrap
-            
+
             def median_diff_func(x, y):
                 return np.median(x) - np.median(y)
-            
-            res = bootstrap((control, treatment), median_diff_func, 
-                            confidence_level=1-alpha, 
+
+            res = bootstrap((control, treatment), median_diff_func,
+                            confidence_level=1-alpha,
                             n_resamples=1000,
                             random_state=42)
             ci_lower, ci_upper = res.confidence_interval
@@ -325,10 +325,10 @@ class StatisticalTester:
             # If bootstrap is not available, return None for confidence interval
             ci_lower, ci_upper = None, None
             logger.warning(&#34;SciPy bootstrap not available, skipping confidence interval calculation&#34;)
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Mann-Whitney U test&#39;,
             &#39;control_median&#39;: control_median,
@@ -344,30 +344,30 @@ class StatisticalTester:
             &#39;treatment_sample_size&#39;: len(treatment),
             &#39;effect_size&#39;: cles
         }
-    
+
     def _run_anova(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run one-way ANOVA test.&#34;&#34;&#34;
         # For ANOVA, we typically need multiple groups, but we can still run it with just two
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Run one-way ANOVA
         f_stat, p_value = stats.f_oneway(control, treatment)
-        
+
         # Calculate effect size (eta-squared)
         total_values = np.concatenate([control, treatment])
         grand_mean = np.mean(total_values)
-        
+
         ss_total = np.sum((total_values - grand_mean) ** 2)
-        ss_between = (len(control) * (np.mean(control) - grand_mean) ** 2 + 
+        ss_between = (len(control) * (np.mean(control) - grand_mean) ** 2 +
                      len(treatment) * (np.mean(treatment) - grand_mean) ** 2)
-        
+
         eta_squared = ss_between / ss_total if ss_total &gt; 0 else 0
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;One-way ANOVA&#39;,
             &#39;f_statistic&#39;: f_stat,
@@ -378,30 +378,30 @@ class StatisticalTester:
             &#39;effect_size&#39;: eta_squared,
             &#39;effect_size_type&#39;: &#39;eta_squared&#39;
         }
-    
+
     def _run_chi_square(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Chi-square test for categorical data.&#34;&#34;&#34;
         # For chi-square, we assume the values represent counts in different categories
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Check if the arrays are the same length (same number of categories)
         if len(control) != len(treatment):
             raise ValueError(&#34;Control and treatment must have the same number of categories for chi-square test&#34;)
-        
+
         # Run chi-square test
         contingency_table = np.vstack([control, treatment])
         chi2_stat, p_value, dof, expected = stats.chi2_contingency(contingency_table)
-        
+
         # Calculate Cramer&#39;s V as effect size
         n = np.sum(contingency_table)
         min_dim = min(contingency_table.shape) - 1
         cramers_v = np.sqrt(chi2_stat / (n * min_dim)) if n * min_dim &gt; 0 else 0
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Chi-square test&#39;,
             &#39;chi2_statistic&#39;: chi2_stat,
@@ -411,23 +411,23 @@ class StatisticalTester:
             &#39;effect_size&#39;: cramers_v,
             &#39;effect_size_type&#39;: &#39;cramers_v&#39;
         }
-    
+
     def check_assumptions(self, metric: str) -&gt; Dict[str, Dict[str, Any]]:
         &#34;&#34;&#34;
         Check statistical assumptions for the given metric across all treatments.
-        
+
         Args:
             metric (str): The metric to check assumptions for.
-            
+
         Returns:
             dict: Dictionary with results of assumption checks for each treatment.
         &#34;&#34;&#34;
         if metric not in self.control_experiment_data:
             raise ValueError(f&#34;Metric &#39;{metric}&#39; not found in control data&#34;)
-            
+
         results = {}
         control_values = np.array(self.control_experiment_data[metric], dtype=float)
-        
+
         # Check normality of control
         control_shapiro = stats.shapiro(control_values)
         control_normality = {
@@ -436,14 +436,14 @@ class StatisticalTester:
             &#39;p_value&#39;: control_shapiro[1],
             &#39;normal&#39;: control_shapiro[1] &gt;= 0.05
         }
-        
+
         for treatment_id, treatment_data in self.treatments_experiment_data.items():
             if metric not in treatment_data:
                 logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
                 continue
-                
+
             treatment_values = np.array(treatment_data[metric], dtype=float)
-            
+
             # Check normality of treatment
             treatment_shapiro = stats.shapiro(treatment_values)
             treatment_normality = {
@@ -452,7 +452,7 @@ class StatisticalTester:
                 &#39;p_value&#39;: treatment_shapiro[1],
                 &#39;normal&#39;: treatment_shapiro[1] &gt;= 0.05
             }
-            
+
             # Check homogeneity of variance
             levene_test = stats.levene(control_values, treatment_values)
             variance_homogeneity = {
@@ -461,19 +461,19 @@ class StatisticalTester:
                 &#39;p_value&#39;: levene_test[1],
                 &#39;equal_variance&#39;: levene_test[1] &gt;= 0.05
             }
-            
+
             # Store results and convert to JSON serializable types
             results[treatment_id] = convert_to_serializable({
                 &#39;control_normality&#39;: control_normality,
                 &#39;treatment_normality&#39;: treatment_normality,
                 &#39;variance_homogeneity&#39;: variance_homogeneity,
-                &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;], 
+                &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;],
                                                        treatment_normality[&#39;normal&#39;],
                                                        variance_homogeneity[&#39;equal_variance&#39;])
             })
-            
+
         return results
-    
+
     def _recommend_test(self, control_normal: bool, treatment_normal: bool, equal_variance: bool) -&gt; str:
         &#34;&#34;&#34;Recommend a statistical test based on assumption checks.&#34;&#34;&#34;
         if control_normal and treatment_normal:
@@ -487,52 +487,54 @@ class StatisticalTester:
     def _run_ks_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;
         Run Kolmogorov-Smirnov test to compare distributions.
-        
+
         This test compares the empirical cumulative distribution functions (ECDFs) of two samples
         to determine if they come from the same distribution. It&#39;s particularly useful for:
-        - Categorical responses (e.g., &#34;Yes&#34;/&#34;No&#34;/&#34;Maybe&#34;) when converted to ordinal values
+        - Ordinal responses with a meaningful numeric ordering
         - Continuous data where you want to compare entire distributions, not just means
         - Detecting differences in distribution shape, spread, or location
+
+        The additional overlap coefficient is the shared probability mass in 49
+        common equal-width histogram bins over the pooled range. It is a
+        bin-dependent estimate for continuous data, separate from the unbinned KS
+        statistic and p-value. Identical constant samples have complete overlap.
         &#34;&#34;&#34;
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+        if (control.ndim != 1 or treatment.ndim != 1
+                or not control.size or not treatment.size
+                or not np.isfinite(control).all() or not np.isfinite(treatment).all()):
+            raise ValueError(&#34;KS test requires nonempty, finite, one-dimensional samples.&#34;)
+
         # Calculate basic statistics
         control_median = np.median(control)
         treatment_median = np.median(treatment)
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
-        
+
         # Run the Kolmogorov-Smirnov test
         ks_stat, p_value = stats.ks_2samp(control, treatment)
-        
+
         # Calculate distribution characteristics
-        control_std = np.std(control, ddof=1) 
+        control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        
+
         # Calculate effect size using the KS statistic itself as a measure
         # KS statistic ranges from 0 (identical distributions) to 1 (completely different)
         effect_size = ks_stat
-        
-        # Additional distribution comparison metrics
-        # Calculate overlap coefficient (area under the minimum of two PDFs)
-        try:
-            # Create histograms for overlap calculation
-            combined_range = np.linspace(
-                min(np.min(control), np.min(treatment)),
-                max(np.max(control), np.max(treatment)),
-                50
-            )
-            control_hist, _ = np.histogram(control, bins=combined_range, density=True)
-            treatment_hist, _ = np.histogram(treatment, bins=combined_range, density=True)
-            
-            # Calculate overlap (intersection over union-like metric)
-            overlap = np.sum(np.minimum(control_hist, treatment_hist)) / np.sum(np.maximum(control_hist, treatment_hist))
-            overlap = overlap if not np.isnan(overlap) else 0.0
-        except:
-            overlap = None
-        
+
+        low = min(np.min(control), np.min(treatment))
+        high = max(np.max(control), np.max(treatment))
+        if low == high:
+            overlap = 1.0
+        else:
+            combined_range = np.linspace(low, high, 50)
+            control_hist, _ = np.histogram(control, bins=combined_range)
+            treatment_hist, _ = np.histogram(treatment, bins=combined_range)
+            overlap = np.minimum(control_hist / control.size,
+                                 treatment_hist / treatment.size).sum()
+
         # Calculate percentile differences for additional insights
         percentiles = [25, 50, 75, 90, 95]
         percentile_diffs = {}
@@ -540,10 +542,10 @@ class StatisticalTester:
             control_p = np.percentile(control, p)
             treatment_p = np.percentile(treatment, p)
             percentile_diffs[f&#34;p{p}_diff&#34;] = treatment_p - control_p
-        
+
         # Determine significance
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Kolmogorov-Smirnov test&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -563,12 +565,12 @@ class StatisticalTester:
             &#39;interpretation&#39;: self._interpret_ks_result(ks_stat, significant),
             &#39;confidence_level&#39;: 1 - alpha
         }
-    
+
     def _interpret_ks_result(self, ks_stat: float, significant: bool) -&gt; str:
         &#34;&#34;&#34;Provide interpretation of KS test results.&#34;&#34;&#34;
         if not significant:
             return &#34;No significant difference between distributions&#34;
-        
+
         if ks_stat &lt; 0.1:
             return &#34;Very small difference between distributions&#34;
         elif ks_stat &lt; 0.25:
@@ -582,32 +584,32 @@ class StatisticalTester:
 def cohen_d(x: Union[list, np.ndarray], y: Union[list, np.ndarray]) -&gt; float:
     &#34;&#34;&#34;
     Calculate Cohen&#39;s d effect size for two samples.
-    
+
     Args:
         x: First sample
         y: Second sample
-        
+
     Returns:
         float: Cohen&#39;s d effect size
     &#34;&#34;&#34;
     nx = len(x)
     ny = len(y)
-    
+
     # Convert to numpy arrays
     x = np.array(x, dtype=float)
     y = np.array(y, dtype=float)
-    
+
     # Calculate means
     mx = np.mean(x)
     my = np.mean(y)
-    
+
     # Calculate standard deviations
     sx = np.std(x, ddof=1)
     sy = np.std(y, ddof=1)
-    
+
     # Pooled standard deviation
     pooled_sd = np.sqrt(((nx - 1) * sx**2 + (ny - 1) * sy**2) / (nx + ny - 2))
-    
+
     # Cohen&#39;s d
     return (my - mx) / pooled_sd if pooled_sd &gt; 0 else 0
 
@@ -615,10 +617,10 @@ def cohen_d(x: Union[list, np.ndarray], y: Union[list, np.ndarray]) -&gt; float:
 def convert_to_serializable(obj):
     &#34;&#34;&#34;
     Convert NumPy types to native Python types recursively to ensure JSON serialization works.
-    
+
     Args:
         obj: Any object that might contain NumPy types
-        
+
     Returns:
         Object with NumPy types converted to Python native types
     &#34;&#34;&#34;
@@ -667,32 +669,32 @@ def convert_to_serializable(obj):
 <pre><code class="python">def cohen_d(x: Union[list, np.ndarray], y: Union[list, np.ndarray]) -&gt; float:
     &#34;&#34;&#34;
     Calculate Cohen&#39;s d effect size for two samples.
-    
+
     Args:
         x: First sample
         y: Second sample
-        
+
     Returns:
         float: Cohen&#39;s d effect size
     &#34;&#34;&#34;
     nx = len(x)
     ny = len(y)
-    
+
     # Convert to numpy arrays
     x = np.array(x, dtype=float)
     y = np.array(y, dtype=float)
-    
+
     # Calculate means
     mx = np.mean(x)
     my = np.mean(y)
-    
+
     # Calculate standard deviations
     sx = np.std(x, ddof=1)
     sy = np.std(y, ddof=1)
-    
+
     # Pooled standard deviation
     pooled_sd = np.sqrt(((nx - 1) * sx**2 + (ny - 1) * sy**2) / (nx + ny - 2))
-    
+
     # Cohen&#39;s d
     return (my - mx) / pooled_sd if pooled_sd &gt; 0 else 0</code></pre>
 </details>
@@ -716,10 +718,10 @@ def convert_to_serializable(obj):
 <pre><code class="python">def convert_to_serializable(obj):
     &#34;&#34;&#34;
     Convert NumPy types to native Python types recursively to ensure JSON serialization works.
-    
+
     Args:
         obj: Any object that might contain NumPy types
-        
+
     Returns:
         Object with NumPy types converted to Python native types
     &#34;&#34;&#34;
@@ -769,40 +771,40 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
 </summary>
 <pre><code class="python">class StatisticalTester:
     &#34;&#34;&#34;
-    A class to perform statistical tests on experiment results. To do so, a control is defined, and then one or 
+    A class to perform statistical tests on experiment results. To do so, a control is defined, and then one or
     more treatments are compared to the control. The class supports various statistical tests, including t-tests,
     Mann-Whitney U tests, and ANOVA. The user can specify the type of test to run, the significance level, and
     the specific metrics to analyze. The results of the tests are returned in a structured format.
     &#34;&#34;&#34;
 
-    def __init__(self, control_experiment_data: Dict[str, list], 
+    def __init__(self, control_experiment_data: Dict[str, list],
                  treatments_experiment_data: Dict[str, Dict[str, list]],
                  results_key:str = None):
         &#34;&#34;&#34;
         Initialize with experiment results.
-        
+
         Args:
-            control_experiment_data (dict): Dictionary containing control experiment results with keys 
+            control_experiment_data (dict): Dictionary containing control experiment results with keys
                 as metric names and values as lists of values.
                 e.g.,{&#34;control_exp&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4], ...}}
-           treatments_experiment_data (dict): Dictionary containing experiment results with keys 
+           treatments_experiment_data (dict): Dictionary containing experiment results with keys
                 as experiment IDs and values as dicts of metric names to lists of values.
-                e.g., {&#34;exp1&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]}, 
+                e.g., {&#34;exp1&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]},
                        &#34;exp2&#34;: {&#34;metric1&#34;: [0.5, 0.6], &#34;metric2&#34;: [0.7, 0.8]}, ...}
         &#34;&#34;&#34;
-        
+
         # if results_key is provided, use it to extract the relevant data from the control and treatment data
         # e.g., {&#34;exp1&#34;: {&#34;results&#34;: {&#34;metric1&#34;: [0.1, 0.2], &#34;metric2&#34;: [0.3, 0.4]}}
         if results_key:
             control_experiment_data = {k: v[results_key] for k, v in control_experiment_data.items()}
             treatments_experiment_data = {k: v[results_key] for k, v in treatments_experiment_data.items()}
-            
+
         self.control_experiment_data = control_experiment_data
         self.treatments_experiment_data = treatments_experiment_data
-        
+
         # Validate input data
         self._validate_input_data()
-    
+
     def _validate_input_data(self):
         &#34;&#34;&#34;Validate the input data formats and structure.&#34;&#34;&#34;
         # Check that control and treatments are dictionaries
@@ -810,7 +812,7 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             raise TypeError(&#34;Control experiment data must be a dictionary&#34;)
         if not isinstance(self.treatments_experiment_data, dict):
             raise TypeError(&#34;Treatments experiment data must be a dictionary&#34;)
-        
+
         # Check that control has at least one experiment
         if not self.control_experiment_data:
             raise ValueError(&#34;Control experiment data cannot be empty&#34;)
@@ -818,58 +820,58 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
         # Check only one control
         if len(self.control_experiment_data) &gt; 1:
             raise ValueError(&#34;Only one control experiment is allowed&#34;)
-            
+
         # Validate control experiment structure
         for control_id, control_metrics in self.control_experiment_data.items():
             if not isinstance(control_metrics, dict):
                 raise TypeError(f&#34;Metrics for control experiment &#39;{control_id}&#39; must be a dictionary&#34;)
-            
+
             # Check that the metrics dictionary is not empty
             if not control_metrics:
                 raise ValueError(f&#34;Control experiment &#39;{control_id}&#39; has no metrics&#34;)
-                
+
             # Validate that metric values are lists
             for metric, values in control_metrics.items():
                 if not isinstance(values, list):
                     raise TypeError(f&#34;Values for metric &#39;{metric}&#39; in control experiment &#39;{control_id}&#39; must be a list&#34;)
-        
+
         # Check treatments have at least one experiment
         if not self.treatments_experiment_data:
             raise ValueError(&#34;Treatments experiment data cannot be empty&#34;)
-        
+
         # Validate treatment experiment structure
         for treatment_id, treatment_data in self.treatments_experiment_data.items():
             if not isinstance(treatment_data, dict):
                 raise TypeError(f&#34;Data for treatment &#39;{treatment_id}&#39; must be a dictionary&#34;)
-                
+
             # Check that the metrics dictionary is not empty
             if not treatment_data:
                 raise ValueError(f&#34;Treatment &#39;{treatment_id}&#39; has no metrics&#34;)
-            
+
             # Get all control metrics for overlap checking
             all_control_metrics = set()
             for control_metrics in self.control_experiment_data.values():
                 all_control_metrics.update(control_metrics.keys())
-                
+
             # Check if there&#39;s any overlap between control and treatment metrics
             common_metrics = all_control_metrics.intersection(set(treatment_data.keys()))
             if not common_metrics:
                 logger.warning(f&#34;Treatment &#39;{treatment_id}&#39; has no metrics in common with any control experiment&#34;)
-            
+
             # Check that treatment metrics are lists
             for metric, values in treatment_data.items():
                 if not isinstance(values, list):
                     raise TypeError(f&#34;Values for metric &#39;{metric}&#39; in treatment &#39;{treatment_id}&#39; must be a list&#34;)
-    
-    def run_test(self, 
-                test_type: str=&#34;welch_t_test&#34;, 
-                alpha: float = 0.05, 
+
+    def run_test(self,
+                test_type: str=&#34;welch_t_test&#34;,
+                alpha: float = 0.05,
                 **kwargs) -&gt; Dict[str, Dict[str, Any]]:
         &#34;&#34;&#34;
         Run the specified statistical test on the control and treatments data.
 
         Args:
-            test_type (str): Type of statistical test to run. 
+            test_type (str): Type of statistical test to run.
                 Options: &#39;t_test&#39;, &#39;welch_t_test&#39;, &#39;mann_whitney&#39;, &#39;anova&#39;, &#39;chi_square&#39;, &#39;ks_test&#39;
             alpha (float): Significance level, defaults to 0.05
             **kwargs: Additional arguments for specific test types.
@@ -886,10 +888,10 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;chi_square&#39;: self._run_chi_square,
             &#39;ks_test&#39;: self._run_ks_test
         }
-        
+
         if test_type not in supported_tests:
             raise ValueError(f&#34;Unsupported test type: {test_type}. Supported types: {list(supported_tests.keys())}&#34;)
-            
+
         results = {}
         for control_id, control_data in self.control_experiment_data.items():
             # get all metrics from control data
@@ -897,57 +899,57 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             metrics.update(control_data.keys())
             for treatment_id, treatment_data in self.treatments_experiment_data.items():
                 results[treatment_id] = {}
-                
+
                 for metric in metrics:
                     # Skip metrics not in treatment data
                     if metric not in treatment_data:
                         logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
                         continue
-                    
+
                     control_values = control_data[metric]
                     treatment_values = treatment_data[metric]
-                    
+
                     # Skip if either control or treatment has no values
                     if len(control_values) == 0 or len(treatment_values) == 0:
                         logger.warning(f&#34;Skipping metric &#39;{metric}&#39; for treatment &#39;{treatment_id}&#39; due to empty values&#34;)
                         continue
-                    
+
                     # Run the selected test and convert to JSON serializable types
                     test_result = supported_tests[test_type](control_values, treatment_values, alpha, **kwargs)
                     results[treatment_id][metric] = convert_to_serializable(test_result)
-        
+
         return results
-    
+
     def _run_t_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Student&#39;s t-test (equal variance assumed).&#34;&#34;&#34;
         # Convert to numpy arrays for calculations
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
         mean_diff = treatment_mean - control_mean
-        
+
         # Run the t-test
         t_stat, p_value = stats.ttest_ind(control, treatment, equal_var=True)
-        
+
         # Calculate confidence interval
         control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        pooled_std = np.sqrt(((len(control) - 1) * control_std**2 + 
-                              (len(treatment) - 1) * treatment_std**2) / 
+        pooled_std = np.sqrt(((len(control) - 1) * control_std**2 +
+                              (len(treatment) - 1) * treatment_std**2) /
                             (len(control) + len(treatment) - 2))
-        
+
         se = pooled_std * np.sqrt(1/len(control) + 1/len(treatment))
         critical_value = stats.t.ppf(1 - alpha/2, len(control) + len(treatment) - 2)
         margin_error = critical_value * se
         ci_lower = mean_diff - margin_error
         ci_upper = mean_diff + margin_error
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Student t-test (equal variance)&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -965,42 +967,42 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;treatment_std&#39;: treatment_std,
             &#39;effect_size&#39;: cohen_d(control, treatment)
         }
-    
+
     def _run_welch_t_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Welch&#39;s t-test (unequal variance).&#34;&#34;&#34;
         # Convert to numpy arrays for calculations
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
         mean_diff = treatment_mean - control_mean
-        
+
         # Run Welch&#39;s t-test
         t_stat, p_value = stats.ttest_ind(control, treatment, equal_var=False)
-        
+
         # Calculate confidence interval (for Welch&#39;s t-test)
         control_var = np.var(control, ddof=1)
         treatment_var = np.var(treatment, ddof=1)
-        
+
         # Calculate effective degrees of freedom (Welch-Satterthwaite equation)
         v_num = (control_var/len(control) + treatment_var/len(treatment))**2
         v_denom = (control_var/len(control))**2/(len(control)-1) + (treatment_var/len(treatment))**2/(len(treatment)-1)
         df = v_num / v_denom if v_denom &gt; 0 else float(&#39;inf&#39;)
-        
+
         se = np.sqrt(control_var/len(control) + treatment_var/len(treatment))
         critical_value = stats.t.ppf(1 - alpha/2, df)
         margin_error = critical_value * se
         ci_lower = mean_diff - margin_error
         ci_upper = mean_diff + margin_error
-        
+
         control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Welch t-test (unequal variance)&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -1019,21 +1021,21 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;treatment_std&#39;: treatment_std,
             &#39;effect_size&#39;: cohen_d(control, treatment)
         }
-    
+
     def _run_mann_whitney(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Mann-Whitney U test (non-parametric test).&#34;&#34;&#34;
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Calculate basic statistics
         control_median = np.median(control)
         treatment_median = np.median(treatment)
         median_diff = treatment_median - control_median
-        
+
         # Run the Mann-Whitney U test
         u_stat, p_value = stats.mannwhitneyu(control, treatment, alternative=&#39;two-sided&#39;)
-        
+
         # Calculate common language effect size
         # (probability that a randomly selected value from treatment is greater than control)
         count = 0
@@ -1042,16 +1044,16 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
                 if tc &gt; cc:
                     count += 1
         cles = count / (len(treatment) * len(control))
-        
+
         # Calculate approximate confidence interval using bootstrap
         try:
             from scipy.stats import bootstrap
-            
+
             def median_diff_func(x, y):
                 return np.median(x) - np.median(y)
-            
-            res = bootstrap((control, treatment), median_diff_func, 
-                            confidence_level=1-alpha, 
+
+            res = bootstrap((control, treatment), median_diff_func,
+                            confidence_level=1-alpha,
                             n_resamples=1000,
                             random_state=42)
             ci_lower, ci_upper = res.confidence_interval
@@ -1059,10 +1061,10 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             # If bootstrap is not available, return None for confidence interval
             ci_lower, ci_upper = None, None
             logger.warning(&#34;SciPy bootstrap not available, skipping confidence interval calculation&#34;)
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Mann-Whitney U test&#39;,
             &#39;control_median&#39;: control_median,
@@ -1078,30 +1080,30 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;treatment_sample_size&#39;: len(treatment),
             &#39;effect_size&#39;: cles
         }
-    
+
     def _run_anova(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run one-way ANOVA test.&#34;&#34;&#34;
         # For ANOVA, we typically need multiple groups, but we can still run it with just two
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Run one-way ANOVA
         f_stat, p_value = stats.f_oneway(control, treatment)
-        
+
         # Calculate effect size (eta-squared)
         total_values = np.concatenate([control, treatment])
         grand_mean = np.mean(total_values)
-        
+
         ss_total = np.sum((total_values - grand_mean) ** 2)
-        ss_between = (len(control) * (np.mean(control) - grand_mean) ** 2 + 
+        ss_between = (len(control) * (np.mean(control) - grand_mean) ** 2 +
                      len(treatment) * (np.mean(treatment) - grand_mean) ** 2)
-        
+
         eta_squared = ss_between / ss_total if ss_total &gt; 0 else 0
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;One-way ANOVA&#39;,
             &#39;f_statistic&#39;: f_stat,
@@ -1112,30 +1114,30 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;effect_size&#39;: eta_squared,
             &#39;effect_size_type&#39;: &#39;eta_squared&#39;
         }
-    
+
     def _run_chi_square(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;Run Chi-square test for categorical data.&#34;&#34;&#34;
         # For chi-square, we assume the values represent counts in different categories
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+
         # Check if the arrays are the same length (same number of categories)
         if len(control) != len(treatment):
             raise ValueError(&#34;Control and treatment must have the same number of categories for chi-square test&#34;)
-        
+
         # Run chi-square test
         contingency_table = np.vstack([control, treatment])
         chi2_stat, p_value, dof, expected = stats.chi2_contingency(contingency_table)
-        
+
         # Calculate Cramer&#39;s V as effect size
         n = np.sum(contingency_table)
         min_dim = min(contingency_table.shape) - 1
         cramers_v = np.sqrt(chi2_stat / (n * min_dim)) if n * min_dim &gt; 0 else 0
-        
+
         # Determine if the result is significant
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Chi-square test&#39;,
             &#39;chi2_statistic&#39;: chi2_stat,
@@ -1145,23 +1147,23 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;effect_size&#39;: cramers_v,
             &#39;effect_size_type&#39;: &#39;cramers_v&#39;
         }
-    
+
     def check_assumptions(self, metric: str) -&gt; Dict[str, Dict[str, Any]]:
         &#34;&#34;&#34;
         Check statistical assumptions for the given metric across all treatments.
-        
+
         Args:
             metric (str): The metric to check assumptions for.
-            
+
         Returns:
             dict: Dictionary with results of assumption checks for each treatment.
         &#34;&#34;&#34;
         if metric not in self.control_experiment_data:
             raise ValueError(f&#34;Metric &#39;{metric}&#39; not found in control data&#34;)
-            
+
         results = {}
         control_values = np.array(self.control_experiment_data[metric], dtype=float)
-        
+
         # Check normality of control
         control_shapiro = stats.shapiro(control_values)
         control_normality = {
@@ -1170,14 +1172,14 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;p_value&#39;: control_shapiro[1],
             &#39;normal&#39;: control_shapiro[1] &gt;= 0.05
         }
-        
+
         for treatment_id, treatment_data in self.treatments_experiment_data.items():
             if metric not in treatment_data:
                 logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
                 continue
-                
+
             treatment_values = np.array(treatment_data[metric], dtype=float)
-            
+
             # Check normality of treatment
             treatment_shapiro = stats.shapiro(treatment_values)
             treatment_normality = {
@@ -1186,7 +1188,7 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
                 &#39;p_value&#39;: treatment_shapiro[1],
                 &#39;normal&#39;: treatment_shapiro[1] &gt;= 0.05
             }
-            
+
             # Check homogeneity of variance
             levene_test = stats.levene(control_values, treatment_values)
             variance_homogeneity = {
@@ -1195,19 +1197,19 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
                 &#39;p_value&#39;: levene_test[1],
                 &#39;equal_variance&#39;: levene_test[1] &gt;= 0.05
             }
-            
+
             # Store results and convert to JSON serializable types
             results[treatment_id] = convert_to_serializable({
                 &#39;control_normality&#39;: control_normality,
                 &#39;treatment_normality&#39;: treatment_normality,
                 &#39;variance_homogeneity&#39;: variance_homogeneity,
-                &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;], 
+                &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;],
                                                        treatment_normality[&#39;normal&#39;],
                                                        variance_homogeneity[&#39;equal_variance&#39;])
             })
-            
+
         return results
-    
+
     def _recommend_test(self, control_normal: bool, treatment_normal: bool, equal_variance: bool) -&gt; str:
         &#34;&#34;&#34;Recommend a statistical test based on assumption checks.&#34;&#34;&#34;
         if control_normal and treatment_normal:
@@ -1221,52 +1223,54 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
     def _run_ks_test(self, control_values: list, treatment_values: list, alpha: float, **kwargs) -&gt; Dict[str, Any]:
         &#34;&#34;&#34;
         Run Kolmogorov-Smirnov test to compare distributions.
-        
+
         This test compares the empirical cumulative distribution functions (ECDFs) of two samples
         to determine if they come from the same distribution. It&#39;s particularly useful for:
-        - Categorical responses (e.g., &#34;Yes&#34;/&#34;No&#34;/&#34;Maybe&#34;) when converted to ordinal values
+        - Ordinal responses with a meaningful numeric ordering
         - Continuous data where you want to compare entire distributions, not just means
         - Detecting differences in distribution shape, spread, or location
+
+        The additional overlap coefficient is the shared probability mass in 49
+        common equal-width histogram bins over the pooled range. It is a
+        bin-dependent estimate for continuous data, separate from the unbinned KS
+        statistic and p-value. Identical constant samples have complete overlap.
         &#34;&#34;&#34;
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
-        
+        if (control.ndim != 1 or treatment.ndim != 1
+                or not control.size or not treatment.size
+                or not np.isfinite(control).all() or not np.isfinite(treatment).all()):
+            raise ValueError(&#34;KS test requires nonempty, finite, one-dimensional samples.&#34;)
+
         # Calculate basic statistics
         control_median = np.median(control)
         treatment_median = np.median(treatment)
         control_mean = np.mean(control)
         treatment_mean = np.mean(treatment)
-        
+
         # Run the Kolmogorov-Smirnov test
         ks_stat, p_value = stats.ks_2samp(control, treatment)
-        
+
         # Calculate distribution characteristics
-        control_std = np.std(control, ddof=1) 
+        control_std = np.std(control, ddof=1)
         treatment_std = np.std(treatment, ddof=1)
-        
+
         # Calculate effect size using the KS statistic itself as a measure
         # KS statistic ranges from 0 (identical distributions) to 1 (completely different)
         effect_size = ks_stat
-        
-        # Additional distribution comparison metrics
-        # Calculate overlap coefficient (area under the minimum of two PDFs)
-        try:
-            # Create histograms for overlap calculation
-            combined_range = np.linspace(
-                min(np.min(control), np.min(treatment)),
-                max(np.max(control), np.max(treatment)),
-                50
-            )
-            control_hist, _ = np.histogram(control, bins=combined_range, density=True)
-            treatment_hist, _ = np.histogram(treatment, bins=combined_range, density=True)
-            
-            # Calculate overlap (intersection over union-like metric)
-            overlap = np.sum(np.minimum(control_hist, treatment_hist)) / np.sum(np.maximum(control_hist, treatment_hist))
-            overlap = overlap if not np.isnan(overlap) else 0.0
-        except:
-            overlap = None
-        
+
+        low = min(np.min(control), np.min(treatment))
+        high = max(np.max(control), np.max(treatment))
+        if low == high:
+            overlap = 1.0
+        else:
+            combined_range = np.linspace(low, high, 50)
+            control_hist, _ = np.histogram(control, bins=combined_range)
+            treatment_hist, _ = np.histogram(treatment, bins=combined_range)
+            overlap = np.minimum(control_hist / control.size,
+                                 treatment_hist / treatment.size).sum()
+
         # Calculate percentile differences for additional insights
         percentiles = [25, 50, 75, 90, 95]
         percentile_diffs = {}
@@ -1274,10 +1278,10 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             control_p = np.percentile(control, p)
             treatment_p = np.percentile(treatment, p)
             percentile_diffs[f&#34;p{p}_diff&#34;] = treatment_p - control_p
-        
+
         # Determine significance
         significant = p_value &lt; alpha
-        
+
         return {
             &#39;test_type&#39;: &#39;Kolmogorov-Smirnov test&#39;,
             &#39;control_mean&#39;: control_mean,
@@ -1297,12 +1301,12 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;interpretation&#39;: self._interpret_ks_result(ks_stat, significant),
             &#39;confidence_level&#39;: 1 - alpha
         }
-    
+
     def _interpret_ks_result(self, ks_stat: float, significant: bool) -&gt; str:
         &#34;&#34;&#34;Provide interpretation of KS test results.&#34;&#34;&#34;
         if not significant:
             return &#34;No significant difference between distributions&#34;
-        
+
         if ks_stat &lt; 0.1:
             return &#34;Very small difference between distributions&#34;
         elif ks_stat &lt; 0.25:
@@ -1336,19 +1340,19 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
 <pre><code class="python">def check_assumptions(self, metric: str) -&gt; Dict[str, Dict[str, Any]]:
     &#34;&#34;&#34;
     Check statistical assumptions for the given metric across all treatments.
-    
+
     Args:
         metric (str): The metric to check assumptions for.
-        
+
     Returns:
         dict: Dictionary with results of assumption checks for each treatment.
     &#34;&#34;&#34;
     if metric not in self.control_experiment_data:
         raise ValueError(f&#34;Metric &#39;{metric}&#39; not found in control data&#34;)
-        
+
     results = {}
     control_values = np.array(self.control_experiment_data[metric], dtype=float)
-    
+
     # Check normality of control
     control_shapiro = stats.shapiro(control_values)
     control_normality = {
@@ -1357,14 +1361,14 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
         &#39;p_value&#39;: control_shapiro[1],
         &#39;normal&#39;: control_shapiro[1] &gt;= 0.05
     }
-    
+
     for treatment_id, treatment_data in self.treatments_experiment_data.items():
         if metric not in treatment_data:
             logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
             continue
-            
+
         treatment_values = np.array(treatment_data[metric], dtype=float)
-        
+
         # Check normality of treatment
         treatment_shapiro = stats.shapiro(treatment_values)
         treatment_normality = {
@@ -1373,7 +1377,7 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;p_value&#39;: treatment_shapiro[1],
             &#39;normal&#39;: treatment_shapiro[1] &gt;= 0.05
         }
-        
+
         # Check homogeneity of variance
         levene_test = stats.levene(control_values, treatment_values)
         variance_homogeneity = {
@@ -1382,17 +1386,17 @@ e.g., {"exp1": {"metric1": [0.1, 0.2], "metric2": [0.3, 0.4]},
             &#39;p_value&#39;: levene_test[1],
             &#39;equal_variance&#39;: levene_test[1] &gt;= 0.05
         }
-        
+
         # Store results and convert to JSON serializable types
         results[treatment_id] = convert_to_serializable({
             &#39;control_normality&#39;: control_normality,
             &#39;treatment_normality&#39;: treatment_normality,
             &#39;variance_homogeneity&#39;: variance_homogeneity,
-            &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;], 
+            &#39;recommended_test&#39;: self._recommend_test(control_normality[&#39;normal&#39;],
                                                    treatment_normality[&#39;normal&#39;],
                                                    variance_homogeneity[&#39;equal_variance&#39;])
         })
-        
+
     return results</code></pre>
 </details>
 </dd>
@@ -1421,15 +1425,15 @@ Each key is the treatment ID and each value is a dictionary with test results.</
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def run_test(self, 
-            test_type: str=&#34;welch_t_test&#34;, 
-            alpha: float = 0.05, 
+<pre><code class="python">def run_test(self,
+            test_type: str=&#34;welch_t_test&#34;,
+            alpha: float = 0.05,
             **kwargs) -&gt; Dict[str, Dict[str, Any]]:
     &#34;&#34;&#34;
     Run the specified statistical test on the control and treatments data.
 
     Args:
-        test_type (str): Type of statistical test to run. 
+        test_type (str): Type of statistical test to run.
             Options: &#39;t_test&#39;, &#39;welch_t_test&#39;, &#39;mann_whitney&#39;, &#39;anova&#39;, &#39;chi_square&#39;, &#39;ks_test&#39;
         alpha (float): Significance level, defaults to 0.05
         **kwargs: Additional arguments for specific test types.
@@ -1446,10 +1450,10 @@ Each key is the treatment ID and each value is a dictionary with test results.</
         &#39;chi_square&#39;: self._run_chi_square,
         &#39;ks_test&#39;: self._run_ks_test
     }
-    
+
     if test_type not in supported_tests:
         raise ValueError(f&#34;Unsupported test type: {test_type}. Supported types: {list(supported_tests.keys())}&#34;)
-        
+
     results = {}
     for control_id, control_data in self.control_experiment_data.items():
         # get all metrics from control data
@@ -1457,25 +1461,25 @@ Each key is the treatment ID and each value is a dictionary with test results.</
         metrics.update(control_data.keys())
         for treatment_id, treatment_data in self.treatments_experiment_data.items():
             results[treatment_id] = {}
-            
+
             for metric in metrics:
                 # Skip metrics not in treatment data
                 if metric not in treatment_data:
                     logger.warning(f&#34;Metric &#39;{metric}&#39; not found in treatment &#39;{treatment_id}&#39;&#34;)
                     continue
-                
+
                 control_values = control_data[metric]
                 treatment_values = treatment_data[metric]
-                
+
                 # Skip if either control or treatment has no values
                 if len(control_values) == 0 or len(treatment_values) == 0:
                     logger.warning(f&#34;Skipping metric &#39;{metric}&#39; for treatment &#39;{treatment_id}&#39; due to empty values&#34;)
                     continue
-                
+
                 # Run the selected test and convert to JSON serializable types
                 test_result = supported_tests[test_type](control_values, treatment_values, alpha, **kwargs)
                 results[treatment_id][metric] = convert_to_serializable(test_result)
-    
+
     return results</code></pre>
 </details>
 </dd>

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.factory.sampling API documentation</title>
+<meta name="description" content="Typed closed-vocabulary sampling plans with exact public-value reconstruction." />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.factory.sampling</code></h1>
+</header>
+<section id="section-intro">
+<p>Typed closed-vocabulary sampling plans with exact public-value reconstruction.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Typed closed-vocabulary sampling plans with exact public-value reconstruction.&#34;&#34;&#34;
+
+import copy
+import math
+
+
+def sampling_plan_spec(parameters):
+    &#34;&#34;&#34;Build identifier-based input and a strict schema without changing option meanings.&#34;&#34;&#34;
+    n = parameters[&#34;N&#34;]
+    if type(n) is not int or n &lt; 1:
+        raise ValueError(&#34;N must be a positive integer.&#34;)
+    for key in (&#34;min_sampling_directives&#34;, &#34;max_sampling_directives&#34;,
+                &#34;max_quantity_per_sample_directive&#34;):
+        value = parameters[key]
+        if value is not None and (type(value) is not int or value &lt; 1):
+            raise ValueError(f&#34;{key} must be a positive integer or None.&#34;)
+    cap = parameters[&#34;max_quantity_per_sample_directive&#34;]
+    lower = max(min(n, parameters[&#34;min_sampling_directives&#34;] or 1),
+                math.ceil(n / cap) if cap else 1)
+    upper = min(n, parameters[&#34;max_sampling_directives&#34;] or n)
+    if lower &gt; upper:
+        raise ValueError(&#34;Sampling directive and quantity limits cannot cover N people.&#34;)
+
+    dimensions = parameters[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;]
+    if not isinstance(dimensions, list) or not dimensions:
+        raise ValueError(&#34;Sampling dimensions must be a nonempty list.&#34;)
+    names = [dimension[&#34;name&#34;] for dimension in dimensions]
+    if any(not isinstance(name, str) or not name for name in names) or len(set(names)) != len(names):
+        raise ValueError(&#34;Sampling dimensions require unique nonempty names.&#34;)
+    properties, indexed = {}, {}
+    for i, dimension in enumerate(dimensions, 1):
+        key = str(i)
+        if type(dimension.get(&#34;required&#34;, False)) is not bool:
+            raise ValueError(&#34;A dimension&#39;s required flag must be a boolean.&#34;)
+        if type(dimension.get(&#34;integer&#34;, False)) is not bool:
+            raise ValueError(&#34;A dimension&#39;s integer flag must be a boolean.&#34;)
+        if (&#34;range&#34; in dimension) == (&#34;values&#34; in dimension):
+            raise ValueError(&#34;Each dimension requires either a range or categorical values.&#34;)
+        if dimension.get(&#34;integer&#34;, False) and &#34;range&#34; not in dimension:
+            raise ValueError(&#34;The integer flag requires a numeric range dimension.&#34;)
+        if &#34;range&#34; in dimension:
+            bounds = dimension[&#34;range&#34;]
+            if (not isinstance(bounds, list) or len(bounds) != 2
+                    or any(type(v) not in (int, float) or not math.isfinite(v) for v in bounds)
+                    or bounds[0] &gt; bounds[1]):
+                raise ValueError(&#34;Numeric dimensions require ordered finite bounds.&#34;)
+            if dimension.get(&#34;integer&#34;, False) and any(type(v) is not int for v in bounds):
+                raise ValueError(&#34;Integer dimensions require integer bounds.&#34;)
+            scalar = {&#34;type&#34;: &#34;integer&#34; if dimension.get(&#34;integer&#34;, False) else &#34;number&#34;,
+                      &#34;minimum&#34;: bounds[0], &#34;maximum&#34;: bounds[1]}
+            variants = [scalar, {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: scalar, &#34;minItems&#34;: 2, &#34;maxItems&#34;: 2}]
+            indexed[key] = copy.deepcopy(dimension)
+        else:
+            values = dimension[&#34;values&#34;]
+            if not isinstance(values, (list, dict)) or not values:
+                raise ValueError(&#34;Categorical values must be a nonempty list or weighted dictionary.&#34;)
+            if any(not isinstance(value, str) or not value for value in values):
+                raise ValueError(&#34;Categorical options must be nonempty strings.&#34;)
+            options = {str(j): value for j, value in enumerate(values, 1)}
+            variants = [{&#34;type&#34;: &#34;array&#34;,
+                         &#34;items&#34;: {&#34;type&#34;: &#34;integer&#34;, &#34;enum&#34;: list(range(1, len(options) + 1))},
+                         &#34;minItems&#34;: 1, &#34;maxItems&#34;: len(options)}]
+            indexed[key] = {&#34;name&#34;: dimension[&#34;name&#34;], &#34;options&#34;: options}
+            if isinstance(values, dict):
+                indexed[key][&#34;supplied_option_weights&#34;] = {
+                    str(j): weight for j, weight in enumerate(values.values(), 1)
+                }
+        if not parameters[&#34;enforce_usage_of_all_dimensions&#34;] and not dimension.get(&#34;required&#34;, False):
+            variants.append({&#34;type&#34;: &#34;null&#34;})
+        if dimension.get(&#34;required&#34;, False):
+            indexed[key][&#34;required&#34;] = True
+        properties[key] = {&#34;anyOf&#34;: variants}
+    quantity = {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1}
+    if cap is not None:
+        quantity[&#34;maximum&#34;] = cap
+    fields = {
+        &#34;id&#34;: {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1},
+        &#34;subpopulation_description&#34;: {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1},
+        &#34;sampled_values&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                           &#34;properties&#34;: properties, &#34;required&#34;: list(properties)},
+        &#34;quantity&#34;: quantity,
+    }
+    directives = {&#34;type&#34;: &#34;array&#34;, &#34;minItems&#34;: lower, &#34;maxItems&#34;: upper,
+                  &#34;items&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                            &#34;properties&#34;: fields, &#34;required&#34;: list(fields)}}
+    schema = {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+              &#34;properties&#34;: {&#34;sample_plan&#34;: directives}, &#34;required&#34;: [&#34;sample_plan&#34;]}
+    payload = copy.deepcopy(parameters)
+    payload[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;] = indexed
+    payload[&#34;min_sampling_directives&#34;] = lower
+    payload[&#34;max_sampling_directives&#34;] = upper
+    return payload, {&#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
+        &#34;name&#34;: &#34;sampling_plan_by_identifiers&#34;, &#34;strict&#34;: True, &#34;schema&#34;: schema}}
+
+
+def restore_sampling_plan(parameters, value):
+    &#34;&#34;&#34;Reject malformed selections and restore exact names/options, without semantic repair.&#34;&#34;&#34;
+    payload, _ = sampling_plan_spec(parameters)
+    if not isinstance(value, dict) or set(value) != {&#34;sample_plan&#34;}:
+        raise ValueError(&#34;Expected a sample_plan object.&#34;)
+    plan = value[&#34;sample_plan&#34;]
+    if (not isinstance(plan, list)
+            or not payload[&#34;min_sampling_directives&#34;] &lt;= len(plan) &lt;= payload[&#34;max_sampling_directives&#34;]):
+        raise ValueError(&#34;Sampling directive count is outside the supplied limits.&#34;)
+    dimensions = parameters[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;]
+    expected = {str(i) for i in range(1, len(dimensions) + 1)}
+    restored_plan = []
+    for index, directive in enumerate(plan, 1):
+        if not isinstance(directive, dict) or set(directive) != {
+                &#34;id&#34;, &#34;subpopulation_description&#34;, &#34;sampled_values&#34;, &#34;quantity&#34;}:
+            raise ValueError(&#34;Invalid sampling directive fields.&#34;)
+        if type(directive[&#34;id&#34;]) is not int or directive[&#34;id&#34;] != index:
+            raise ValueError(&#34;Sampling directive IDs must be consecutive integers starting at 1.&#34;)
+        quantity = directive[&#34;quantity&#34;]
+        cap = parameters[&#34;max_quantity_per_sample_directive&#34;]
+        if type(quantity) is not int or quantity &lt; 1 or (cap is not None and quantity &gt; cap):
+            raise ValueError(&#34;Invalid sampling directive quantity.&#34;)
+        description = directive[&#34;subpopulation_description&#34;]
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError(&#34;Sampling directives require a nonempty description.&#34;)
+        selected = directive[&#34;sampled_values&#34;]
+        if not isinstance(selected, dict) or set(selected) != expected:
+            raise ValueError(&#34;Selections must include exactly every dimension slot.&#34;)
+        restored = {}
+        for i, dimension in enumerate(dimensions, 1):
+            selection = selected[str(i)]
+            if selection is None:
+                if parameters[&#34;enforce_usage_of_all_dimensions&#34;] or dimension.get(&#34;required&#34;, False):
+                    raise ValueError(&#34;A required dimension cannot be unconstrained.&#34;)
+                continue
+            if &#34;range&#34; in dimension:
+                values = selection if isinstance(selection, list) else [selection]
+                low, high = dimension[&#34;range&#34;]
+                if dimension.get(&#34;integer&#34;, False) and any(type(v) is not int for v in values):
+                    raise ValueError(&#34;Integer dimensions require integer selections.&#34;)
+                if (len(values) not in (1, 2)
+                        or any(type(v) not in (int, float) or not math.isfinite(v)
+                               or not low &lt;= v &lt;= high for v in values)
+                        or (isinstance(selection, list) and (len(values) != 2 or values[0] &gt; values[1]))):
+                    raise ValueError(&#34;Numeric selection must be a scalar or ordered in-bounds pair.&#34;)
+                restored[dimension[&#34;name&#34;]] = copy.deepcopy(selection)
+            else:
+                options = list(dimension[&#34;values&#34;])
+                if (not isinstance(selection, list) or not selection
+                        or any(type(option) is not int or not 1 &lt;= option &lt;= len(options)
+                               for option in selection)
+                        or len(set(selection)) != len(selection)):
+                    raise ValueError(&#34;Categorical selection requires unique in-range option identifiers.&#34;)
+                strings = [s for j, s in enumerate(options, 1) if j in selection]
+                restored[dimension[&#34;name&#34;]] = strings[0] if len(strings) == 1 else strings
+        if not restored:
+            raise ValueError(&#34;A directive cannot omit every dimension.&#34;)
+        restored_plan.append({**directive, &#34;sampled_values&#34;: restored})
+    total = sum(d[&#34;quantity&#34;] for d in restored_plan)
+    if total != parameters[&#34;N&#34;]:
+        raise ValueError(f&#34;Sampling quantities must sum to exactly N={parameters[&#39;N&#39;]}; got {total}.&#34;)
+    return {&#34;sample_plan&#34;: restored_plan}</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.factory.sampling.restore_sampling_plan"><code class="name flex">
+<span>def <span class="ident">restore_sampling_plan</span></span>(<span>parameters, value)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Reject malformed selections and restore exact names/options, without semantic repair.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def restore_sampling_plan(parameters, value):
+    &#34;&#34;&#34;Reject malformed selections and restore exact names/options, without semantic repair.&#34;&#34;&#34;
+    payload, _ = sampling_plan_spec(parameters)
+    if not isinstance(value, dict) or set(value) != {&#34;sample_plan&#34;}:
+        raise ValueError(&#34;Expected a sample_plan object.&#34;)
+    plan = value[&#34;sample_plan&#34;]
+    if (not isinstance(plan, list)
+            or not payload[&#34;min_sampling_directives&#34;] &lt;= len(plan) &lt;= payload[&#34;max_sampling_directives&#34;]):
+        raise ValueError(&#34;Sampling directive count is outside the supplied limits.&#34;)
+    dimensions = parameters[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;]
+    expected = {str(i) for i in range(1, len(dimensions) + 1)}
+    restored_plan = []
+    for index, directive in enumerate(plan, 1):
+        if not isinstance(directive, dict) or set(directive) != {
+                &#34;id&#34;, &#34;subpopulation_description&#34;, &#34;sampled_values&#34;, &#34;quantity&#34;}:
+            raise ValueError(&#34;Invalid sampling directive fields.&#34;)
+        if type(directive[&#34;id&#34;]) is not int or directive[&#34;id&#34;] != index:
+            raise ValueError(&#34;Sampling directive IDs must be consecutive integers starting at 1.&#34;)
+        quantity = directive[&#34;quantity&#34;]
+        cap = parameters[&#34;max_quantity_per_sample_directive&#34;]
+        if type(quantity) is not int or quantity &lt; 1 or (cap is not None and quantity &gt; cap):
+            raise ValueError(&#34;Invalid sampling directive quantity.&#34;)
+        description = directive[&#34;subpopulation_description&#34;]
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError(&#34;Sampling directives require a nonempty description.&#34;)
+        selected = directive[&#34;sampled_values&#34;]
+        if not isinstance(selected, dict) or set(selected) != expected:
+            raise ValueError(&#34;Selections must include exactly every dimension slot.&#34;)
+        restored = {}
+        for i, dimension in enumerate(dimensions, 1):
+            selection = selected[str(i)]
+            if selection is None:
+                if parameters[&#34;enforce_usage_of_all_dimensions&#34;] or dimension.get(&#34;required&#34;, False):
+                    raise ValueError(&#34;A required dimension cannot be unconstrained.&#34;)
+                continue
+            if &#34;range&#34; in dimension:
+                values = selection if isinstance(selection, list) else [selection]
+                low, high = dimension[&#34;range&#34;]
+                if dimension.get(&#34;integer&#34;, False) and any(type(v) is not int for v in values):
+                    raise ValueError(&#34;Integer dimensions require integer selections.&#34;)
+                if (len(values) not in (1, 2)
+                        or any(type(v) not in (int, float) or not math.isfinite(v)
+                               or not low &lt;= v &lt;= high for v in values)
+                        or (isinstance(selection, list) and (len(values) != 2 or values[0] &gt; values[1]))):
+                    raise ValueError(&#34;Numeric selection must be a scalar or ordered in-bounds pair.&#34;)
+                restored[dimension[&#34;name&#34;]] = copy.deepcopy(selection)
+            else:
+                options = list(dimension[&#34;values&#34;])
+                if (not isinstance(selection, list) or not selection
+                        or any(type(option) is not int or not 1 &lt;= option &lt;= len(options)
+                               for option in selection)
+                        or len(set(selection)) != len(selection)):
+                    raise ValueError(&#34;Categorical selection requires unique in-range option identifiers.&#34;)
+                strings = [s for j, s in enumerate(options, 1) if j in selection]
+                restored[dimension[&#34;name&#34;]] = strings[0] if len(strings) == 1 else strings
+        if not restored:
+            raise ValueError(&#34;A directive cannot omit every dimension.&#34;)
+        restored_plan.append({**directive, &#34;sampled_values&#34;: restored})
+    total = sum(d[&#34;quantity&#34;] for d in restored_plan)
+    if total != parameters[&#34;N&#34;]:
+        raise ValueError(f&#34;Sampling quantities must sum to exactly N={parameters[&#39;N&#39;]}; got {total}.&#34;)
+    return {&#34;sample_plan&#34;: restored_plan}</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.factory.sampling.sampling_plan_spec"><code class="name flex">
+<span>def <span class="ident">sampling_plan_spec</span></span>(<span>parameters)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Build identifier-based input and a strict schema without changing option meanings.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def sampling_plan_spec(parameters):
+    &#34;&#34;&#34;Build identifier-based input and a strict schema without changing option meanings.&#34;&#34;&#34;
+    n = parameters[&#34;N&#34;]
+    if type(n) is not int or n &lt; 1:
+        raise ValueError(&#34;N must be a positive integer.&#34;)
+    for key in (&#34;min_sampling_directives&#34;, &#34;max_sampling_directives&#34;,
+                &#34;max_quantity_per_sample_directive&#34;):
+        value = parameters[key]
+        if value is not None and (type(value) is not int or value &lt; 1):
+            raise ValueError(f&#34;{key} must be a positive integer or None.&#34;)
+    cap = parameters[&#34;max_quantity_per_sample_directive&#34;]
+    lower = max(min(n, parameters[&#34;min_sampling_directives&#34;] or 1),
+                math.ceil(n / cap) if cap else 1)
+    upper = min(n, parameters[&#34;max_sampling_directives&#34;] or n)
+    if lower &gt; upper:
+        raise ValueError(&#34;Sampling directive and quantity limits cannot cover N people.&#34;)
+
+    dimensions = parameters[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;]
+    if not isinstance(dimensions, list) or not dimensions:
+        raise ValueError(&#34;Sampling dimensions must be a nonempty list.&#34;)
+    names = [dimension[&#34;name&#34;] for dimension in dimensions]
+    if any(not isinstance(name, str) or not name for name in names) or len(set(names)) != len(names):
+        raise ValueError(&#34;Sampling dimensions require unique nonempty names.&#34;)
+    properties, indexed = {}, {}
+    for i, dimension in enumerate(dimensions, 1):
+        key = str(i)
+        if type(dimension.get(&#34;required&#34;, False)) is not bool:
+            raise ValueError(&#34;A dimension&#39;s required flag must be a boolean.&#34;)
+        if type(dimension.get(&#34;integer&#34;, False)) is not bool:
+            raise ValueError(&#34;A dimension&#39;s integer flag must be a boolean.&#34;)
+        if (&#34;range&#34; in dimension) == (&#34;values&#34; in dimension):
+            raise ValueError(&#34;Each dimension requires either a range or categorical values.&#34;)
+        if dimension.get(&#34;integer&#34;, False) and &#34;range&#34; not in dimension:
+            raise ValueError(&#34;The integer flag requires a numeric range dimension.&#34;)
+        if &#34;range&#34; in dimension:
+            bounds = dimension[&#34;range&#34;]
+            if (not isinstance(bounds, list) or len(bounds) != 2
+                    or any(type(v) not in (int, float) or not math.isfinite(v) for v in bounds)
+                    or bounds[0] &gt; bounds[1]):
+                raise ValueError(&#34;Numeric dimensions require ordered finite bounds.&#34;)
+            if dimension.get(&#34;integer&#34;, False) and any(type(v) is not int for v in bounds):
+                raise ValueError(&#34;Integer dimensions require integer bounds.&#34;)
+            scalar = {&#34;type&#34;: &#34;integer&#34; if dimension.get(&#34;integer&#34;, False) else &#34;number&#34;,
+                      &#34;minimum&#34;: bounds[0], &#34;maximum&#34;: bounds[1]}
+            variants = [scalar, {&#34;type&#34;: &#34;array&#34;, &#34;items&#34;: scalar, &#34;minItems&#34;: 2, &#34;maxItems&#34;: 2}]
+            indexed[key] = copy.deepcopy(dimension)
+        else:
+            values = dimension[&#34;values&#34;]
+            if not isinstance(values, (list, dict)) or not values:
+                raise ValueError(&#34;Categorical values must be a nonempty list or weighted dictionary.&#34;)
+            if any(not isinstance(value, str) or not value for value in values):
+                raise ValueError(&#34;Categorical options must be nonempty strings.&#34;)
+            options = {str(j): value for j, value in enumerate(values, 1)}
+            variants = [{&#34;type&#34;: &#34;array&#34;,
+                         &#34;items&#34;: {&#34;type&#34;: &#34;integer&#34;, &#34;enum&#34;: list(range(1, len(options) + 1))},
+                         &#34;minItems&#34;: 1, &#34;maxItems&#34;: len(options)}]
+            indexed[key] = {&#34;name&#34;: dimension[&#34;name&#34;], &#34;options&#34;: options}
+            if isinstance(values, dict):
+                indexed[key][&#34;supplied_option_weights&#34;] = {
+                    str(j): weight for j, weight in enumerate(values.values(), 1)
+                }
+        if not parameters[&#34;enforce_usage_of_all_dimensions&#34;] and not dimension.get(&#34;required&#34;, False):
+            variants.append({&#34;type&#34;: &#34;null&#34;})
+        if dimension.get(&#34;required&#34;, False):
+            indexed[key][&#34;required&#34;] = True
+        properties[key] = {&#34;anyOf&#34;: variants}
+    quantity = {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1}
+    if cap is not None:
+        quantity[&#34;maximum&#34;] = cap
+    fields = {
+        &#34;id&#34;: {&#34;type&#34;: &#34;integer&#34;, &#34;minimum&#34;: 1},
+        &#34;subpopulation_description&#34;: {&#34;type&#34;: &#34;string&#34;, &#34;minLength&#34;: 1},
+        &#34;sampled_values&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                           &#34;properties&#34;: properties, &#34;required&#34;: list(properties)},
+        &#34;quantity&#34;: quantity,
+    }
+    directives = {&#34;type&#34;: &#34;array&#34;, &#34;minItems&#34;: lower, &#34;maxItems&#34;: upper,
+                  &#34;items&#34;: {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+                            &#34;properties&#34;: fields, &#34;required&#34;: list(fields)}}
+    schema = {&#34;type&#34;: &#34;object&#34;, &#34;additionalProperties&#34;: False,
+              &#34;properties&#34;: {&#34;sample_plan&#34;: directives}, &#34;required&#34;: [&#34;sample_plan&#34;]}
+    payload = copy.deepcopy(parameters)
+    payload[&#34;sampling_dimensions&#34;][&#34;dimensions&#34;] = indexed
+    payload[&#34;min_sampling_directives&#34;] = lower
+    payload[&#34;max_sampling_directives&#34;] = upper
+    return payload, {&#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
+        &#34;name&#34;: &#34;sampling_plan_by_identifiers&#34;, &#34;strict&#34;: True, &#34;schema&#34;: schema}}</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.factory" href="index.html">tinytroupe.factory</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="">
+<li><code><a title="tinytroupe.factory.sampling.restore_sampling_plan" href="#tinytroupe.factory.sampling.restore_sampling_plan">restore_sampling_plan</a></code></li>
+<li><code><a title="tinytroupe.factory.sampling.sampling_plan_spec" href="#tinytroupe.factory.sampling.sampling_plan_spec">sampling_plan_spec</a></code></li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

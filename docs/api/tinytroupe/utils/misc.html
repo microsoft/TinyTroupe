@@ -40,10 +40,10 @@ AgentOrWorld = Union[&#34;TinyPerson&#34;, &#34;TinyWorld&#34;]
 def first_non_none(*args):
     &#34;&#34;&#34;
     Returns the first non-None argument from the provided arguments.
-    
+
     Args:
         *args: Variable length argument list.
-    
+
     Returns:
         The first non-None argument, or None if all are None.
     &#34;&#34;&#34;
@@ -77,31 +77,31 @@ def fresh_id(scope=&#34;default&#34;):
     &#34;&#34;&#34;
     Returns a fresh ID for a new object within the specified scope.
     Different scopes have independent ID sequences.
-    
+
     Args:
         scope (str): The scope to generate the ID in. Defaults to &#34;default&#34;.
-    
+
     Returns:
         int: A unique ID within the specified scope.
     &#34;&#34;&#34;
     global _fresh_id_counters
-    
+
     # Initialize the counter for this scope if it doesn&#39;t exist
     if scope not in _fresh_id_counters:
         _fresh_id_counters[scope] = 0
-    
+
     _fresh_id_counters[scope] += 1
     return _fresh_id_counters[scope]
 
 def reset_fresh_id(scope=None):
     &#34;&#34;&#34;
     Resets the fresh ID counter for the specified scope or for all scopes.
-    
+
     Args:
         scope (str, optional): The scope to reset. If None, resets all scopes.
     &#34;&#34;&#34;
     global _fresh_id_counters
-    
+
     if scope is None:
         # Reset all counters
         _fresh_id_counters = {&#34;default&#34;: 0}
@@ -157,10 +157,10 @@ contrary to the built-in hash() function.</p></div>
 <pre><code class="python">def first_non_none(*args):
     &#34;&#34;&#34;
     Returns the first non-None argument from the provided arguments.
-    
+
     Args:
         *args: Variable length argument list.
-    
+
     Returns:
         The first non-None argument, or None if all are None.
     &#34;&#34;&#34;
@@ -194,19 +194,19 @@ Different scopes have independent ID sequences.</p>
     &#34;&#34;&#34;
     Returns a fresh ID for a new object within the specified scope.
     Different scopes have independent ID sequences.
-    
+
     Args:
         scope (str): The scope to generate the ID in. Defaults to &#34;default&#34;.
-    
+
     Returns:
         int: A unique ID within the specified scope.
     &#34;&#34;&#34;
     global _fresh_id_counters
-    
+
     # Initialize the counter for this scope if it doesn&#39;t exist
     if scope not in _fresh_id_counters:
         _fresh_id_counters[scope] = 0
-    
+
     _fresh_id_counters[scope] += 1
     return _fresh_id_counters[scope]</code></pre>
 </details>
@@ -247,12 +247,12 @@ Different scopes have independent ID sequences.</p>
 <pre><code class="python">def reset_fresh_id(scope=None):
     &#34;&#34;&#34;
     Resets the fresh ID counter for the specified scope or for all scopes.
-    
+
     Args:
         scope (str, optional): The scope to reset. If None, resets all scopes.
     &#34;&#34;&#34;
     global _fresh_id_counters
-    
+
     if scope is None:
         # Reset all counters
         _fresh_id_counters = {&#34;default&#34;: 0}

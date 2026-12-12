@@ -3,6 +3,7 @@ import time
 
 import pytest
 
+import llm_trials
 from tinytroupe.utils.concurrency import monitor_threads
 
 ##########################
@@ -51,6 +52,7 @@ def pause_between_tests():
 
 
 def pytest_addoption(parser):
+    llm_trials.addoption(parser)
     parser.addoption(
         "--refresh_cache",
         action="store_true",
@@ -72,6 +74,7 @@ def pytest_configure(config):
     import os
     from tinytroupe.clients import force_api_cache
     from tinytroupe import config_manager
+    config.pluginmanager.register(llm_trials, "tinytroupe-llm-trials")
     
     global refresh_cache, use_cache
     refresh_cache = config.getoption("refresh_cache", default=False)

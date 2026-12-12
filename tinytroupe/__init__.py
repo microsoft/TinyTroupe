@@ -83,11 +83,12 @@ class ConfigManager:
         self._config["azure_api_version"] = config["OpenAI"].get(
             "AZURE_API_VERSION", "2024-10-21"
         )
+        self._config["azure_chat_deployment"] = config["OpenAI"].get("AZURE_CHAT_DEPLOYMENT")
         self._config["base_url"] = config["OpenAI"].get(
             "BASE_URL", None
         )  # by default, we will not use a custom base URL
 
-        self._config["model"] = config["OpenAI"].get("MODEL", "gpt-4o")
+        self._config["model"] = config["OpenAI"].get("MODEL", "gpt-6-luna")
         self._config["embedding_model"] = config["OpenAI"].get(
             "EMBEDDING_MODEL", "text-embedding-3-small"
         )
@@ -95,10 +96,6 @@ class ConfigManager:
             self._config["azure_embedding_model_api_version"] = config["OpenAI"].get(
                 "AZURE_EMBEDDING_MODEL_API_VERSION", "2023-05-15"
             )
-        self._config["reasoning_model"] = config["OpenAI"].get(
-            "REASONING_MODEL", "o3-mini"
-        )
-
         # Vision model: used for image understanding. Falls back to MODEL if not set.
         _vision_model_raw = config["OpenAI"].get("VISION_MODEL", None)
         self._config["vision_model"] = _vision_model_raw if _vision_model_raw else None
@@ -118,12 +115,12 @@ class ConfigManager:
             "PRESENCE_PENALTY", None
         )
         self._config["reasoning_effort"] = config["OpenAI"].get(
-            "REASONING_EFFORT", "high"
+            "REASONING_EFFORT", "medium"
         )
 
         self._config["num_ctx"] = int(config["OpenAI"].get("NUM_CTX", "32000"))
 
-        self._config["timeout"] = float(config["OpenAI"].get("TIMEOUT", "30.0"))
+        self._config["timeout"] = float(config["OpenAI"].get("TIMEOUT", "1200.0"))
         self._config["max_attempts"] = float(
             config["OpenAI"].get("MAX_ATTEMPTS", "0.0")
         )
@@ -180,6 +177,17 @@ class ConfigManager:
         self._config["action_generator_enable_quality_checks"] = config[
             "ActionGenerator"
         ].getboolean("ENABLE_QUALITY_CHECKS", False)
+        self._config["action_generator_enable_grounding_checks"] = config[
+            "ActionGenerator"
+        ].getboolean("ENABLE_GROUNDING_CHECKS", True)
+        self._config["action_generator_enable_action_sampling"] = config[
+            "ActionGenerator"
+        ].getboolean("ENABLE_ACTION_SAMPLING", True)
+        self._config["action_generator_enable_distribution_checks"] = config[
+            "ActionGenerator"
+        ].getboolean("ENABLE_DISTRIBUTION_CHECKS", True)
+        sampling_seed = config["ActionGenerator"].get("SAMPLING_SEED", "").strip()
+        self._config["action_generator_sampling_seed"] = int(sampling_seed) if sampling_seed else None
         self._config["action_generator_enable_regeneration"] = config[
             "ActionGenerator"
         ].getboolean("ENABLE_REGENERATION", False)

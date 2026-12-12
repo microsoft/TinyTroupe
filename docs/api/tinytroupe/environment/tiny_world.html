@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 from typing import Any, TypeVar, Union
 
 from rich.console import Console
+from rich.markup import escape
 
 import tinytroupe.control as control
 from tinytroupe import config_manager, utils
@@ -55,12 +56,19 @@ class TinyWorld:
 
     # Whether to display environments communications or not, for all environments.
     communication_display = True
+    presentation_pipeline = None
+
+    # Class-level default for initial_datetime. When set (e.g. during testing),
+    # new TinyWorld instances that don&#39;t receive an explicit initial_datetime
+    # will use this value instead of datetime.now(). This keeps cache keys
+    # stable across test runs.
+    default_initial_datetime = None
 
     def __init__(
         self,
         name: str = None,
         agents=[],
-        initial_datetime=datetime.now(),
+        initial_datetime=None,
         interventions=[],
         broadcast_if_no_target=True,
         max_additional_targets_to_display=3,
@@ -71,8 +79,8 @@ class TinyWorld:
         Args:
             name (str): The name of the environment.
             agents (list): A list of agents to add to the environment.
-            initial_datetifme (datetime): The initial datetime of the environment, or None (i.e., explicit time is optional).
-                Defaults to the current datetime in the real world.
+            initial_datetime (datetime): The initial datetime of the environment, or None (i.e., explicit time is optional).
+                Defaults to ``default_initial_datetime`` if set, otherwise the current real-world datetime.
             interventions (list): A list of interventions to apply in the environment at each simulation step.
             broadcast_if_no_target (bool): If True, broadcast actions if the target of an action is not found.
             max_additional_targets_to_display (int): The maximum number of additional targets to display in a communication. If None,
@@ -84,7 +92,12 @@ class TinyWorld:
         else:
             self.name = f&#34;TinyWorld {utils.fresh_id(self.__class__.__name__)}&#34;
 
-        self.current_datetime = initial_datetime
+        if initial_datetime is not None:
+            self.current_datetime = initial_datetime
+        elif self.__class__.default_initial_datetime is not None:
+            self.current_datetime = self.__class__.default_initial_datetime
+        else:
+            self.current_datetime = datetime.now()
         self.broadcast_if_no_target = broadcast_if_no_target
         self.simulation_id = None  # will be reset later if the agent is used within a specific simulation scope
 
@@ -179,6 +192,7 @@ class TinyWorld:
             agents_actions[agent.name] = actions
 
             self._handle_actions(agent, agent.pop_latest_actions())
+
         return agents_actions
 
     def _step_in_parallel(self, timedelta_per_step=None):
@@ -245,6 +259,7 @@ class TinyWorld:
             return_actions (bool, optional): If True, returns the actions taken by the agents. Defaults to False.
             randomize_agents_order (bool, optional): If True, randomizes the order in which agents act. Defaults to True.
             parallelize (bool, optional): If True, agents act in parallel. Defaults to True.
+
         Returns:
             list: A list of actions taken by the agents over time, if return_actions is True. The list has this format:
                   [{agent_name: [action_1, action_2, ...]}, {agent_name_2: [action_1, action_2, ...]}, ...]
@@ -307,6 +322,7 @@ class TinyWorld:
             minutes (int): The number of minutes to skip.
         &#34;&#34;&#34;
         self.skip(steps=minutes, timedelta_per_step=timedelta(minutes=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_hours(self, hours: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -330,6 +346,7 @@ class TinyWorld:
             hours (int): The number of hours to skip.
         &#34;&#34;&#34;
         self.skip(steps=hours, timedelta_per_step=timedelta(hours=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_days(self, days: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -353,6 +370,7 @@ class TinyWorld:
             days (int): The number of days to skip.
         &#34;&#34;&#34;
         self.skip(steps=days, timedelta_per_step=timedelta(days=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_weeks(self, weeks: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -377,6 +395,7 @@ class TinyWorld:
             weeks (int): The number of weeks to skip.
         &#34;&#34;&#34;
         self.skip(steps=weeks, timedelta_per_step=timedelta(weeks=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_months(self, months: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -401,6 +420,7 @@ class TinyWorld:
             months (int): The number of months to skip.
         &#34;&#34;&#34;
         self.skip(steps=months, timedelta_per_step=timedelta(weeks=4))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -447,6 +467,7 @@ class TinyWorld:
 
         Args:
             agent (TinyPerson): The agent to add to the environment.
+
         Raises:
             ValueError: If the agent name is not unique within the environment.
         &#34;&#34;&#34;
@@ -508,6 +529,7 @@ class TinyWorld:
             return self.name_to_agent[name]
         else:
             return None
+
     #######################################################################
     # Intervention management methods
     #######################################################################
@@ -552,6 +574,8 @@ class TinyWorld:
                 self._handle_reach_out(source, content, target)
             elif action_type == &#34;TALK&#34;:
                 self._handle_talk(source, content, target)
+            elif action_type == &#34;SHOW&#34;:
+                self._handle_show(source, action, target)
 
     @transactional()
     def _handle_reach_out(self, source_agent: TinyPerson, content: str, target: str):
@@ -607,6 +631,46 @@ class TinyWorld:
         elif self.broadcast_if_no_target:
             self.broadcast(content, source=source_agent)
 
+    @transactional()
+    def _handle_show(self, source_agent: TinyPerson, action: dict, target: str):
+        &#34;&#34;&#34;
+        Handles the SHOW action by forwarding images from the source agent to the target.
+
+        The source agent&#39;s image registry is consulted to resolve image IDs to actual
+        file paths / URLs, which are then delivered to the target agent via ``see()``.
+
+        Args:
+            source_agent (TinyPerson): The agent that issued the SHOW action.
+            action (dict): The full action dict, including the optional ``images`` list of image IDs.
+            target (str): The target agent&#39;s name.
+        &#34;&#34;&#34;
+        target_agent = self.get_agent_by_name(target)
+        image_ids = action.get(&#34;images&#34;) or []
+        content = action.get(&#34;content&#34;, &#34;&#34;)
+
+        # Resolve image IDs to actual paths via the source agent&#39;s registry
+        resolved_images = []
+        for img_id in image_ids:
+            path = source_agent._image_registry.get(img_id)
+            if path is not None:
+                resolved_images.append(path)
+            else:
+                logger.warning(
+                    f&#34;[{self.name}] SHOW action: image ID &#39;{img_id}&#39; not found in {source_agent.name}&#39;s registry.&#34;
+                )
+
+        logger.debug(
+            f&#34;[{self.name}] Delivering SHOW from {name_or_empty(source_agent)} to {name_or_empty(target_agent)}: &#34;
+            f&#34;{len(resolved_images)} image(s).&#34;
+        )
+
+        if target_agent is not None:
+            target_agent.see(images=resolved_images, description=content, source=source_agent)
+        elif self.broadcast_if_no_target:
+            for agent in self.agents:
+                if agent != source_agent:
+                    agent.see(images=resolved_images, description=content, source=source_agent)
+
     #######################################################################
     # Interaction methods
     #######################################################################
@@ -638,6 +702,7 @@ class TinyWorld:
 
         for agent in self.agents:
             agent.think(thought)
+
     @transactional()
     def broadcast_internal_goal(self, internal_goal: str):
         &#34;&#34;&#34;
@@ -719,6 +784,7 @@ class TinyWorld:
         &#34;&#34;&#34;
         Pushes the latest communications to the agent&#39;s buffer.
         &#34;&#34;&#34;
+        communication[&#34;presentation_hidden&#34;] = communication[&#34;rendering&#34;] is None
         #
         # check if the communication is just repeating the last one for a different target
         #
@@ -741,6 +807,7 @@ class TinyWorld:
             else:
                 last_content = None
                 last_type = None
+
             # get values from current communication
             current_kind = communication[&#34;kind&#34;]
             current_target = communication[&#34;target&#34;]
@@ -761,7 +828,9 @@ class TinyWorld:
 
             # if we are repeating the last communication, let&#39;s simplify the rendering
             if (
-                (last_source == current_source)
+                not communication[&#34;presentation_hidden&#34;]
+                and not last_communication.get(&#34;presentation_hidden&#34;, False)
+                and (last_source == current_source)
                 and (last_type == current_type)
                 and (last_kind == current_kind)
                 and (last_content is not None)
@@ -780,7 +849,7 @@ class TinyWorld:
                 ) &lt; self._max_additional_targets_to_display:
                     communication[&#34;rendering&#34;] = (
                         &#34; &#34; * len(last_source)
-                        + f&#34;[{rich_style}]       + --&gt; [underline]{current_target}[/][/]&#34;
+                        + f&#34;[{rich_style}]       + --&gt; [underline]{escape(current_target)}[/][/]&#34;
                     )
 
                 elif (
@@ -812,9 +881,13 @@ class TinyWorld:
         &#34;&#34;&#34;
         communications = self._displayed_communications_buffer
         self._displayed_communications_buffer = []
+        self._target_display_communications_buffer = []
 
         for communication in communications:
-            self._display(communication)
+            TinyPerson._refresh_communication(communication)
+            self._push_and_display_latest_communication(communication)
+
+        self._displayed_communications_buffer = []
 
         return communications
 
@@ -870,7 +943,7 @@ class TinyWorld:
         &#34;&#34;&#34;
         print(
             self.pretty_current_interactions(
-                simplified=simplified, skip_system=skip_system
+                simplified=simplified, skip_system=skip_system, presentation=True
             )
         )
 
@@ -883,6 +956,7 @@ class TinyWorld:
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         &#34;&#34;&#34;
         Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -902,6 +976,7 @@ class TinyWorld:
                     first_n=first_n,
                     last_n=last_n,
                     include_omission_info=include_omission_info,
+                    presentation=presentation,
                 )
                 + &#34;\n&#34;
             )
@@ -922,6 +997,7 @@ class TinyWorld:
             dict: A dictionary encoding the complete state of the environment.
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
         # remove the logger and other fields
         del to_copy[&#34;console&#34;]
@@ -1023,6 +1099,7 @@ class TinyWorld:
             return TinyWorld.all_environments[name]
         else:
             return None
+
     @staticmethod
     def clear_environments():
         &#34;&#34;&#34;
@@ -1239,7 +1316,7 @@ class TinyWorld:
 <dl>
 <dt id="tinytroupe.environment.tiny_world.TinyWorld"><code class="flex name class">
 <span>class <span class="ident">TinyWorld</span></span>
-<span>(</span><span>name: str = None, agents=[], initial_datetime=datetime.datetime(2026, 1, 14, 15, 46, 23, 967551), interventions=[], broadcast_if_no_target=True, max_additional_targets_to_display=3)</span>
+<span>(</span><span>name: str = None, agents=[], initial_datetime=None, interventions=[], broadcast_if_no_target=True, max_additional_targets_to_display=3)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Base class for environments.</p>
@@ -1250,9 +1327,9 @@ class TinyWorld:
 <dd>The name of the environment.</dd>
 <dt><strong><code>agents</code></strong> :&ensp;<code>list</code></dt>
 <dd>A list of agents to add to the environment.</dd>
-<dt><strong><code>initial_datetifme</code></strong> :&ensp;<code>datetime</code></dt>
+<dt><strong><code>initial_datetime</code></strong> :&ensp;<code>datetime</code></dt>
 <dd>The initial datetime of the environment, or None (i.e., explicit time is optional).
-Defaults to the current datetime in the real world.</dd>
+Defaults to <code>default_initial_datetime</code> if set, otherwise the current real-world datetime.</dd>
 <dt><strong><code>interventions</code></strong> :&ensp;<code>list</code></dt>
 <dd>A list of interventions to apply in the environment at each simulation step.</dd>
 <dt><strong><code>broadcast_if_no_target</code></strong> :&ensp;<code>bool</code></dt>
@@ -1275,12 +1352,19 @@ all additional targets are displayed.</dd>
 
     # Whether to display environments communications or not, for all environments.
     communication_display = True
+    presentation_pipeline = None
+
+    # Class-level default for initial_datetime. When set (e.g. during testing),
+    # new TinyWorld instances that don&#39;t receive an explicit initial_datetime
+    # will use this value instead of datetime.now(). This keeps cache keys
+    # stable across test runs.
+    default_initial_datetime = None
 
     def __init__(
         self,
         name: str = None,
         agents=[],
-        initial_datetime=datetime.now(),
+        initial_datetime=None,
         interventions=[],
         broadcast_if_no_target=True,
         max_additional_targets_to_display=3,
@@ -1291,8 +1375,8 @@ all additional targets are displayed.</dd>
         Args:
             name (str): The name of the environment.
             agents (list): A list of agents to add to the environment.
-            initial_datetifme (datetime): The initial datetime of the environment, or None (i.e., explicit time is optional).
-                Defaults to the current datetime in the real world.
+            initial_datetime (datetime): The initial datetime of the environment, or None (i.e., explicit time is optional).
+                Defaults to ``default_initial_datetime`` if set, otherwise the current real-world datetime.
             interventions (list): A list of interventions to apply in the environment at each simulation step.
             broadcast_if_no_target (bool): If True, broadcast actions if the target of an action is not found.
             max_additional_targets_to_display (int): The maximum number of additional targets to display in a communication. If None,
@@ -1304,7 +1388,12 @@ all additional targets are displayed.</dd>
         else:
             self.name = f&#34;TinyWorld {utils.fresh_id(self.__class__.__name__)}&#34;
 
-        self.current_datetime = initial_datetime
+        if initial_datetime is not None:
+            self.current_datetime = initial_datetime
+        elif self.__class__.default_initial_datetime is not None:
+            self.current_datetime = self.__class__.default_initial_datetime
+        else:
+            self.current_datetime = datetime.now()
         self.broadcast_if_no_target = broadcast_if_no_target
         self.simulation_id = None  # will be reset later if the agent is used within a specific simulation scope
 
@@ -1399,6 +1488,7 @@ all additional targets are displayed.</dd>
             agents_actions[agent.name] = actions
 
             self._handle_actions(agent, agent.pop_latest_actions())
+
         return agents_actions
 
     def _step_in_parallel(self, timedelta_per_step=None):
@@ -1465,6 +1555,7 @@ all additional targets are displayed.</dd>
             return_actions (bool, optional): If True, returns the actions taken by the agents. Defaults to False.
             randomize_agents_order (bool, optional): If True, randomizes the order in which agents act. Defaults to True.
             parallelize (bool, optional): If True, agents act in parallel. Defaults to True.
+
         Returns:
             list: A list of actions taken by the agents over time, if return_actions is True. The list has this format:
                   [{agent_name: [action_1, action_2, ...]}, {agent_name_2: [action_1, action_2, ...]}, ...]
@@ -1527,6 +1618,7 @@ all additional targets are displayed.</dd>
             minutes (int): The number of minutes to skip.
         &#34;&#34;&#34;
         self.skip(steps=minutes, timedelta_per_step=timedelta(minutes=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_hours(self, hours: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -1550,6 +1642,7 @@ all additional targets are displayed.</dd>
             hours (int): The number of hours to skip.
         &#34;&#34;&#34;
         self.skip(steps=hours, timedelta_per_step=timedelta(hours=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_days(self, days: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -1573,6 +1666,7 @@ all additional targets are displayed.</dd>
             days (int): The number of days to skip.
         &#34;&#34;&#34;
         self.skip(steps=days, timedelta_per_step=timedelta(days=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_weeks(self, weeks: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -1597,6 +1691,7 @@ all additional targets are displayed.</dd>
             weeks (int): The number of weeks to skip.
         &#34;&#34;&#34;
         self.skip(steps=weeks, timedelta_per_step=timedelta(weeks=1))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_months(self, months: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -1621,6 +1716,7 @@ all additional targets are displayed.</dd>
             months (int): The number of months to skip.
         &#34;&#34;&#34;
         self.skip(steps=months, timedelta_per_step=timedelta(weeks=4))
+
     @config_manager.config_defaults(parallelize=&#34;parallel_agent_actions&#34;)
     def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
         &#34;&#34;&#34;
@@ -1667,6 +1763,7 @@ all additional targets are displayed.</dd>
 
         Args:
             agent (TinyPerson): The agent to add to the environment.
+
         Raises:
             ValueError: If the agent name is not unique within the environment.
         &#34;&#34;&#34;
@@ -1728,6 +1825,7 @@ all additional targets are displayed.</dd>
             return self.name_to_agent[name]
         else:
             return None
+
     #######################################################################
     # Intervention management methods
     #######################################################################
@@ -1772,6 +1870,8 @@ all additional targets are displayed.</dd>
                 self._handle_reach_out(source, content, target)
             elif action_type == &#34;TALK&#34;:
                 self._handle_talk(source, content, target)
+            elif action_type == &#34;SHOW&#34;:
+                self._handle_show(source, action, target)
 
     @transactional()
     def _handle_reach_out(self, source_agent: TinyPerson, content: str, target: str):
@@ -1827,6 +1927,46 @@ all additional targets are displayed.</dd>
         elif self.broadcast_if_no_target:
             self.broadcast(content, source=source_agent)
 
+    @transactional()
+    def _handle_show(self, source_agent: TinyPerson, action: dict, target: str):
+        &#34;&#34;&#34;
+        Handles the SHOW action by forwarding images from the source agent to the target.
+
+        The source agent&#39;s image registry is consulted to resolve image IDs to actual
+        file paths / URLs, which are then delivered to the target agent via ``see()``.
+
+        Args:
+            source_agent (TinyPerson): The agent that issued the SHOW action.
+            action (dict): The full action dict, including the optional ``images`` list of image IDs.
+            target (str): The target agent&#39;s name.
+        &#34;&#34;&#34;
+        target_agent = self.get_agent_by_name(target)
+        image_ids = action.get(&#34;images&#34;) or []
+        content = action.get(&#34;content&#34;, &#34;&#34;)
+
+        # Resolve image IDs to actual paths via the source agent&#39;s registry
+        resolved_images = []
+        for img_id in image_ids:
+            path = source_agent._image_registry.get(img_id)
+            if path is not None:
+                resolved_images.append(path)
+            else:
+                logger.warning(
+                    f&#34;[{self.name}] SHOW action: image ID &#39;{img_id}&#39; not found in {source_agent.name}&#39;s registry.&#34;
+                )
+
+        logger.debug(
+            f&#34;[{self.name}] Delivering SHOW from {name_or_empty(source_agent)} to {name_or_empty(target_agent)}: &#34;
+            f&#34;{len(resolved_images)} image(s).&#34;
+        )
+
+        if target_agent is not None:
+            target_agent.see(images=resolved_images, description=content, source=source_agent)
+        elif self.broadcast_if_no_target:
+            for agent in self.agents:
+                if agent != source_agent:
+                    agent.see(images=resolved_images, description=content, source=source_agent)
+
     #######################################################################
     # Interaction methods
     #######################################################################
@@ -1858,6 +1998,7 @@ all additional targets are displayed.</dd>
 
         for agent in self.agents:
             agent.think(thought)
+
     @transactional()
     def broadcast_internal_goal(self, internal_goal: str):
         &#34;&#34;&#34;
@@ -1939,6 +2080,7 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         Pushes the latest communications to the agent&#39;s buffer.
         &#34;&#34;&#34;
+        communication[&#34;presentation_hidden&#34;] = communication[&#34;rendering&#34;] is None
         #
         # check if the communication is just repeating the last one for a different target
         #
@@ -1961,6 +2103,7 @@ all additional targets are displayed.</dd>
             else:
                 last_content = None
                 last_type = None
+
             # get values from current communication
             current_kind = communication[&#34;kind&#34;]
             current_target = communication[&#34;target&#34;]
@@ -1981,7 +2124,9 @@ all additional targets are displayed.</dd>
 
             # if we are repeating the last communication, let&#39;s simplify the rendering
             if (
-                (last_source == current_source)
+                not communication[&#34;presentation_hidden&#34;]
+                and not last_communication.get(&#34;presentation_hidden&#34;, False)
+                and (last_source == current_source)
                 and (last_type == current_type)
                 and (last_kind == current_kind)
                 and (last_content is not None)
@@ -2000,7 +2145,7 @@ all additional targets are displayed.</dd>
                 ) &lt; self._max_additional_targets_to_display:
                     communication[&#34;rendering&#34;] = (
                         &#34; &#34; * len(last_source)
-                        + f&#34;[{rich_style}]       + --&gt; [underline]{current_target}[/][/]&#34;
+                        + f&#34;[{rich_style}]       + --&gt; [underline]{escape(current_target)}[/][/]&#34;
                     )
 
                 elif (
@@ -2032,9 +2177,13 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         communications = self._displayed_communications_buffer
         self._displayed_communications_buffer = []
+        self._target_display_communications_buffer = []
 
         for communication in communications:
-            self._display(communication)
+            TinyPerson._refresh_communication(communication)
+            self._push_and_display_latest_communication(communication)
+
+        self._displayed_communications_buffer = []
 
         return communications
 
@@ -2090,7 +2239,7 @@ all additional targets are displayed.</dd>
         &#34;&#34;&#34;
         print(
             self.pretty_current_interactions(
-                simplified=simplified, skip_system=skip_system
+                simplified=simplified, skip_system=skip_system, presentation=True
             )
         )
 
@@ -2103,6 +2252,7 @@ all additional targets are displayed.</dd>
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         &#34;&#34;&#34;
         Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -2122,6 +2272,7 @@ all additional targets are displayed.</dd>
                     first_n=first_n,
                     last_n=last_n,
                     include_omission_info=include_omission_info,
+                    presentation=presentation,
                 )
                 + &#34;\n&#34;
             )
@@ -2142,6 +2293,7 @@ all additional targets are displayed.</dd>
             dict: A dictionary encoding the complete state of the environment.
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
+        to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
         # remove the logger and other fields
         del to_copy[&#34;console&#34;]
@@ -2243,6 +2395,7 @@ all additional targets are displayed.</dd>
             return TinyWorld.all_environments[name]
         else:
             return None
+
     @staticmethod
     def clear_environments():
         &#34;&#34;&#34;
@@ -2458,6 +2611,14 @@ all additional targets are displayed.</dd>
 <div class="desc"></div>
 </dd>
 <dt id="tinytroupe.environment.tiny_world.TinyWorld.communication_display"><code class="name">var <span class="ident">communication_display</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.environment.tiny_world.TinyWorld.default_initial_datetime"><code class="name">var <span class="ident">default_initial_datetime</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.environment.tiny_world.TinyWorld.presentation_pipeline"><code class="name">var <span class="ident">presentation_pipeline</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -2702,6 +2863,7 @@ def set_simulation_for_free_environments(simulation):
 
     Args:
         agent (TinyPerson): The agent to add to the environment.
+
     Raises:
         ValueError: If the agent name is not unique within the environment.
     &#34;&#34;&#34;
@@ -2792,12 +2954,12 @@ def set_simulation_for_free_environments(simulation):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -2816,12 +2978,12 @@ def set_simulation_for_free_environments(simulation):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -2840,12 +3002,12 @@ def set_simulation_for_free_environments(simulation):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -2864,12 +3026,12 @@ def set_simulation_for_free_environments(simulation):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -2975,6 +3137,7 @@ def set_simulation_for_free_environments(simulation):
         dict: A dictionary encoding the complete state of the environment.
     &#34;&#34;&#34;
     to_copy = copy.copy(self.__dict__)
+    to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
     # remove the logger and other fields
     del to_copy[&#34;console&#34;]
@@ -3146,9 +3309,13 @@ returns None.</p>
     &#34;&#34;&#34;
     communications = self._displayed_communications_buffer
     self._displayed_communications_buffer = []
+    self._target_display_communications_buffer = []
 
     for communication in communications:
-        self._display(communication)
+        TinyPerson._refresh_communication(communication)
+        self._push_and_display_latest_communication(communication)
+
+    self._displayed_communications_buffer = []
 
     return communications</code></pre>
 </details>
@@ -3168,13 +3335,13 @@ returns None.</p>
     &#34;&#34;&#34;
     print(
         self.pretty_current_interactions(
-            simplified=simplified, skip_system=skip_system
+            simplified=simplified, skip_system=skip_system, presentation=True
         )
     )</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.environment.tiny_world.TinyWorld.pretty_current_interactions"><code class="name flex">
-<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True)</span>
+<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True, presentation: bool = False)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Returns a pretty, readable, string with the current messages of agents in this environment.</p></div>
@@ -3191,6 +3358,7 @@ def pretty_current_interactions(
     first_n=None,
     last_n=None,
     include_omission_info: bool = True,
+    presentation: bool = False,
 ):
     &#34;&#34;&#34;
     Returns a pretty, readable, string with the current messages of agents in this environment.
@@ -3210,6 +3378,7 @@ def pretty_current_interactions(
                 first_n=first_n,
                 last_n=last_n,
                 include_omission_info=include_omission_info,
+                presentation=presentation,
             )
             + &#34;\n&#34;
         )
@@ -3343,12 +3512,12 @@ def pretty_current_interactions(
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -3556,12 +3725,12 @@ def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
     obj_sim_id = obj_under_transaction.simulation_id if hasattr(obj_under_transaction, &#39;simulation_id&#39;) else None
 
     logger.debug(f&#34;-----------------------------------------&gt; Transaction: {func.__name__} with args {args[1:]} and kwargs {kwargs} under simulation {obj_sim_id}, parallel={parallel}.&#34;)
-    
+
     parallel_id = str(threading.current_thread())
-    
+
     transaction = Transaction(obj_under_transaction, simulation, func, *args, **kwargs)
     result = transaction.execute(begin_parallel=parallel, parallel_id=parallel_id)
-    
+
     return result</code></pre>
 </details>
 </dd>
@@ -3743,6 +3912,7 @@ def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.clear_environments" href="#tinytroupe.environment.tiny_world.TinyWorld.clear_environments">clear_environments</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.communication_display" href="#tinytroupe.environment.tiny_world.TinyWorld.communication_display">communication_display</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.decode_complete_state" href="#tinytroupe.environment.tiny_world.TinyWorld.decode_complete_state">decode_complete_state</a></code></li>
+<li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.default_initial_datetime" href="#tinytroupe.environment.tiny_world.TinyWorld.default_initial_datetime">default_initial_datetime</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.encode_complete_state" href="#tinytroupe.environment.tiny_world.TinyWorld.encode_complete_state">encode_complete_state</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.get_agent_by_name" href="#tinytroupe.environment.tiny_world.TinyWorld.get_agent_by_name">get_agent_by_name</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.get_cost_stats" href="#tinytroupe.environment.tiny_world.TinyWorld.get_cost_stats">get_cost_stats</a></code></li>
@@ -3751,6 +3921,7 @@ def run_years(self, years: int, randomize_agents_order=True, parallelize=None):
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.make_everyone_accessible" href="#tinytroupe.environment.tiny_world.TinyWorld.make_everyone_accessible">make_everyone_accessible</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.pop_and_display_latest_communications" href="#tinytroupe.environment.tiny_world.TinyWorld.pop_and_display_latest_communications">pop_and_display_latest_communications</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.pp_current_interactions" href="#tinytroupe.environment.tiny_world.TinyWorld.pp_current_interactions">pp_current_interactions</a></code></li>
+<li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.presentation_pipeline" href="#tinytroupe.environment.tiny_world.TinyWorld.presentation_pipeline">presentation_pipeline</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.pretty_current_interactions" href="#tinytroupe.environment.tiny_world.TinyWorld.pretty_current_interactions">pretty_current_interactions</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.pretty_print_cost_stats" href="#tinytroupe.environment.tiny_world.TinyWorld.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.environment.tiny_world.TinyWorld.pretty_print_global_cost_stats" href="#tinytroupe.environment.tiny_world.TinyWorld.pretty_print_global_cost_stats">pretty_print_global_cost_stats</a></code></li>

@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.agent.action_sampler API documentation</title>
+<meta name="description" content="Out-of-world categorical choice, separate from a person&#39;s realized actions …" />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.agent.action_sampler</code></h1>
+</header>
+<section id="section-intro">
+<p>Out-of-world categorical choice, separate from a person's realized actions.</p>
+<p>Sampling model-estimated behavioral alternatives is an experimental mechanism,
+not evidence that the probabilities are calibrated to human behavior.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Out-of-world categorical choice, separate from a person&#39;s realized actions.
+
+Sampling model-estimated behavioral alternatives is an experimental mechanism,
+not evidence that the probabilities are calibrated to human behavior.
+&#34;&#34;&#34;
+
+import logging
+import random
+from fractions import Fraction
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from tinytroupe.utils import JsonSerializableRegistry
+
+
+logger = logging.getLogger(&#34;tinytroupe&#34;)
+
+
+class ActionOption(BaseModel):
+    &#34;&#34;&#34;An instruction for a possible turn, not speech, thought, or tool arguments.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    id: int = Field(strict=True, ge=1)
+    probability: float = Field(strict=True, ge=0, le=1, allow_inf_nan=False)
+    action_type: str = Field(strict=True, min_length=1)
+    description: str = Field(strict=True, min_length=1)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_text(self):
+        if not self.action_type.strip() or not self.description.strip():
+            raise ValueError(&#34;An action option needs a nonblank type and description.&#34;)
+        return self
+
+    def instruction(self) -&gt; dict:
+        &#34;&#34;&#34;Return only the selected instruction, without exposing probabilities.&#34;&#34;&#34;
+        return self.model_dump(exclude={&#34;probability&#34;})
+
+
+class ActionDistribution(BaseModel):
+    &#34;&#34;&#34;Numbered, distinct behavioral alternatives with probabilities summing to one.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    options: list[ActionOption] = Field(min_length=1)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_distribution(self):
+        ids = [option.id for option in self.options]
+        if sorted(ids) != list(range(1, len(ids) + 1)):
+            raise ValueError(&#34;Option IDs must number each alternative once, from 1 to n.&#34;)
+        descriptions = {(option.action_type, option.description) for option in self.options}
+        if len(descriptions) != len(self.options):
+            raise ValueError(&#34;Duplicate action alternatives do not define distinct choices.&#34;)
+        if sum(Fraction(str(option.probability)) for option in self.options) != 1:
+            raise ValueError(&#34;Action probabilities must sum exactly to one.&#34;)
+        return self
+
+
+class ActionSelection(BaseModel):
+    &#34;&#34;&#34;A technical diagnostic record; never an episodic event or cognitive state.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    distribution: ActionDistribution
+    selected_id: int = Field(strict=True, ge=1)
+    draw: float = Field(strict=True, ge=0, lt=1, allow_inf_nan=False)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_selection(self):
+        cumulative = Fraction(0)
+        for option in sorted(self.distribution.options, key=lambda item: item.id):
+            cumulative += Fraction(str(option.probability))
+            if Fraction.from_float(self.draw) &lt; cumulative:
+                if self.selected_id != option.id:
+                    raise ValueError(&#34;Selected option does not match the recorded draw.&#34;)
+                return self
+        raise ValueError(&#34;The recorded draw is not covered by the distribution.&#34;)
+
+    @property
+    def option(self) -&gt; ActionOption:
+        return next(option for option in self.distribution.options if option.id == self.selected_id)
+
+
+class ActionSamplingError(RuntimeError):
+    &#34;&#34;&#34;Fail visibly without allowing malformed-action retries to resample a choice.&#34;&#34;&#34;
+
+
+def _restore_random(state):
+    &#34;&#34;&#34;Restore Python&#39;s RNG after JSON has converted its state tuples to lists.&#34;&#34;&#34;
+    generator = random.Random()
+    generator.setstate((state[0], tuple(state[1]), state[2]))
+    return generator
+
+
+class ActionSampler(JsonSerializableRegistry):
+    &#34;&#34;&#34;Validate and sample technical alternatives using an independent RNG.
+
+    Args:
+        seed (int | None): Reproducible seed, or system entropy when omitted.
+        stream_id (str): Stable identity separating agents sharing a configured seed.
+
+    ``last_selection`` exposes the most recent technical record for inspection.
+    Serialization retains the RNG position, not merely its original seed.
+    &#34;&#34;&#34;
+
+    serializable_attributes = [&#34;seed&#34;, &#34;stream_id&#34;, &#34;_random&#34;, &#34;last_selection&#34;]
+    custom_serializers = {&#34;_random&#34;: lambda generator: generator.getstate()}
+    custom_deserializers = {
+        &#34;_random&#34;: _restore_random,
+        &#34;last_selection&#34;: lambda value: ActionSelection.model_validate(value) if value is not None else None,
+    }
+
+    def __init__(self, seed: int | None = None, stream_id: str = &#34;&#34;):
+        if seed is not None and type(seed) is not int:
+            raise ValueError(&#34;Action sampling seed must be an integer or None.&#34;)
+        if not isinstance(stream_id, str):
+            raise ValueError(&#34;Action sampling stream_id must be a string.&#34;)
+        self.seed = seed
+        self.stream_id = stream_id
+        initial_seed = f&#34;{seed}:{stream_id}&#34; if seed is not None and stream_id else seed
+        self._random = random.Random(initial_seed)
+        self.last_selection = None
+
+    def sample(self, distribution: ActionDistribution) -&gt; ActionSelection:
+        &#34;&#34;&#34;Draw once, in option-ID order, without changing or normalizing the weights.&#34;&#34;&#34;
+        distribution = ActionDistribution.model_validate(distribution.model_dump())
+        draw = self._random.random()
+        unit = Fraction.from_float(draw)
+        cumulative = Fraction(0)
+        for option in sorted(distribution.options, key=lambda item: item.id):
+            cumulative += Fraction(str(option.probability))
+            if unit &lt; cumulative:
+                self.last_selection = ActionSelection(
+                    distribution=distribution, selected_id=option.id, draw=draw,
+                )
+                logger.debug(&#34;Action sampler selected option %s with draw %s.&#34;, option.id, draw)
+                return self.last_selection.model_copy(deep=True)
+        raise ActionSamplingError(&#34;A validated action distribution did not cover the draw.&#34;)</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution"><code class="flex name class">
+<span>class <span class="ident">ActionDistribution</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Numbered, distinct behavioral alternatives with probabilities summing to one.</p>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ActionDistribution(BaseModel):
+    &#34;&#34;&#34;Numbered, distinct behavioral alternatives with probabilities summing to one.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    options: list[ActionOption] = Field(min_length=1)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_distribution(self):
+        ids = [option.id for option in self.options]
+        if sorted(ids) != list(range(1, len(ids) + 1)):
+            raise ValueError(&#34;Option IDs must number each alternative once, from 1 to n.&#34;)
+        descriptions = {(option.action_type, option.description) for option in self.options}
+        if len(descriptions) != len(self.options):
+            raise ValueError(&#34;Duplicate action alternatives do not define distinct choices.&#34;)
+        if sum(Fraction(str(option.probability)) for option in self.options) != 1:
+            raise ValueError(&#34;Action probabilities must sum exactly to one.&#34;)
+        return self</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution.options"><code class="name">var <span class="ident">options</span> : list[<a title="tinytroupe.agent.action_sampler.ActionOption" href="#tinytroupe.agent.action_sampler.ActionOption">ActionOption</a>]</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionDistribution.validate_distribution"><code class="name flex">
+<span>def <span class="ident">validate_distribution</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@model_validator(mode=&#34;after&#34;)
+def validate_distribution(self):
+    ids = [option.id for option in self.options]
+    if sorted(ids) != list(range(1, len(ids) + 1)):
+        raise ValueError(&#34;Option IDs must number each alternative once, from 1 to n.&#34;)
+    descriptions = {(option.action_type, option.description) for option in self.options}
+    if len(descriptions) != len(self.options):
+        raise ValueError(&#34;Duplicate action alternatives do not define distinct choices.&#34;)
+    if sum(Fraction(str(option.probability)) for option in self.options) != 1:
+        raise ValueError(&#34;Action probabilities must sum exactly to one.&#34;)
+    return self</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption"><code class="flex name class">
+<span>class <span class="ident">ActionOption</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>An instruction for a possible turn, not speech, thought, or tool arguments.</p>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ActionOption(BaseModel):
+    &#34;&#34;&#34;An instruction for a possible turn, not speech, thought, or tool arguments.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    id: int = Field(strict=True, ge=1)
+    probability: float = Field(strict=True, ge=0, le=1, allow_inf_nan=False)
+    action_type: str = Field(strict=True, min_length=1)
+    description: str = Field(strict=True, min_length=1)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_text(self):
+        if not self.action_type.strip() or not self.description.strip():
+            raise ValueError(&#34;An action option needs a nonblank type and description.&#34;)
+        return self
+
+    def instruction(self) -&gt; dict:
+        &#34;&#34;&#34;Return only the selected instruction, without exposing probabilities.&#34;&#34;&#34;
+        return self.model_dump(exclude={&#34;probability&#34;})</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.action_type"><code class="name">var <span class="ident">action_type</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.description"><code class="name">var <span class="ident">description</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.id"><code class="name">var <span class="ident">id</span> : int</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.probability"><code class="name">var <span class="ident">probability</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.instruction"><code class="name flex">
+<span>def <span class="ident">instruction</span></span>(<span>self) ‑> dict</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return only the selected instruction, without exposing probabilities.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def instruction(self) -&gt; dict:
+    &#34;&#34;&#34;Return only the selected instruction, without exposing probabilities.&#34;&#34;&#34;
+    return self.model_dump(exclude={&#34;probability&#34;})</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionOption.validate_text"><code class="name flex">
+<span>def <span class="ident">validate_text</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@model_validator(mode=&#34;after&#34;)
+def validate_text(self):
+    if not self.action_type.strip() or not self.description.strip():
+        raise ValueError(&#34;An action option needs a nonblank type and description.&#34;)
+    return self</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSampler"><code class="flex name class">
+<span>class <span class="ident">ActionSampler</span></span>
+<span>(</span><span>seed: int | None = None, stream_id: str = '')</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Validate and sample technical alternatives using an independent RNG.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt>seed (int | None): Reproducible seed, or system entropy when omitted.</dt>
+<dt><strong><code>stream_id</code></strong> :&ensp;<code>str</code></dt>
+<dd>Stable identity separating agents sharing a configured seed.</dd>
+</dl>
+<p><code>last_selection</code> exposes the most recent technical record for inspection.
+Serialization retains the RNG position, not merely its original seed.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ActionSampler(JsonSerializableRegistry):
+    &#34;&#34;&#34;Validate and sample technical alternatives using an independent RNG.
+
+    Args:
+        seed (int | None): Reproducible seed, or system entropy when omitted.
+        stream_id (str): Stable identity separating agents sharing a configured seed.
+
+    ``last_selection`` exposes the most recent technical record for inspection.
+    Serialization retains the RNG position, not merely its original seed.
+    &#34;&#34;&#34;
+
+    serializable_attributes = [&#34;seed&#34;, &#34;stream_id&#34;, &#34;_random&#34;, &#34;last_selection&#34;]
+    custom_serializers = {&#34;_random&#34;: lambda generator: generator.getstate()}
+    custom_deserializers = {
+        &#34;_random&#34;: _restore_random,
+        &#34;last_selection&#34;: lambda value: ActionSelection.model_validate(value) if value is not None else None,
+    }
+
+    def __init__(self, seed: int | None = None, stream_id: str = &#34;&#34;):
+        if seed is not None and type(seed) is not int:
+            raise ValueError(&#34;Action sampling seed must be an integer or None.&#34;)
+        if not isinstance(stream_id, str):
+            raise ValueError(&#34;Action sampling stream_id must be a string.&#34;)
+        self.seed = seed
+        self.stream_id = stream_id
+        initial_seed = f&#34;{seed}:{stream_id}&#34; if seed is not None and stream_id else seed
+        self._random = random.Random(initial_seed)
+        self.last_selection = None
+
+    def sample(self, distribution: ActionDistribution) -&gt; ActionSelection:
+        &#34;&#34;&#34;Draw once, in option-ID order, without changing or normalizing the weights.&#34;&#34;&#34;
+        distribution = ActionDistribution.model_validate(distribution.model_dump())
+        draw = self._random.random()
+        unit = Fraction.from_float(draw)
+        cumulative = Fraction(0)
+        for option in sorted(distribution.options, key=lambda item: item.id):
+            cumulative += Fraction(str(option.probability))
+            if unit &lt; cumulative:
+                self.last_selection = ActionSelection(
+                    distribution=distribution, selected_id=option.id, draw=draw,
+                )
+                logger.debug(&#34;Action sampler selected option %s with draw %s.&#34;, option.id, draw)
+                return self.last_selection.model_copy(deep=True)
+        raise ActionSamplingError(&#34;A validated action distribution did not cover the draw.&#34;)</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.utils.json.JsonSerializableRegistry" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry">JsonSerializableRegistry</a></li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionSampler.custom_deserializers"><code class="name">var <span class="ident">custom_deserializers</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSampler.custom_serializers"><code class="name">var <span class="ident">custom_serializers</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSampler.serializable_attributes"><code class="name">var <span class="ident">serializable_attributes</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionSampler.sample"><code class="name flex">
+<span>def <span class="ident">sample</span></span>(<span>self, distribution: <a title="tinytroupe.agent.action_sampler.ActionDistribution" href="#tinytroupe.agent.action_sampler.ActionDistribution">ActionDistribution</a>) ‑> <a title="tinytroupe.agent.action_sampler.ActionSelection" href="#tinytroupe.agent.action_sampler.ActionSelection">ActionSelection</a></span>
+</code></dt>
+<dd>
+<div class="desc"><p>Draw once, in option-ID order, without changing or normalizing the weights.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def sample(self, distribution: ActionDistribution) -&gt; ActionSelection:
+    &#34;&#34;&#34;Draw once, in option-ID order, without changing or normalizing the weights.&#34;&#34;&#34;
+    distribution = ActionDistribution.model_validate(distribution.model_dump())
+    draw = self._random.random()
+    unit = Fraction.from_float(draw)
+    cumulative = Fraction(0)
+    for option in sorted(distribution.options, key=lambda item: item.id):
+        cumulative += Fraction(str(option.probability))
+        if unit &lt; cumulative:
+            self.last_selection = ActionSelection(
+                distribution=distribution, selected_id=option.id, draw=draw,
+            )
+            logger.debug(&#34;Action sampler selected option %s with draw %s.&#34;, option.id, draw)
+            return self.last_selection.model_copy(deep=True)
+    raise ActionSamplingError(&#34;A validated action distribution did not cover the draw.&#34;)</code></pre>
+</details>
+</dd>
+</dl>
+<h3>Inherited members</h3>
+<ul class="hlist">
+<li><code><b><a title="tinytroupe.utils.json.JsonSerializableRegistry" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry">JsonSerializableRegistry</a></b></code>:
+<ul class="hlist">
+<li><code><a title="tinytroupe.utils.json.JsonSerializableRegistry.from_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.from_json">from_json</a></code></li>
+<li><code><a title="tinytroupe.utils.json.JsonSerializableRegistry.to_json" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry.to_json">to_json</a></code></li>
+</ul>
+</li>
+</ul>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSamplingError"><code class="flex name class">
+<span>class <span class="ident">ActionSamplingError</span></span>
+<span>(</span><span>*args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Fail visibly without allowing malformed-action retries to resample a choice.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ActionSamplingError(RuntimeError):
+    &#34;&#34;&#34;Fail visibly without allowing malformed-action retries to resample a choice.&#34;&#34;&#34;</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>builtins.RuntimeError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+<h3>Subclasses</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.agent.distribution_grounding.DistributionGroundingError" href="distribution_grounding.html#tinytroupe.agent.distribution_grounding.DistributionGroundingError">DistributionGroundingError</a></li>
+</ul>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection"><code class="flex name class">
+<span>class <span class="ident">ActionSelection</span></span>
+<span>(</span><span>**data: Any)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A technical diagnostic record; never an episodic event or cognitive state.</p>
+<p>Create a new model by parsing and validating input data from keyword arguments.</p>
+<p>Raises [<code>ValidationError</code>][pydantic_core.ValidationError] if the input data cannot be
+validated to form a valid model.</p>
+<p><code>self</code> is explicitly positional-only to allow <code>self</code> as a field name.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ActionSelection(BaseModel):
+    &#34;&#34;&#34;A technical diagnostic record; never an episodic event or cognitive state.&#34;&#34;&#34;
+
+    model_config = ConfigDict(extra=&#34;forbid&#34;)
+    distribution: ActionDistribution
+    selected_id: int = Field(strict=True, ge=1)
+    draw: float = Field(strict=True, ge=0, lt=1, allow_inf_nan=False)
+
+    @model_validator(mode=&#34;after&#34;)
+    def validate_selection(self):
+        cumulative = Fraction(0)
+        for option in sorted(self.distribution.options, key=lambda item: item.id):
+            cumulative += Fraction(str(option.probability))
+            if Fraction.from_float(self.draw) &lt; cumulative:
+                if self.selected_id != option.id:
+                    raise ValueError(&#34;Selected option does not match the recorded draw.&#34;)
+                return self
+        raise ValueError(&#34;The recorded draw is not covered by the distribution.&#34;)
+
+    @property
+    def option(self) -&gt; ActionOption:
+        return next(option for option in self.distribution.options if option.id == self.selected_id)</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>pydantic.main.BaseModel</li>
+</ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.distribution"><code class="name">var <span class="ident">distribution</span> : <a title="tinytroupe.agent.action_sampler.ActionDistribution" href="#tinytroupe.agent.action_sampler.ActionDistribution">ActionDistribution</a></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.draw"><code class="name">var <span class="ident">draw</span> : float</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.model_computed_fields"><code class="name">var <span class="ident">model_computed_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.model_config"><code class="name">var <span class="ident">model_config</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.model_fields"><code class="name">var <span class="ident">model_fields</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.selected_id"><code class="name">var <span class="ident">selected_id</span> : int</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Instance variables</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.option"><code class="name">var <span class="ident">option</span> : <a title="tinytroupe.agent.action_sampler.ActionOption" href="#tinytroupe.agent.action_sampler.ActionOption">ActionOption</a></code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def option(self) -&gt; ActionOption:
+    return next(option for option in self.distribution.options if option.id == self.selected_id)</code></pre>
+</details>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.agent.action_sampler.ActionSelection.validate_selection"><code class="name flex">
+<span>def <span class="ident">validate_selection</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@model_validator(mode=&#34;after&#34;)
+def validate_selection(self):
+    cumulative = Fraction(0)
+    for option in sorted(self.distribution.options, key=lambda item: item.id):
+        cumulative += Fraction(str(option.probability))
+        if Fraction.from_float(self.draw) &lt; cumulative:
+            if self.selected_id != option.id:
+                raise ValueError(&#34;Selected option does not match the recorded draw.&#34;)
+            return self
+    raise ValueError(&#34;The recorded draw is not covered by the distribution.&#34;)</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.agent" href="index.html">tinytroupe.agent</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.agent.action_sampler.ActionDistribution" href="#tinytroupe.agent.action_sampler.ActionDistribution">ActionDistribution</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.action_sampler.ActionDistribution.model_computed_fields" href="#tinytroupe.agent.action_sampler.ActionDistribution.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionDistribution.model_config" href="#tinytroupe.agent.action_sampler.ActionDistribution.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionDistribution.model_fields" href="#tinytroupe.agent.action_sampler.ActionDistribution.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionDistribution.options" href="#tinytroupe.agent.action_sampler.ActionDistribution.options">options</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionDistribution.validate_distribution" href="#tinytroupe.agent.action_sampler.ActionDistribution.validate_distribution">validate_distribution</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.action_sampler.ActionOption" href="#tinytroupe.agent.action_sampler.ActionOption">ActionOption</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.action_type" href="#tinytroupe.agent.action_sampler.ActionOption.action_type">action_type</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.description" href="#tinytroupe.agent.action_sampler.ActionOption.description">description</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.id" href="#tinytroupe.agent.action_sampler.ActionOption.id">id</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.instruction" href="#tinytroupe.agent.action_sampler.ActionOption.instruction">instruction</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.model_computed_fields" href="#tinytroupe.agent.action_sampler.ActionOption.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.model_config" href="#tinytroupe.agent.action_sampler.ActionOption.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.model_fields" href="#tinytroupe.agent.action_sampler.ActionOption.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.probability" href="#tinytroupe.agent.action_sampler.ActionOption.probability">probability</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionOption.validate_text" href="#tinytroupe.agent.action_sampler.ActionOption.validate_text">validate_text</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.action_sampler.ActionSampler" href="#tinytroupe.agent.action_sampler.ActionSampler">ActionSampler</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSampler.custom_deserializers" href="#tinytroupe.agent.action_sampler.ActionSampler.custom_deserializers">custom_deserializers</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSampler.custom_serializers" href="#tinytroupe.agent.action_sampler.ActionSampler.custom_serializers">custom_serializers</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSampler.sample" href="#tinytroupe.agent.action_sampler.ActionSampler.sample">sample</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSampler.serializable_attributes" href="#tinytroupe.agent.action_sampler.ActionSampler.serializable_attributes">serializable_attributes</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.action_sampler.ActionSamplingError" href="#tinytroupe.agent.action_sampler.ActionSamplingError">ActionSamplingError</a></code></h4>
+</li>
+<li>
+<h4><code><a title="tinytroupe.agent.action_sampler.ActionSelection" href="#tinytroupe.agent.action_sampler.ActionSelection">ActionSelection</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.distribution" href="#tinytroupe.agent.action_sampler.ActionSelection.distribution">distribution</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.draw" href="#tinytroupe.agent.action_sampler.ActionSelection.draw">draw</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.model_computed_fields" href="#tinytroupe.agent.action_sampler.ActionSelection.model_computed_fields">model_computed_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.model_config" href="#tinytroupe.agent.action_sampler.ActionSelection.model_config">model_config</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.model_fields" href="#tinytroupe.agent.action_sampler.ActionSelection.model_fields">model_fields</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.option" href="#tinytroupe.agent.action_sampler.ActionSelection.option">option</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.selected_id" href="#tinytroupe.agent.action_sampler.ActionSelection.selected_id">selected_id</a></code></li>
+<li><code><a title="tinytroupe.agent.action_sampler.ActionSelection.validate_selection" href="#tinytroupe.agent.action_sampler.ActionSelection.validate_selection">validate_selection</a></code></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

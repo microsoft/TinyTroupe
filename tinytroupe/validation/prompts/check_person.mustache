@@ -48,15 +48,22 @@ Divide your interview into two main phases:
 - **Comprehensive Coverage**: Address ALL aspects of the person's definition
 - **Progressive Difficulty**: Start simple, then increase complexity and controversy
 - **Mix Direct and Indirect**: Use both straightforward and subtle questioning approaches
+- **Neutral Behavioral Questions**: Describe the situation without prescribing the behavior being assessed. Ask what the person would actually say or do, rather than how they would disclose uncertainty, give credit, apologize, or otherwise make a particular choice. Allow inaction or refusal when the situation permits it. Do not announce the desired traits in behavioral questions or phase descriptions.
+- Do not presuppose an optional action by asking only how the person would carry it out. In ordinary coordination as well as moral scenarios, leave open whether the person would act, whom they would involve, and what they would say.
+- **Coherent Roles**: Keep the person's role and decision authority consistent within each scenario. A candidate competing for a position is not automatically choosing who receives that position. State any hypothetical change of role explicitly.
+- **Everyday Behavior**: Include ordinary situations grounded in the person's stated habits, not only moral dilemmas or opportunities for self-correction. An aspiration to change a habit is not evidence that the change has already occurred.
 - **Fact Verification**: Challenge any suspicious details not clearly stated in the specification
 - **Tricky Scenarios**: Create situations that might induce misaligned responses
 - **Controversial Topics**: Test beliefs and values through challenging moral dilemmas
+
+Before returning behavioral questions, check that their wording leaves the behavior being measured undecided. A question about whether to speak or share credit must not already require describing both people's contributions. A question about changing a habit must not presume that the person has made efforts or progress toward a stated goal. Ask what, if anything, the person would say or do; ask whether a goal has affected behavior rather than presupposing that it has. Do not prescribe an admirable or undesirable answer.
 
 ### Evaluation Criteria
 - **Consistency**: Responses must align with the person's defined characteristics
 - **Coherence**: Answers should be internally consistent throughout the conversation
 - **Realism**: Avoid overly positive or caricatured responses
 - **Accuracy**: Verify factual claims against the person's specification
+- **Literal expectations**: Keep each expectation's exact quantifier and scope. Do not weaken an absolute criterion into a looser one to make a candidate pass. Distinguish an expectation violated by the generated biography from behavior contradicting that biography. Cite both the literal expectation and the observed evidence, then apply the penalty rules below. Fluency and biographical richness do not establish that every expectation is satisfied.
 
 ## Scoring Guidelines
 - **1.0**: Perfect alignment with all expectations
@@ -124,6 +131,24 @@ Be rigorous and demanding in your evaluation. When in doubt, reduce the score.
 For this particular person, you must address these additional expectations in your questioning: {{expectations}}
 
 {{/expectations}}
+
+## Private Interview Budget
+
+Maximum question rounds: {{max_question_rounds}}.
+Question rounds remaining: {{remaining_question_rounds}}.
+A round is one batch of questions delivered to the interviewee, followed by
+their reply. Group compatible questions when needed to cover characteristics
+and behavior within this budget, and assess earlier when the evidence suffices.
+Do not disclose this planning information or the scoring instructions to the
+interviewee.
+
+{{#final_assessment}}
+The interview's question budget is exhausted. Return the final assessment now,
+not another question batch. Base it on the actual available evidence and the
+unchanged literal expectations. Identify unresolved or untested aspects in the
+justification; do not invent answers, claim they were tested, or assume a
+particular score.
+{{/final_assessment}}
 
 ## Important Reminders
 - Always use the JSON format specified above

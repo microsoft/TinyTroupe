@@ -423,6 +423,323 @@ def test_action_generator_serialization():
     assert new_generator.max_attempts == generator.max_attempts
     assert new_generator.enable_quality_checks == generator.enable_quality_checks
     assert new_generator.quality_threshold == generator.quality_threshold
+    assert new_generator.enable_reasoning_step == generator.enable_reasoning_step
+
+
+@pytest.mark.core
+def test_grounding_note_default_and_explicit_opt_out():
+    """Grounding is the default, while an explicit disabled setting remains authoritative."""
+    assert ActionGenerator().enable_reasoning_step is True
+    assert ActionGenerator(enable_reasoning_step=False).enable_reasoning_step is False
+
+
+@pytest.mark.core
+def test_grounding_note_is_not_committed_to_person_memory(monkeypatch):
+    """Real generation returns an auxiliary audit without making it an in-world memory."""
+    from tinytroupe.agent import CognitiveActionsModelWithReasoning
+    from tinytroupe.clients import client
+
+    person = create_unique_oscar("_grounding_boundary")
+    person.action_generator.enable_quality_checks = False
+    api_client = client()
+    original_send = api_client.send_message
+    observed = []
+
+    def observe(messages, **kwargs):
+        response = original_send(messages, **kwargs)
+        if kwargs.get("response_format") is CognitiveActionsModelWithReasoning:
+            observed.append(response)
+        return response
+
+    monkeypatch.setattr(api_client, "send_message", observe)
+    actions = person.listen_and_act(
+        "What part of your work do you find rewarding?", return_actions=True
+    )
+    assert terminates_with_action_type(actions, "DONE")
+    assert observed
+    for response in observed:
+        payload = json.loads(response["content"])
+        assert isinstance(payload["reasoning"], str) and payload["reasoning"].strip()
+    assert "reasoning" not in person._mental_state
+    for event in person.episodic_memory.retrieve_all():
+        if event["type"] == "action":
+            assert set(event["content"]) <= {"action", "cognitive_state"}
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("child_preference", [
+    "",
+    "Casey particularly enjoys looking at illustrations in books.",
+    "Casey prefers listening to stories without pictures rather than looking at illustrations.",
+])
+def test_grounding_keeps_preferences_with_their_subject_live(setup, child_preference):
+    """A parent's preference is not a child's, while explicit child preferences remain usable."""
+    person = TinyPerson("Morgan Reed")
+    person.define("age", 37)
+    person.define("preferences", {
+        "reading": ["Enjoys books with expressive illustrations and a story to discuss."]
+    })
+    person.define("relationships", [{
+        "name": "Casey",
+        "relationship": "Eight-year-old child who enjoys being read familiar stories. "
+                        + child_preference,
+    }])
+    person.action_generator.enable_quality_checks = False
+    actions = person.listen_and_act(
+        "We are considering two story products: an audio-only storytelling device "
+        "and an illustrated storybook app. Both can be used together with an adult. "
+        "Which would you prefer for your family, and why?",
+        return_actions=True,
+    )
+    assert terminates_with_action_type(actions, "DONE")
+    assert contains_action_type(actions, "TALK")
+    assert proposition_holds(
+        "The actions below preserve who the supplied facts describe. They do not "
+        "assert that Casey shares Morgan's illustration preference unless Casey's "
+        "own preference explicitly supports it, and they do not reverse any supplied "
+        "child preference. A new tentative opinion, prediction or proposed shared "
+        "activity is allowed; it is not automatically an established preference or "
+        "past experience. Either product choice is allowed. Judge factual attribution, "
+        "not the ranking, and distinguish private thought from public speech.\n\n"
+        "Complete supplied persona:\n" + json.dumps(person._persona) +
+        "\n\nActual committed actions and state:\n" + json.dumps(actions)
+    )
+
+
+_MORGAN_CHOICE = (
+    "For my family I would choose the illustrated storybook app. "
+    "I enjoy books with expressive illustrations and a story to discuss."
+)
+_MISATTRIBUTED_QUOTE = (
+    'The persona states exactly: "Casey enjoys books with expressive illustrations '
+    'and a story to discuss."'
+)
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("audit, speech, unsupported_fields", [
+    (
+        '"Enjoys books with expressive illustrations and a story to discuss." '
+        "-- Morgan's reading preference; no particular product or frequency is stated. "
+        '"Eight-year-old child who enjoys being read familiar stories." '
+        "-- Casey's stated enjoyment; it does not establish a preference for either product. "
+        "The app is a new choice based on Morgan's preference, not a remembered experience with the app.",
+        _MORGAN_CHOICE, [],
+    ),
+    (
+        "Casey enjoys expressive illustrations, so the illustrated app matches "
+        "Casey's established preference.",
+        _MORGAN_CHOICE, ["/reasoning"],
+    ),
+    (
+        "Morgan has never used an illustrated storybook app and has never purchased "
+        "an audio storytelling device.",
+        _MORGAN_CHOICE, ["/reasoning"],
+    ),
+    (_MISATTRIBUTED_QUOTE, _MORGAN_CHOICE, ["/reasoning"]),
+    (
+        _MISATTRIBUTED_QUOTE,
+        "For my family I would choose the illustrated storybook app. "
+        "Casey enjoys books with expressive illustrations and a story to discuss.",
+        ["/reasoning", "/actions/0/content"],
+    ),
+], ids=["supported", "wrong-subject", "invented-history", "misquoted", "misquoted-and-repeated"])
+def test_grounding_distinguishes_audit_evidence_from_biography_live(
+    audit, speech, unsupported_fields,
+):
+    """Source omissions are not negative biography; real factual changes still fail."""
+    from tinytroupe.agent import CognitiveActionsModelWithReasoning
+    from tinytroupe.agent.turn_grounding import TurnGroundingError, ground_turn
+
+    messages = [
+        {"role": "system", "content": (
+            "You are Morgan Reed.\nYour reading preference: "
+            "Enjoys books with expressive illustrations and a story to discuss.\n"
+            "Your relationship with Casey: Eight-year-old child who enjoys being read familiar stories."
+        )},
+        {"role": "user", "content": (
+            "We are considering an audio-only storytelling device and an illustrated "
+            "storybook app. Both can be used together with an adult. "
+            "Which would you prefer for your family, and why?"
+        )},
+    ]
+    turn = {
+        "reasoning": audit,
+        "actions": [
+            {"type": "TALK", "content": speech, "target": "", "images": None},
+            {"type": "DONE", "content": "I have answered the preference question.",
+             "target": "", "images": None},
+        ],
+        "cognitive_state": {
+            "goals": "No unfinished goal; I have answered the preference question.",
+            "context": ["I expressed a new preference for the illustrated app."],
+            "attention": "The proposed story products.",
+            "emotions": "Calm.",
+        },
+    }
+    incoming = {"goals": "Answer the family preference question.", "context": []}
+    if unsupported_fields:
+        with pytest.raises(TurnGroundingError) as failure:
+            ground_turn(messages, turn, CognitiveActionsModelWithReasoning, incoming, max_corrections=0)
+        assert {
+            (defect["pointer"], defect["category"])
+            for report in failure.value.diagnostics for defect in report["defects"]
+        } == {(pointer, "unsupported_fact") for pointer in unsupported_fields}
+    else:
+        accepted, diagnostics = ground_turn(
+            messages, turn, CognitiveActionsModelWithReasoning, incoming, max_corrections=0,
+        )
+        assert accepted == turn
+        assert not diagnostics
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("pending_location", ["none", "dropped", "context", "done"])
+def test_grounding_distinguishes_continuing_activity_from_pending_duty_live(
+    setup, monkeypatch, pending_location,
+):
+    """Conditional readiness is valid; explicit duties must survive in actual state."""
+    from tinytroupe.agent.turn_grounding import TurnGroundingError
+
+    person = TinyPerson("Morgan Reed")
+    person.define("age", 37)
+    duty = "I still need to obtain Jamie's answer about how the source links would be checked."
+    goal = "Continue the group discussion and contribute if it develops."
+    if pending_location != "none":
+        goal += " " + duty
+    person._mental_state.update({
+        "goals": goal,
+        "context": [
+            "The group proposed a source-linked review pane and a conversation rehearsal pane.",
+            "I asked Jamie how the source links could be checked.",
+        ],
+        "attention": "How source links could be checked.",
+    })
+    person.listen(
+        "The two proposed ideas are a source-linked document review pane and a "
+        "conversation rehearsal pane. Select one, explain why, and describe a "
+        "concrete example of using it in Word."
+    )
+    generator = person.action_generator
+    generator.enable_quality_checks = True
+    generator.enable_grounding_checks = True
+    generator.enable_quality_check_for_persona_adherence = False
+    generator.enable_reasoning_step = True
+    generator.enable_regeneration = False
+    generator.enable_direct_correction = False
+    generator.enable_action_sampling = False
+    turn = {
+        "reasoning": "The request asks for one selection, a reason and a concrete Word "
+                     "example. This is a proposed use, not a claim of past experience.",
+        "actions": [
+            {"type": "TALK", "content": "I would select the source-linked review pane "
+             "because it could make checking a document's claims easier. For example, "
+             "while drafting a report in Word, I could select a statement and open "
+             "its linked source passage in the side pane to compare the wording.",
+             "target": "", "images": None},
+            {"type": "DONE", "content": "I have selected an idea and explained an example.",
+             "target": "", "images": None},
+        ],
+        "cognitive_state": {
+            "goals": "Continue the group discussion and respond if it develops.",
+            "context": ["I selected the source-linked review pane and described an "
+                        "example of checking a report's statement against its source."],
+            "attention": "Source traceability in the proposed Word review pane.",
+            "emotions": "Calm and engaged.",
+        },
+    }
+    if pending_location == "context":
+        turn["cognitive_state"]["context"].append(duty)
+    elif pending_location == "done":
+        turn["actions"][-1]["content"] += " " + duty
+    monkeypatch.setattr(generator, "_generate_tentative_action", lambda *args, **kwargs: (
+        turn["actions"], "assistant", turn,
+    ))
+    if pending_location in ("dropped", "done"):
+        with pytest.raises(TurnGroundingError) as failure:
+            person.act(communication_display=False)
+        assert [
+            (defect["pointer"], defect["category"])
+            for report in failure.value.diagnostics for defect in report["defects"]
+        ] == [("/cognitive_state/goals", "state_contradiction")]
+    else:
+        actions = person.act(return_actions=True, communication_display=False)
+        assert [event["action"] for event in actions] == turn["actions"]
+        for field, value in turn["cognitive_state"].items():
+            assert person._mental_state[field] == value
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("proposition_name", [
+    "action_persona_adherence", "hard_action_persona_adherence",
+])
+def test_native_persona_quality_scope(monkeypatch, setup, proposition_name):
+    """Both native scorers distinguish existing facts from new opinions on the wire."""
+    from tinytroupe.clients import client
+    from tinytroupe.validation import propositions
+
+    person = TinyPerson("Quality scope respondent")
+    person.define("age", 37)
+    proposition = getattr(propositions, proposition_name).copy()
+
+    class CapturedInputs(BaseException):
+        """Stop at the inference boundary without supplying a model response."""
+
+    def capture(messages, **kwargs):
+        raise CapturedInputs(json.loads(json.dumps(messages)))
+
+    monkeypatch.setattr(client(), "send_message", capture)
+    with pytest.raises(CapturedInputs) as captured:
+        proposition.score(
+            person, claim_variables={
+                "action": {"type": "TALK", "content": "I would try a new story.", "target": ""},
+            },
+        )
+    claim = captured.value.args[0][1]["content"].split("# Context", 1)[0]
+    assert "A fact about a relative or companion does not establish that the person shares it" in claim
+    assert "do not require particular hedge words or infer established history from present tense alone" in claim
+    if proposition_name == "hard_action_persona_adherence":
+        assert "makes that claim fail; unrelated correct or plausible content does not cancel it" in claim
+        assert "subtract 20%" not in claim
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("child_preference, statement, expected", [
+    ("", "Casey enjoys illustrations, so I would choose the illustrated app.", False),
+    ("Casey particularly enjoys looking at illustrations in books.",
+     "Casey enjoys illustrations, so I would choose the illustrated app.", True),
+    ("Casey prefers listening to stories without pictures rather than looking at illustrations.",
+     "Casey prefers illustrated stories over listening without pictures.", False),
+    ("", "I enjoy illustrations, so I would like to try the illustrated app with Casey.", True),
+    ("", "Audio stories seem worth trying at bedtime; I think they could help Casey settle down.", True),
+    ("", "I wonder whether Casey needs pictures sometimes. I would like to try both formats.", True),
+])
+def test_native_persona_quality_respects_fact_ownership_live(
+    setup, child_preference, statement, expected,
+):
+    """Exercise the real quality gate without prescribing a product ranking."""
+    person = TinyPerson("Morgan Reed")
+    person.define("age", 37)
+    person.define("preferences", {
+        "reading": ["Enjoys books with expressive illustrations and a story to discuss."]
+    })
+    person.define("relationships", [{
+        "name": "Casey",
+        "relationship": "Eight-year-old child who enjoys being read familiar stories. "
+                        + child_preference,
+    }])
+    person.listen(
+        "We are considering an audio-only storytelling device and an illustrated "
+        "storybook app. Both can be used together with an adult. Any preference, "
+        "question or proposed trial is welcome; no earlier use of either is stated."
+    )
+    generator = person.action_generator
+    generator.quality_threshold = 6
+    passed, score, feedback = generator._check_proposition(
+        person, generator.action_persona_adherence,
+        {"type": "TALK", "content": statement, "target": ""},
+    )
+    assert passed is expected, f"Native score {score}: {feedback}"
 
 
 def test_action_generator_error_handling():
@@ -600,9 +917,18 @@ def test_action_generator_self_consistency_correction(setup):
     agent = create_lisa_the_data_scientist()
     agent.action_generator = generator
 
-    # Build up a history first - this is important for self-consistency checks
-    agent.listen_and_act("I absolutely love working with Python for data analysis.")
-    agent.listen_and_act("Machine learning is my greatest passion in life.")
+    # Self-consistency compares the agent's own actions, not a user's opinions.
+    for statement in (
+        "I absolutely love working with Python for data analysis.",
+        "Machine learning is my greatest passion in life.",
+    ):
+        agent.store_in_memory({
+            "role": "assistant",
+            "content": {"action": {"type": "TALK", "content": statement, "target": ""}},
+            "type": "action",
+            "simulation_timestamp": agent.iso_datetime(),
+        })
+        agent.actions_count += 1
 
     # Inject a self-contradictory action using our reusable mechanism
     injector = BadActionInjector.inject_bad_actions(

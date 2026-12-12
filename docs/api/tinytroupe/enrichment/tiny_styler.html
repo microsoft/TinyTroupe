@@ -47,9 +47,9 @@ class TinyStyler(JsonSerializableRegistry):
         &#34;&#34;&#34;
         self.use_past_results_in_context = use_past_results_in_context
         self.context_cache = []
-    
-    def apply_style(self, content: str, style: str, content_type: str = None, 
-                   context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False, 
+
+    def apply_style(self, content: str, style: str, content_type: str = None,
+                   context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
                    temperature: float = 0.7):
         &#34;&#34;&#34;
         Apply a specified style to the content while preserving all the original information.
@@ -84,22 +84,22 @@ class TinyStyler(JsonSerializableRegistry):
             base_module_folder=&#34;enrichment&#34;,
             temperature=temperature
         )
-        
+
         # Call the model and get the response
         result = chat.call(**rendering_configs)
-        
+
         debug_msg = f&#34;Styling result: {result}&#34;
         logger.debug(debug_msg)
         if verbose:
             print(debug_msg)
-            
+
         # Extract the styled content from code blocks if present
         if result is not None:
             styled_content = utils.extract_code_block(result)
             # If no code block was found, use the raw result
             if not styled_content:
                 styled_content = result
-            
+
             # Add to context cache if enabled
             if self.use_past_results_in_context:
                 self.context_cache.append({
@@ -107,7 +107,7 @@ class TinyStyler(JsonSerializableRegistry):
                     &#34;style&#34;: style,
                     &#34;styled&#34;: styled_content
                 })
-                
+
             return styled_content
         else:
             # Fallback: return original content when LLM fails
@@ -156,9 +156,9 @@ the original information.</p>
         &#34;&#34;&#34;
         self.use_past_results_in_context = use_past_results_in_context
         self.context_cache = []
-    
-    def apply_style(self, content: str, style: str, content_type: str = None, 
-                   context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False, 
+
+    def apply_style(self, content: str, style: str, content_type: str = None,
+                   context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
                    temperature: float = 0.7):
         &#34;&#34;&#34;
         Apply a specified style to the content while preserving all the original information.
@@ -193,22 +193,22 @@ the original information.</p>
             base_module_folder=&#34;enrichment&#34;,
             temperature=temperature
         )
-        
+
         # Call the model and get the response
         result = chat.call(**rendering_configs)
-        
+
         debug_msg = f&#34;Styling result: {result}&#34;
         logger.debug(debug_msg)
         if verbose:
             print(debug_msg)
-            
+
         # Extract the styled content from code blocks if present
         if result is not None:
             styled_content = utils.extract_code_block(result)
             # If no code block was found, use the raw result
             if not styled_content:
                 styled_content = result
-            
+
             # Add to context cache if enabled
             if self.use_past_results_in_context:
                 self.context_cache.append({
@@ -216,7 +216,7 @@ the original information.</p>
                     &#34;style&#34;: style,
                     &#34;styled&#34;: styled_content
                 })
-                
+
             return styled_content
         else:
             # Fallback: return original content when LLM fails
@@ -260,8 +260,8 @@ the original information.</p>
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def apply_style(self, content: str, style: str, content_type: str = None, 
-               context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False, 
+<pre><code class="python">def apply_style(self, content: str, style: str, content_type: str = None,
+               context_info: str = &#34;&#34;, context_cache: list = None, verbose: bool = False,
                temperature: float = 0.7):
     &#34;&#34;&#34;
     Apply a specified style to the content while preserving all the original information.
@@ -296,22 +296,22 @@ the original information.</p>
         base_module_folder=&#34;enrichment&#34;,
         temperature=temperature
     )
-    
+
     # Call the model and get the response
     result = chat.call(**rendering_configs)
-    
+
     debug_msg = f&#34;Styling result: {result}&#34;
     logger.debug(debug_msg)
     if verbose:
         print(debug_msg)
-        
+
     # Extract the styled content from code blocks if present
     if result is not None:
         styled_content = utils.extract_code_block(result)
         # If no code block was found, use the raw result
         if not styled_content:
             styled_content = result
-        
+
         # Add to context cache if enabled
         if self.use_past_results_in_context:
             self.context_cache.append({
@@ -319,7 +319,7 @@ the original information.</p>
                 &#34;style&#34;: style,
                 &#34;styled&#34;: styled_content
             })
-            
+
         return styled_content
     else:
         # Fallback: return original content when LLM fails

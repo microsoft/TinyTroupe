@@ -6,7 +6,9 @@ These tests make real API calls to verify the cache is actually working end-to-e
 import json
 import os
 import pytest
-from pydantic import BaseModel
+from httpx import Request
+from openai import APITimeoutError
+from pydantic import BaseModel, ConfigDict, create_model
 
 from tinytroupe.clients import client, force_api_cache
 from tinytroupe import config_manager
@@ -14,6 +16,89 @@ from tinytroupe import config_manager
 
 class TestAPICacheIntegration:
     """Integration tests for API caching with real API calls."""
+
+    @pytest.mark.core
+    def test_cache_uses_complete_response_schema(self, tmp_path):
+        """A changed schema description must miss cache even with the same class name."""
+        api_client = type(client())(
+            cache_api_calls=True, cache_file_name=str(tmp_path / "schema-cache.json")
+        )
+        messages = [{"role": "user", "content": "Return the word requested by the response schema."}]
+        formats = [
+            create_model(
+                "CacheSchemaProbe",
+                __doc__=f"Set value to exactly the word {word}.",
+                value=(str, ...),
+            )
+            for word in ("north", "south", "north")
+        ]
+        assert str(formats[0]) == str(formats[1])
+        assert formats[0].model_json_schema() != formats[1].model_json_schema()
+        for response_format, expected in zip(formats, ("north", "south", "north")):
+            response = api_client.send_message(messages, response_format=response_format)
+            assert response["parsed"]["value"] == expected
+        assert len(api_client.api_cache) == 2
+        assert api_client._cached_calls == 1
+
+    @pytest.mark.core
+    def test_cache_preserves_response_format_identity(self, tmp_path):
+        """Different format names must miss cache even when their schemas match."""
+        api_client = type(client())(
+            cache_api_calls=True, cache_file_name=str(tmp_path / "format-name-cache.json")
+        )
+        messages = [{"role": "user", "content": "Return the word requested by the response schema."}]
+        formats = [
+            create_model(
+                name,
+                __config__=ConfigDict(title="SharedSchemaTitle"),
+                __doc__="Set value to exactly the word north.",
+                value=(str, ...),
+            )
+            for name in ("FirstSchemaProbe", "SecondSchemaProbe", "FirstSchemaProbe")
+        ]
+        assert str(formats[0]) != str(formats[1])
+        assert formats[0].model_json_schema() == formats[1].model_json_schema()
+        for response_format in formats:
+            response = api_client.send_message(messages, response_format=response_format)
+            assert response["parsed"]["value"] == "north"
+        assert len(api_client.api_cache) == 2
+        assert api_client._cached_calls == 1
+
+    @pytest.mark.core
+    def test_cache_reuses_response_after_transport_timeout(self, tmp_path, monkeypatch):
+        """A real successful retry must remain reusable by the original caller."""
+        api_client = type(client())(
+            cache_api_calls=True, cache_file_name=str(tmp_path / "timeout-cache.json")
+        )
+        api_client._setup_from_config()
+        endpoint_type = type(api_client.client.beta.chat.completions)
+        original_parse = endpoint_type.parse
+        attempts = 0
+
+        def timeout_once(endpoint, **parameters):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise APITimeoutError(
+                    request=Request("POST", "https://example.invalid/chat/completions")
+                )
+            return original_parse(endpoint, **parameters)
+
+        monkeypatch.setattr(endpoint_type, "parse", timeout_once)
+        response_format = create_model(
+            "TimeoutSchemaProbe",
+            __doc__="Set value to exactly the word north.",
+            value=(str, ...),
+        )
+        messages = [{"role": "user", "content": "Return the word requested by the response schema."}]
+        for _ in range(2):
+            response = api_client.send_message(
+                messages, response_format=response_format, max_attempts=2, waiting_time=0
+            )
+            assert response["parsed"]["value"] == "north"
+        assert attempts == 2
+        assert len(api_client.api_cache) == 1
+        assert api_client._cached_calls == 1
 
     def test_cache_with_default_config(self):
         """Test caching behavior using default config settings."""

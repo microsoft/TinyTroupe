@@ -462,13 +462,22 @@ class StatisticalTester:
         
         This test compares the empirical cumulative distribution functions (ECDFs) of two samples
         to determine if they come from the same distribution. It's particularly useful for:
-        - Categorical responses (e.g., "Yes"/"No"/"Maybe") when converted to ordinal values
+        - Ordinal responses with a meaningful numeric ordering
         - Continuous data where you want to compare entire distributions, not just means
         - Detecting differences in distribution shape, spread, or location
+
+        The additional overlap coefficient is the shared probability mass in 49
+        common equal-width histogram bins over the pooled range. It is a
+        bin-dependent estimate for continuous data, separate from the unbinned KS
+        statistic and p-value. Identical constant samples have complete overlap.
         """
         # Convert to numpy arrays
         control = np.array(control_values, dtype=float)
         treatment = np.array(treatment_values, dtype=float)
+        if (control.ndim != 1 or treatment.ndim != 1
+                or not control.size or not treatment.size
+                or not np.isfinite(control).all() or not np.isfinite(treatment).all()):
+            raise ValueError("KS test requires nonempty, finite, one-dimensional samples.")
         
         # Calculate basic statistics
         control_median = np.median(control)
@@ -487,23 +496,16 @@ class StatisticalTester:
         # KS statistic ranges from 0 (identical distributions) to 1 (completely different)
         effect_size = ks_stat
         
-        # Additional distribution comparison metrics
-        # Calculate overlap coefficient (area under the minimum of two PDFs)
-        try:
-            # Create histograms for overlap calculation
-            combined_range = np.linspace(
-                min(np.min(control), np.min(treatment)),
-                max(np.max(control), np.max(treatment)),
-                50
-            )
-            control_hist, _ = np.histogram(control, bins=combined_range, density=True)
-            treatment_hist, _ = np.histogram(treatment, bins=combined_range, density=True)
-            
-            # Calculate overlap (intersection over union-like metric)
-            overlap = np.sum(np.minimum(control_hist, treatment_hist)) / np.sum(np.maximum(control_hist, treatment_hist))
-            overlap = overlap if not np.isnan(overlap) else 0.0
-        except:
-            overlap = None
+        low = min(np.min(control), np.min(treatment))
+        high = max(np.max(control), np.max(treatment))
+        if low == high:
+            overlap = 1.0
+        else:
+            combined_range = np.linspace(low, high, 50)
+            control_hist, _ = np.histogram(control, bins=combined_range)
+            treatment_hist, _ = np.histogram(treatment, bins=combined_range)
+            overlap = np.minimum(control_hist / control.size,
+                                 treatment_hist / treatment.size).sum()
         
         # Calculate percentile differences for additional insights
         percentiles = [25, 50, 75, 90, 95]
