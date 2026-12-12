@@ -38,7 +38,12 @@ does not request guaranteed endpoints, balanced groups, or equal prevalence.
 
 Only when the experimenter explicitly requests an illustrative contrast design,
 identify its requested opposing ends and allocate compatible singleton directives
-to guarantee those contrasts when feasible. Otherwise do not impose endpoint
+to guarantee those contrasts when feasible. If one dimension contains several
+requested pairs, check each endpoint's option identifier against the completed
+sampled_values: at least one positive-quantity directive must select that
+identifier alone for that dimension. A similar option or a mention in the
+description is not a witness. This check applies to requested endpoints only,
+not every option in the vocabulary. Otherwise do not impose endpoint
 quotas or make a rare restriction common merely because its option is available.
 Neither assigning everybody the midpoint nor assigning everybody an extreme is
 a substitute for constructing plausibly varied, coherent profiles.

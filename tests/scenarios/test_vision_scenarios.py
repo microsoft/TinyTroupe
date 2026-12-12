@@ -53,6 +53,7 @@ TURNER_JPG = os.path.join(_IMAGES_DIR, "Turner,_J._M._W._-_The_Fighting_Téméra
 XRAY_JPG = os.path.join(_IMAGES_DIR, "X-ray_pneumonia.JPG")
 
 
+@pytest.mark.real_llm
 class TestVisionScenarios:
     """
     End-to-end scenarios validating that vision perception leads to

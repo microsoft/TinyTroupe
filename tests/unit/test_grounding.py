@@ -90,6 +90,7 @@ def test_document_consultation_reports_actual_retrieval(setup, tmp_path, caplog,
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_agent_consults_named_document_with_real_model(setup, tmp_path):
     """A real model must list, consult, and answer using the documented action fields."""
     (tmp_path / "report.txt").write_text(
