@@ -1,0 +1,74 @@
+name: Community intake
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/community-*", ".github/community/**", ".github/maintainer-brief.md"]
+  issues:
+    types: [opened, reopened, edited]
+  issue_comment:
+    types: [created]
+  # Metadata only. Never check out a contributor ref or run contributor programs here.
+  pull_request_target:
+    branches: [main, development, community-next]
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [backfill, promotion]
+        required: true
+      number:
+        description: Issue or PR number (backfill only)
+        type: string
+permissions: {}
+concurrency:
+  group: community-intake-${{ github.event.issue.number || github.event.pull_request.number || inputs.number || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  intake:
+    if: >-
+      github.repository == 'microsoft/TinyTroupe' && github.ref == 'refs/heads/main' &&
+      inputs.operation != 'promotion' && (github.event_name == 'push' || vars.COMMUNITY_ACTIVE == 'true') &&
+      (github.event_name != 'issue_comment' || (!github.event.issue.pull_request &&
+      github.event.comment.user.type == 'User' && github.event.comment.user.id == github.event.issue.user.id))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - run: python -I .github/community/steward.py route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMUNITY_ACTIVE: ${{ vars.COMMUNITY_ACTIVE }}
+          EXPECTED_APP: ${{ vars.COMMUNITY_APP_ID }}
+          IMPLEMENTER_LOGIN: ${{ vars.COMMUNITY_APP_LOGIN }}
+  snapshot:
+    if: >-
+      github.repository == 'microsoft/TinyTroupe' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && inputs.operation == 'promotion' && vars.COMMUNITY_ACTIVE == 'true'
+    environment: community-automation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: app
+        with:
+          app-id: ${{ vars.COMMUNITY_AUTHOR_APP_ID }}
+          private-key: ${{ secrets.COMMUNITY_AUTHOR_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-actions: read
+      - run: python -I .github/community/steward.py promote
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}

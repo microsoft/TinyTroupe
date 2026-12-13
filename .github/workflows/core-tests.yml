@@ -1,4 +1,4 @@
-# Runs the TinyTroupe core test suite on every push/PR to main.
+# Model-backed checks run on reviewed, protected branch revisions only.
 # Core tests validate critical functionality and typically complete in ~1 hour.
 # Slow tests are excluded for faster CI feedback.
 #
@@ -11,12 +11,15 @@ name: Core Tests
 on:
   push:
     branches: [ "main", "development" ]
-  pull_request:
-    branches: [ "main", "development" ]
   workflow_dispatch:          # allow manual triggering
+
+permissions:
+  contents: read
 
 jobs:
   core-tests:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/development'
+    environment: model-validation
     runs-on: ubuntu-latest
     timeout-minutes: 180       # safeguard against runaway LLM calls
 
@@ -35,26 +38,11 @@ jobs:
       - name: Install dependencies
         run: pip install -e .
 
-      - name: Restore API cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: openai_api_cache.json
-          key: openai-api-cache-${{ github.run_id }}
-          restore-keys: |
-            openai-api-cache-
-
       - name: Run core tests
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           TINYTROUPE_PRESENTATION_LIVE: "1"
         run: pytest -s --use_cache -m "core and not slow"
-
-      - name: Save API cache
-        if: always()
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: openai_api_cache.json
-          key: openai-api-cache-${{ github.run_id }}
 
       - name: Upload test results
         if: always()
