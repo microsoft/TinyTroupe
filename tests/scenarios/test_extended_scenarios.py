@@ -1,3 +1,4 @@
+import json
 import pytest
 import logging
 logger = logging.getLogger("tinytroupe")
@@ -272,7 +273,13 @@ class TestExtendedScenarios:
         """
 
         world.broadcast(problem)
-        world.run(3)
+        rounds = world.run(3, return_actions=True)
+        discussion = [
+            {"speaker": name, "content": event["action"]["content"]}
+            for step in rounds for name, events in step.items()
+            for event in events if event["action"]["type"] == "TALK"
+        ]
+        assert len({entry["speaker"] for entry in discussion}) >= 2
 
         # Ask for consolidated solution
         analyst.listen_and_act(
@@ -292,5 +299,11 @@ class TestExtendedScenarios:
             f"The following contains practical solutions for rural healthcare delivery: '{solution}'"
         ), "Should contain healthcare solutions"
         assert proposition_holds(
-            f"The following shows evidence of multi-disciplinary collaboration: '{solution}'"
+            "The public discussion below shows contributions from different professional "
+            "disciplines toward the shared rural-healthcare problem. Evaluate the actual "
+            "discussion, not merely the range of topics in the final summary.\n\n"
+            + json.dumps({
+                "team_roles": {person.name: person.get("occupation") for person in world.agents},
+                "public_discussion": discussion,
+            }, ensure_ascii=False)
         ), "Should show collaborative problem-solving"

@@ -114,4 +114,7 @@ Deterministic integration tests are in `tests/unit/test_presentation.py`.
 Real-model checks are in `tests/unit/test_presentation_live.py`; explicitly set
 `TINYTROUPE_PRESENTATION_LIVE=1` to authorize those API calls, then run them with
 `pytest --use_cache`. They verify translation meaning and preservation of original
-history, not empirical accuracy of simulated people.
+history, not empirical accuracy of simulated people. The core and full GitHub
+Actions workflows set this flag explicitly alongside their configured API key.
+The core workflow excludes the slow full monk-validation scenario; the full
+workflow includes it.

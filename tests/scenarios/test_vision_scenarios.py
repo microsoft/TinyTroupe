@@ -53,6 +53,7 @@ TURNER_JPG = os.path.join(_IMAGES_DIR, "Turner,_J._M._W._-_The_Fighting_Téméra
 XRAY_JPG = os.path.join(_IMAGES_DIR, "X-ray_pneumonia.JPG")
 
 
+@pytest.mark.real_llm
 class TestVisionScenarios:
     """
     End-to-end scenarios validating that vision perception leads to
@@ -154,9 +155,10 @@ class TestVisionScenarios:
         control.begin()
 
         oscar = create_oscar_the_architect()
+        description = "A painting shown to you at an art gallery."
         oscar.see(
             images=TURNER_JPG,
-            description="A painting shown to you at an art gallery.",
+            description=description,
         )
         actions = oscar.act(return_actions=True)
 
@@ -168,7 +170,8 @@ class TestVisionScenarios:
             if action["action"]["type"] == "THINK":
                 content = action["action"]["content"]
                 assert proposition_holds(
-                    f"The following text is someone thinking about or reacting to "
+                    f"Given the actual visual stimulus description {description!r}, "
+                    f"the following text is someone thinking about or reacting to "
                     f"a painting, artwork, or visual art piece: '{content}'"
                 ), f"Oscar should react to the painting but thought: {content}"
                 break

@@ -2161,6 +2161,8 @@ class TinyPerson(JsonSerializableRegistry):
     # Whether to display the communication or not. True is for interactive applications, when we want to see simulation
     # outputs as they are produced.
     communication_display: bool = True
+    # Runtime presentation configuration, deliberately not persona/simulation state.
+    presentation_pipeline = None
 
     def __init__(
         self,
@@ -3885,6 +3887,60 @@ class TinyPerson(JsonSerializableRegistry):
     # Communication display and action execution
     ###########################################################
 
+    def get_presentation_pipeline(self):
+        &#34;&#34;&#34;Return the explicit agent pipeline, otherwise inherit its world&#39;s pipeline.&#34;&#34;&#34;
+        if self.presentation_pipeline is not None:
+            return self.presentation_pipeline
+        return getattr(self.environment, &#34;presentation_pipeline&#34;, None)
+
+    @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
+    def present_action(self, action: dict, max_content_length=None) -&gt; str | None:
+        &#34;&#34;&#34;Return a plain-text presentation, or None when filtered; leave the action intact.&#34;&#34;&#34;
+        from tinytroupe.presentation import (
+            PresentationOutput, PresentationProcessingError, PresentationTruncator,
+        )
+
+        text = action.get(&#34;content&#34;, &#34;&#34;)
+        if not isinstance(text, str):
+            text = json.dumps(text, indent=4)
+        output = PresentationOutput(
+            source=self.name, action_type=action[&#34;type&#34;], target=action.get(&#34;target&#34;) or &#34;&#34;,
+            original_text=text, text=text,
+        )
+        pipeline = self.get_presentation_pipeline()
+        try:
+            if pipeline is not None:
+                output = pipeline.process(output)
+            if output is None:
+                return None
+            return PresentationTruncator(max_content_length).process(output).display_text()
+        except PresentationProcessingError as error:
+            logger.error(&#34;Presentation failed for %s (%s): %s&#34;, self.name, action[&#34;type&#34;], error, exc_info=True)
+            return f&#34;Presentation error ({error.stage}); original retained internally.&#34;
+
+    @staticmethod
+    def _refresh_communication(communication):
+        &#34;&#34;&#34;Re-render buffered original events with the currently attached presentation.&#34;&#34;&#34;
+        kind = communication[&#34;kind&#34;]
+        if kind not in {&#34;action&#34;, &#34;stimuli&#34;}:
+            return
+        name = communication.get(&#34;presentation_person&#34;)
+        if name is None:
+            name = communication.get(&#34;source&#34; if kind == &#34;action&#34; else &#34;target&#34;)
+        person = TinyPerson.all_agents.get(name)
+        if person is None:
+            raise ValueError(f&#34;Cannot render communication for unknown person {name!r}.&#34;)
+        render = person._pretty_action if kind == &#34;action&#34; else person._pretty_stimuli
+        communication[&#34;rendering&#34;] = render(
+            role=communication.get(&#34;role&#34;, &#34;assistant&#34; if kind == &#34;action&#34; else &#34;user&#34;),
+            content=communication[&#34;content&#34;],
+            simplified=communication.get(&#34;simplified&#34;, True),
+            max_content_length=communication.get(
+                &#34;max_content_length&#34;, config_manager.get(&#34;max_content_display_length&#34;)
+            ),
+            presentation=True,
+        ) or None
+
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
     def _display_communication(
         self, role, content, kind, simplified=True, max_content_length=None
@@ -3892,62 +3948,30 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         Displays the current communication and stores it in a buffer for later use.
         &#34;&#34;&#34;
-        # CONCURRENT PROTECTION, as we&#39;ll access shared display buffers
+        if kind == &#34;stimuli&#34;:
+            source, target = content[&#34;stimuli&#34;][0].get(&#34;source&#34;), self.name
+        elif kind == &#34;action&#34;:
+            source, target = self.name, content[&#34;action&#34;].get(&#34;target&#34;)
+        else:
+            raise ValueError(f&#34;Unknown communication kind: {kind}&#34;)
+        communication = {
+            &#34;kind&#34;: kind, &#34;content&#34;: content, &#34;source&#34;: source, &#34;target&#34;: target,
+            &#34;presentation_person&#34;: self.name, &#34;role&#34;: role,
+            &#34;simplified&#34;: simplified, &#34;max_content_length&#34;: max_content_length,
+        }
+        # Model calls must not hold the global display-buffer lock.
+        self._refresh_communication(communication)
         with concurrent_agent_action_lock:
-            if kind == &#34;stimuli&#34;:
-                rendering = self._pretty_stimuli(
-                    role=role,
-                    content=content,
-                    simplified=simplified,
-                    max_content_length=max_content_length,
-                )
-                source = content[&#34;stimuli&#34;][0].get(&#34;source&#34;, None)
-                target = self.name
-
-            elif kind == &#34;action&#34;:
-                rendering = self._pretty_action(
-                    role=role,
-                    content=content,
-                    simplified=simplified,
-                    max_content_length=max_content_length,
-                )
-                source = self.name
-                target = content[&#34;action&#34;].get(&#34;target&#34;, None)
-
-            else:
-                raise ValueError(f&#34;Unknown communication kind: {kind}&#34;)
-
-            # if the agent has no parent environment, then it is a free agent and we can display the communication.
-            # otherwise, the environment will display the communication instead. This is important to make sure that
-            # the communication is displayed in the correct order, since environments control the flow of their underlying
-            # agents.
-            if self.environment is None:
-                self._push_and_display_latest_communication(
-                    {
-                        &#34;kind&#34;: kind,
-                        &#34;rendering&#34;: rendering,
-                        &#34;content&#34;: content,
-                        &#34;source&#34;: source,
-                        &#34;target&#34;: target,
-                    }
-                )
-            else:
-                self.environment._push_and_display_latest_communication(
-                    {
-                        &#34;kind&#34;: kind,
-                        &#34;rendering&#34;: rendering,
-                        &#34;content&#34;: content,
-                        &#34;source&#34;: source,
-                        &#34;target&#34;: target,
-                    }
-                )
+            destination = self if self.environment is None else self.environment
+            destination._push_and_display_latest_communication(communication)
 
     def _push_and_display_latest_communication(self, communication):
         &#34;&#34;&#34;
         Pushes the latest communications to the agent&#39;s buffer.
         &#34;&#34;&#34;
         self._displayed_communications_buffer.append(communication)
-        print(communication[&#34;rendering&#34;])
+        if communication[&#34;rendering&#34;] is not None:
+            print(communication[&#34;rendering&#34;])
 
     def pop_and_display_latest_communications(self):
         &#34;&#34;&#34;
@@ -3957,7 +3981,9 @@ class TinyPerson(JsonSerializableRegistry):
         self._displayed_communications_buffer = []
 
         for communication in communications:
-            print(communication[&#34;rendering&#34;])
+            self._refresh_communication(communication)
+            if communication[&#34;rendering&#34;] is not None:
+                print(communication[&#34;rendering&#34;])
 
         return communications
 
@@ -4083,6 +4109,7 @@ class TinyPerson(JsonSerializableRegistry):
                 first_n=first_n,
                 last_n=last_n,
                 include_omission_info=include_omission_info,
+                presentation=True,
             )
         )
 
@@ -4106,6 +4133,7 @@ class TinyPerson(JsonSerializableRegistry):
                 first_n=None,
                 last_n=n,
                 include_omission_info=include_omission_info,
+                presentation=True,
             )
         )
 
@@ -4118,9 +4146,10 @@ class TinyPerson(JsonSerializableRegistry):
         first_n=None,
         last_n=None,
         include_omission_info: bool = True,
+        presentation: bool = False,
     ):
         &#34;&#34;&#34;
-        Returns a pretty, readable, string with the current messages.
+        Return readable history. Presentation is opt-in; model-facing callers keep originals.
         &#34;&#34;&#34;
         lines = [f&#34;**** BEGIN SIMULATION TRAJECTORY FOR {self.name} ****&#34;]
         last_step = 0
@@ -4164,6 +4193,7 @@ class TinyPerson(JsonSerializableRegistry):
                                 content=message[&#34;content&#34;],
                                 simplified=simplified,
                                 max_content_length=max_content_length,
+                                presentation=presentation,
                             )
                         )
 
@@ -4174,6 +4204,7 @@ class TinyPerson(JsonSerializableRegistry):
                                 content=message[&#34;content&#34;],
                                 simplified=simplified,
                                 max_content_length=max_content_length,
+                                presentation=presentation,
                             )
                         )
                     else:
@@ -4196,16 +4227,30 @@ class TinyPerson(JsonSerializableRegistry):
         content,
         simplified=True,
         max_content_length=None,
+        presentation=False,
     ) -&gt; list:
         &#34;&#34;&#34;
         Pretty prints stimuli.
         &#34;&#34;&#34;
-        if not simplified:
+        if not simplified and not presentation:
             return f&#34;{role}: {content}&#34;
 
         lines = []
+        displayed_stimuli = []
         msg_simplified_actor = &#34;USER&#34;
         for stimus in content[&#34;stimuli&#34;]:
+            text = None
+            source_person = TinyPerson.all_agents.get(stimus.get(&#34;source&#34;))
+            if presentation and stimus[&#34;type&#34;] == &#34;CONVERSATION&#34; and source_person is not None:
+                text = source_person.present_action(
+                    {&#34;type&#34;: &#34;TALK&#34;, &#34;content&#34;: stimus[&#34;content&#34;], &#34;target&#34;: self.name},
+                    max_content_length=max_content_length,
+                )
+                if text is None:
+                    continue
+            if text is None:
+                text = utils.break_text_at_length(stimus[&#34;content&#34;], max_length=max_content_length)
+            displayed_stimuli.append({**stimus, &#34;content&#34;: text})
             if simplified:
                 if stimus[&#34;source&#34;] != &#34;&#34;:
                     msg_simplified_actor = stimus[&#34;source&#34;]
@@ -4214,9 +4259,7 @@ class TinyPerson(JsonSerializableRegistry):
                     msg_simplified_actor = &#34;USER&#34;
 
                 msg_simplified_type = stimus[&#34;type&#34;]
-                msg_simplified_content = utils.break_text_at_length(
-                    stimus[&#34;content&#34;], max_length=max_content_length
-                )
+                msg_simplified_content = text
 
                 # Append image ID note if present
                 image_ids = stimus.get(&#34;images&#34;)
@@ -4225,11 +4268,15 @@ class TinyPerson(JsonSerializableRegistry):
                     msg_simplified_content += f&#34;\n[+ {len(image_ids)} image(s): {ids_str}]&#34;
 
                 indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
-                msg_simplified_content = textwrap.fill(
-                    msg_simplified_content,
-                    width=TinyPerson.PP_TEXT_WIDTH,
-                    initial_indent=indent,
-                    subsequent_indent=indent,
+                preserve_lines = (
+                    presentation and source_person is not None
+                    and source_person.get_presentation_pipeline() is not None
+                )
+                paragraphs = msg_simplified_content.split(&#34;\n&#34;) if preserve_lines else [msg_simplified_content]
+                msg_simplified_content = &#34;\n&#34;.join(
+                    textwrap.fill(paragraph, width=TinyPerson.PP_TEXT_WIDTH,
+                                  initial_indent=indent, subsequent_indent=indent)
+                    for paragraph in paragraphs
                 )
 
                 #
@@ -4239,9 +4286,16 @@ class TinyPerson(JsonSerializableRegistry):
                 rich_style = utils.RichTextStyle.get_style_for(
                     &#34;stimulus&#34;, msg_simplified_type
                 )
+                if presentation:
+                    msg_simplified_content = escape(msg_simplified_content)
+                    msg_simplified_actor = escape(msg_simplified_actor)
+                    msg_simplified_type = escape(msg_simplified_type)
+                target_name = escape(self.name) if presentation else self.name
                 lines.append(
-                    f&#34;[{rich_style}][underline]{msg_simplified_actor}[/] --&gt; [{rich_style}][underline]{self.name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]&#34;
+                    f&#34;[{rich_style}][underline]{msg_simplified_actor}[/] --&gt; [{rich_style}][underline]{target_name}[/]: [{msg_simplified_type}] \n{msg_simplified_content}[/]&#34;
                 )
+        if not simplified:
+            return escape(f&#34;{role}: {dict(content, stimuli=displayed_stimuli)}&#34;) if displayed_stimuli else &#34;&#34;
         return &#34;\n&#34;.join(lines)
 
     @config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
@@ -4251,14 +4305,22 @@ class TinyPerson(JsonSerializableRegistry):
         content,
         simplified=True,
         max_content_length=None,
+        presentation=False,
     ) -&gt; str:
         &#34;&#34;&#34;
         Pretty prints an action.
         &#34;&#34;&#34;
+        if presentation:
+            display_text = self.present_action(content[&#34;action&#34;], max_content_length=max_content_length)
+            if display_text is None:
+                return &#34;&#34;
+            if not simplified:
+                displayed = dict(content, action=dict(content[&#34;action&#34;], content=display_text))
+                return escape(f&#34;{role}: {displayed}&#34;)
         if simplified:
             msg_simplified_actor = self.name
             msg_simplified_type = content[&#34;action&#34;][&#34;type&#34;]
-            msg_simplified_content = utils.break_text_at_length(
+            msg_simplified_content = display_text if presentation else utils.break_text_at_length(
                 content[&#34;action&#34;].get(&#34;content&#34;, &#34;&#34;), max_length=max_content_length
             )
 
@@ -4269,11 +4331,12 @@ class TinyPerson(JsonSerializableRegistry):
                 msg_simplified_content += f&#34;\n[images: {ids_str}]&#34;
 
             indent = &#34; &#34; * len(msg_simplified_actor) + &#34;      &gt; &#34;
-            msg_simplified_content = textwrap.fill(
-                msg_simplified_content,
-                width=TinyPerson.PP_TEXT_WIDTH,
-                initial_indent=indent,
-                subsequent_indent=indent,
+            preserve_lines = presentation and self.get_presentation_pipeline() is not None
+            paragraphs = msg_simplified_content.split(&#34;\n&#34;) if preserve_lines else [msg_simplified_content]
+            msg_simplified_content = &#34;\n&#34;.join(
+                textwrap.fill(paragraph, width=TinyPerson.PP_TEXT_WIDTH,
+                              initial_indent=indent, subsequent_indent=indent)
+                for paragraph in paragraphs
             )
 
             #
@@ -4282,6 +4345,10 @@ class TinyPerson(JsonSerializableRegistry):
             rich_style = utils.RichTextStyle.get_style_for(
                 &#34;action&#34;, msg_simplified_type
             )
+            if presentation:
+                msg_simplified_actor = escape(msg_simplified_actor)
+                msg_simplified_content = escape(msg_simplified_content)
+                msg_simplified_type = escape(msg_simplified_type)
             return f&#34;[{rich_style}][underline]{msg_simplified_actor}[/] acts: [{msg_simplified_type}] \n{msg_simplified_content}[/]&#34;
 
         else:
@@ -4441,6 +4508,7 @@ class TinyPerson(JsonSerializableRegistry):
         &#34;&#34;&#34;
         to_copy = copy.copy(self.__dict__)
         to_copy.pop(&#34;_prompt_template_path&#34;, None)
+        to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
         # delete the logger and other attributes that cannot be serialized
         del to_copy[&#34;environment&#34;]
@@ -4669,6 +4737,10 @@ class TinyPerson(JsonSerializableRegistry):
 <div class="desc"></div>
 </dd>
 <dt id="tinytroupe.agent.TinyPerson.communication_display"><code class="name">var <span class="ident">communication_display</span> : bool</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.agent.TinyPerson.presentation_pipeline"><code class="name">var <span class="ident">presentation_pipeline</span></code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -5427,6 +5499,7 @@ This is meant for serialization and caching purposes, not for exporting the stat
     &#34;&#34;&#34;
     to_copy = copy.copy(self.__dict__)
     to_copy.pop(&#34;_prompt_template_path&#34;, None)
+    to_copy.pop(&#34;presentation_pipeline&#34;, None)
 
     # delete the logger and other attributes that cannot be serialized
     del to_copy[&#34;environment&#34;]
@@ -5527,6 +5600,22 @@ Supports dot notation for nested keys (e.g., "address.city").</p></div>
         else:
             return None  # If the path is invalid, return None
     return value</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.TinyPerson.get_presentation_pipeline"><code class="name flex">
+<span>def <span class="ident">get_presentation_pipeline</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return the explicit agent pipeline, otherwise inherit its world's pipeline.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_presentation_pipeline(self):
+    &#34;&#34;&#34;Return the explicit agent pipeline, otherwise inherit its world&#39;s pipeline.&#34;&#34;&#34;
+    if self.presentation_pipeline is not None:
+        return self.presentation_pipeline
+    return getattr(self.environment, &#34;presentation_pipeline&#34;, None)</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.agent.TinyPerson.import_fragment"><code class="name flex">
@@ -5925,7 +6014,9 @@ def internalize_goal(self, goal, max_content_length=None):
     self._displayed_communications_buffer = []
 
     for communication in communications:
-        print(communication[&#34;rendering&#34;])
+        self._refresh_communication(communication)
+        if communication[&#34;rendering&#34;] is not None:
+            print(communication[&#34;rendering&#34;])
 
     return communications</code></pre>
 </details>
@@ -5984,6 +6075,7 @@ def pp_current_interactions(
             first_n=first_n,
             last_n=last_n,
             include_omission_info=include_omission_info,
+            presentation=True,
         )
     )</code></pre>
 </details>
@@ -6017,15 +6109,51 @@ def pp_last_interactions(
             first_n=None,
             last_n=n,
             include_omission_info=include_omission_info,
+            presentation=True,
         )
     )</code></pre>
 </details>
 </dd>
-<dt id="tinytroupe.agent.TinyPerson.pretty_current_interactions"><code class="name flex">
-<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True)</span>
+<dt id="tinytroupe.agent.TinyPerson.present_action"><code class="name flex">
+<span>def <span class="ident">present_action</span></span>(<span>self, action: dict, max_content_length=None) ‑> str | None</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Returns a pretty, readable, string with the current messages.</p></div>
+<div class="desc"><p>Return a plain-text presentation, or None when filtered; leave the action intact.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@config_manager.config_defaults(max_content_length=&#34;max_content_display_length&#34;)
+def present_action(self, action: dict, max_content_length=None) -&gt; str | None:
+    &#34;&#34;&#34;Return a plain-text presentation, or None when filtered; leave the action intact.&#34;&#34;&#34;
+    from tinytroupe.presentation import (
+        PresentationOutput, PresentationProcessingError, PresentationTruncator,
+    )
+
+    text = action.get(&#34;content&#34;, &#34;&#34;)
+    if not isinstance(text, str):
+        text = json.dumps(text, indent=4)
+    output = PresentationOutput(
+        source=self.name, action_type=action[&#34;type&#34;], target=action.get(&#34;target&#34;) or &#34;&#34;,
+        original_text=text, text=text,
+    )
+    pipeline = self.get_presentation_pipeline()
+    try:
+        if pipeline is not None:
+            output = pipeline.process(output)
+        if output is None:
+            return None
+        return PresentationTruncator(max_content_length).process(output).display_text()
+    except PresentationProcessingError as error:
+        logger.error(&#34;Presentation failed for %s (%s): %s&#34;, self.name, action[&#34;type&#34;], error, exc_info=True)
+        return f&#34;Presentation error ({error.stage}); original retained internally.&#34;</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.TinyPerson.pretty_current_interactions"><code class="name flex">
+<span>def <span class="ident">pretty_current_interactions</span></span>(<span>self, simplified=True, skip_system=True, max_content_length=None, first_n=None, last_n=None, include_omission_info: bool = True, presentation: bool = False)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return readable history. Presentation is opt-in; model-facing callers keep originals.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -6039,9 +6167,10 @@ def pretty_current_interactions(
     first_n=None,
     last_n=None,
     include_omission_info: bool = True,
+    presentation: bool = False,
 ):
     &#34;&#34;&#34;
-    Returns a pretty, readable, string with the current messages.
+    Return readable history. Presentation is opt-in; model-facing callers keep originals.
     &#34;&#34;&#34;
     lines = [f&#34;**** BEGIN SIMULATION TRAJECTORY FOR {self.name} ****&#34;]
     last_step = 0
@@ -6085,6 +6214,7 @@ def pretty_current_interactions(
                             content=message[&#34;content&#34;],
                             simplified=simplified,
                             max_content_length=max_content_length,
+                            presentation=presentation,
                         )
                     )
 
@@ -6095,6 +6225,7 @@ def pretty_current_interactions(
                             content=message[&#34;content&#34;],
                             simplified=simplified,
                             max_content_length=max_content_length,
+                            presentation=presentation,
                         )
                     )
                 else:
@@ -6985,6 +7116,7 @@ humans and primates have as we know.</p>
 <li><code><a title="tinytroupe.agent.TinyPerson.get" href="#tinytroupe.agent.TinyPerson.get">get</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.get_agent_by_name" href="#tinytroupe.agent.TinyPerson.get_agent_by_name">get_agent_by_name</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.get_global_cost_stats" href="#tinytroupe.agent.TinyPerson.get_global_cost_stats">get_global_cost_stats</a></code></li>
+<li><code><a title="tinytroupe.agent.TinyPerson.get_presentation_pipeline" href="#tinytroupe.agent.TinyPerson.get_presentation_pipeline">get_presentation_pipeline</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.has_agent" href="#tinytroupe.agent.TinyPerson.has_agent">has_agent</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.import_fragment" href="#tinytroupe.agent.TinyPerson.import_fragment">import_fragment</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.include_persona_definitions" href="#tinytroupe.agent.TinyPerson.include_persona_definitions">include_persona_definitions</a></code></li>
@@ -7007,6 +7139,8 @@ humans and primates have as we know.</p>
 <li><code><a title="tinytroupe.agent.TinyPerson.pop_latest_actions" href="#tinytroupe.agent.TinyPerson.pop_latest_actions">pop_latest_actions</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.pp_current_interactions" href="#tinytroupe.agent.TinyPerson.pp_current_interactions">pp_current_interactions</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.pp_last_interactions" href="#tinytroupe.agent.TinyPerson.pp_last_interactions">pp_last_interactions</a></code></li>
+<li><code><a title="tinytroupe.agent.TinyPerson.present_action" href="#tinytroupe.agent.TinyPerson.present_action">present_action</a></code></li>
+<li><code><a title="tinytroupe.agent.TinyPerson.presentation_pipeline" href="#tinytroupe.agent.TinyPerson.presentation_pipeline">presentation_pipeline</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.pretty_current_interactions" href="#tinytroupe.agent.TinyPerson.pretty_current_interactions">pretty_current_interactions</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.pretty_print_global_cost_stats" href="#tinytroupe.agent.TinyPerson.pretty_print_global_cost_stats">pretty_print_global_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.agent.TinyPerson.read_document_from_file" href="#tinytroupe.agent.TinyPerson.read_document_from_file">read_document_from_file</a></code></li>

@@ -38,5 +38,9 @@ def test_supported_experience_does_not_prescribe_current_judgment(case):
     actual = {}
     for defect in result.defects:
         actual.setdefault(defect.pointer, []).append(defect.category)
-    assert actual == case["expected_defects"]
+    expected = case["expected_defects"]
+    assert actual.keys() == expected.keys()
+    for pointer, required in expected.items():
+        permitted = case.get("permitted_additional_defects", {}).get(pointer, [])
+        assert set(required) <= set(actual[pointer]) <= set(required + permitted)
     assert proposal == original

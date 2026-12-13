@@ -874,7 +874,9 @@ class TestEpisodicConsolidator:
         )
         assert proposition_holds(
             "Evaluate the claim against these complete source memories and the resulting consolidation.\n"
-            f"Remembering person: Leah\nSource: {json.dumps(memories)}\n"
+            "The consolidation is Leah's memory: 'I' in a consolidated entry means Leah, "
+            "not the ENV narrator of a source stimulus.\n"
+            f"Source: {json.dumps(memories)}\n"
             f"Consolidation: {json.dumps(result)}\n\n"
             "Claim: The narrator-established report delivery is retained as Leah's completed action. "
             "Her private thought about the spare-parts list is not turned into public speech. "

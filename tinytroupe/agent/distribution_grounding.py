@@ -95,8 +95,10 @@ def ground_distribution(messages, distribution, max_corrections=2):
         diagnostics.append(report)
         logger.warning("Distribution grounding rejected %s option diagnoses.", len(report["defects"]))
         if attempt == max_corrections:
+            reasons = "; ".join(f"option {d['option_id']}: {d['category']}" for d in report["defects"])
             raise DistributionGroundingError(
-                f"Distribution grounding failed after {max_corrections} corrections; no choice was sampled.",
+                f"Distribution grounding failed after {max_corrections} corrections; "
+                f"no choice was sampled. Rejected: {reasons}.",
                 candidate, diagnostics,
             )
         content = _send(

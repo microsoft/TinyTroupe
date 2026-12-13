@@ -6,14 +6,16 @@ import json
 from pathlib import Path
 from unittest.mock import Mock
 
+import httpx
 import pytest
 from httpx import Request
-from openai import APITimeoutError
+from openai import APITimeoutError, AzureOpenAI
 from pydantic import BaseModel
 
 from tinytroupe import ConfigManager, config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.clients import client
+from tinytroupe.clients.azure_client import AzureClient
 from tinytroupe.clients.openai_client import OpenAIClient
 from tinytroupe.experimentation import Proposition
 
@@ -299,6 +301,50 @@ class Greeting(BaseModel):
     """Structured response used by the real API smoke test."""
 
     greeting: str
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("structured", [False, True])
+def test_azure_chat_deployment_routes_and_caches_by_alias(monkeypatch, tmp_path, structured):
+    """The Azure SDK targets the deployment; Luna still determines request parameters."""
+    requests = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        requests.append((request.url.path, body))
+        return httpx.Response(200, json={
+            "id": "test", "object": "chat.completion", "created": 1, "model": body["model"],
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": '{"greeting":"Hello"}'}}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        })
+
+    transport = AzureClient(cache_api_calls=True, cache_file_name=str(tmp_path / "cache.json"))
+    monkeypatch.setattr(transport, "_setup_from_config", lambda: None)
+    monkeypatch.setitem(config_manager._config, "model", "gpt-6-luna")
+    monkeypatch.setitem(config_manager._config, "reasoning_effort", "low")
+    with AzureOpenAI(azure_endpoint="https://azure.example.invalid", api_key="test",
+                     api_version="2024-12-01-preview",
+                     http_client=httpx.Client(transport=httpx.MockTransport(respond))) as sdk:
+        transport.client = sdk
+        for alias, model in [("blue", "gpt-6-luna"), ("green", "gpt-6-luna"),
+                             ("green", "gpt-6-luna"), ("green", "gpt-4.1-mini")]:
+            monkeypatch.setitem(config_manager._config, "azure_chat_deployment", alias)
+            reply = transport.send_message(
+                [{"role": "user", "content": "Say hello."}], model=model, temperature=0.5,
+                response_format=Greeting if structured else None, waiting_time=0, max_attempts=1,
+            )
+            assert json.loads(reply["content"]) == {"greeting": "Hello"}
+
+    assert [body["model"] for _, body in requests] == ["blue", "green", "gpt-4.1-mini"]
+    for path, body in requests:
+        assert path == f"/openai/deployments/{body['model']}/chat/completions"
+        if body["model"] != "gpt-4.1-mini":
+            assert body["reasoning_effort"] == "low"
+            assert "temperature" not in body
+        else:
+            assert body["temperature"] == 0.5
+            assert "reasoning_effort" not in body
 
 
 @pytest.mark.core

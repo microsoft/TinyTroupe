@@ -10,6 +10,63 @@ repairs. The remaining checker failure is accepted for now and deferred.
 notebooks explicitly use `low`, as detailed below. Historical measurements
 retain their original effort and verification settings.
 
+## Current example status: November 26, 2026
+
+All 22 maintained top-level notebooks now contain saved Luna executions with
+all nonempty program cells executed and no saved error outputs. This includes
+the complete synthetic-data/tool workflow and the coupon and cheese benchmarks.
+These later runs supersede the earlier "prepared, not rerun" status, but were
+completed across multiple revisions, not as one matched model comparison.
+The historical attempts, failures and measurements below remain unchanged.
+
+The travel and Colombia demographic repair traced briefing, dimensions, plan,
+draw and biography. All 180 original biographies preserved their supplied ages;
+the bad plans themselves inflated the oldest-age tail. Cohort requirements now
+precede planning, fine-grained Census/DANE references replace broad uniform
+older-age intervals, and rare categories need not receive guaranteed sample
+slots. Both notebooks enable the optional `enforce_sampled_age` contract.
+An intermediate rerun exposed four age drifts; the final controlled rerun kept
+the corrected plans and draws fixed and verified 180 exact age matches.
+Only the age key and required/integer metadata were normalized for that check.
+Real generation, interviews and extraction ran with API caching; full-state
+snapshot recording was disabled for that validation to avoid another large trace.
+
+| Final saved cohort | Respondents | Age range | Positive product responses |
+|---|---:|---|---|
+| Travel singles | 50 | 18-71 | 4 Yes |
+| Travel parents of children aged 2-4 | 50 | 22-53 | 1 Yes |
+| Travel couples | 50 | 20-80 | 17 Yes |
+| Colombian household purchasers | 30 | 18-80 | 12 local-store / 18 Mercado Libre choices |
+
+None of these final respondents is a minor. National age references do not
+establish purchaser or relationship-cohort calibration, and unusual joint
+profiles can remain: one 18-year-old single respondent is already divorced.
+The [population guide](../docs/guides/population-sampling.md) explains the
+distribution semantics and remaining assumptions. Example completion does not
+establish that every offered action alternative or empirical prediction is valid.
+
+### Local release verification
+
+The November 26 release check on Python 3.10.15/macOS completed the non-slow core
+suite with **1,233 passed and one platform-specific skip** for the Windows
+extended-length export path. Live presentation checks were explicitly enabled:
+
+```bash
+TINYTROUPE_PRESENTATION_LIVE=1 pytest --use_cache -m "core and not slow"
+```
+
+The run used real model responses with API caching. Regression cleanup corrected
+stale verification switches, assertions that added unsupplied facts, and judgments
+that lacked the actual conversation or stimulus context. It also made the test
+predicate enforce all stated requirements and exclusions. Production semantic
+checks were not disabled, and no failing cases were marked as expected failures.
+
+A separate clean environment installed the 0.8.1 wheel and its declared
+dependencies, passed `pip check`, and completed a real sampled turn with the
+installed package's Luna/medium defaults. The generated API reference includes
+presentation and sampled-age enforcement. These are local working-tree results,
+not confirmation of remote CI, Windows coverage, or a published release.
+
 This is a user-directed adoption decision with known limitations, **not a claim
 of universal superiority over Mini or calibrated prediction of human behavior**.
 GPT-6.1 Terra was tested as a distribution checker but is not part of the
@@ -21,8 +78,9 @@ The investigation combined reduced failure reproductions, matched local
 comparisons, real-model regression controls and eight full-example attempts.
 The final sampled eight-example comparison concluded seven notebooks and one
 failed Tools attempt. Completion sometimes included rejected, uncommitted turns.
-Subsequent repairs were validated on reduced cases and partial Tools executions;
-the latest implementation has not completed all eight full examples.
+Subsequent repairs were initially validated on reduced cases and partial Tools
+executions. Later maintained-notebook completion is summarized above; it does
+not retroactively turn the failed original comparison into a successful run.
 
 References are recorded historical runs, not a new uniformly matched benchmark.
 They use GPT-5 Mini, GPT-4.1 Mini or an unidentified model as noted below.
@@ -108,10 +166,11 @@ verification profiles.
 5. **Quality and efficiency.** Formulaic phrasing, repeated caveats, minor
    omissions, occasional attribution issues and missed acknowledgments remain.
    Large contexts, `xhigh` reasoning and multiple checks can make execution slow.
-6. **Validation coverage.** The long Tools run was stopped at the user's request,
-   after 193 collected responses and two reviewed exports. It remains stopped.
-   Current full-example and full-core confirmation are not established by earlier
-   runs on different source versions.
+6. **Validation coverage.** The historical long Tools run was stopped at the user's
+   request after 193 collected responses and two reviewed exports; that attempt
+   remains stopped. The maintained tool notebook subsequently completed a saved
+   full Luna execution. Neither that result nor earlier runs on other revisions
+   substitutes for regression checks on the release candidate.
 
 ## What the reduced confirmation establishes
 
@@ -125,9 +184,10 @@ verification profiles.
   with two fresh Luna responses; actions and other state remain unchanged.
 - Fourteen focused sampler regressions passed for the narrowed Tools closeout.
 
-These are scoped confirmations, not new full notebook runs. The subsequently
-prepared Luna examples were cleared for manual execution and have **not** been
-executed as part of consolidation. Later user-run outputs are preserved.
+These were scoped confirmations, not full notebook runs. At consolidation, the
+prepared Luna examples were cleared for manual execution. The later saved runs
+are summarized in the current-status section above, separately from these
+historical reduced checks.
 
 ## Targeted latency pilot
 

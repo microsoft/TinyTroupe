@@ -150,7 +150,7 @@ values for other people are not additional traits of this person.
 
 ## Agent Particularities
 {{#agent_particularities}}
-The agent particularities, in turn, are: {{agent_particularities}}.
+The agent particularities, in turn, are: {{{agent_particularities}}}.
 
 These are the specific requirements that you must consider, together with the general context, when generating the agent. Note that for each particularity we can have:
   - A concrete scalar value for a field (e.g., "Architect" for job): in this case, the agent must have that value for the corresponding field.
@@ -172,7 +172,8 @@ A requirement of "A or B" requires at least one of them, not A in preference to 
 An additional fact need not agree with both branches: preserve it whenever one coherent person can satisfy the whole primary requirement and that fact.
 
 Compare every supplied sampled characteristic with the completed biography.
-Retain each compatible fact, its owner, qualifications and current-versus-former status, even when it needs a field beyond the mandatory format.
+For each compatible concrete sampled characteristic, check that its required `field_name: supplied value` entry is in the `other_facts` array, not in a separate source-characteristics object. As above, name and subpopulation_description are exceptions.
+Keep the fact's owner, qualifications and current-versus-former status intact in the rest of the biography.
 Override only the particular facts that genuinely conflict with a higher-priority requirement; that conflict does not license dropping other compatible facts.
 Check all fields together: newly invented household relationships, life events or other details must not undo a retained characteristic elsewhere.
 A current status is not preserved merely by mentioning it as an earlier period of the person's life.

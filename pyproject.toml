@@ -8,7 +8,7 @@ include-package-data = true
 
 [project]
 name = "tinytroupe"
-version = "0.8.1"
+version = "0.9.0"
 authors = [
   { name="Paulo Salem", email="paulo.salem@microsoft.com" }
 ]
@@ -22,8 +22,9 @@ classifiers = [
 ]
 
 dependencies = [
-    "pandas", 
-    "pytest", "pytest-cov", "pytest-timeout", "pytest-html",
+    "pandas",
+    "openpyxl>=3.1",
+    "pytest", "pytest-cov", "pytest-timeout", "pytest-html", "pytest-rerunfailures>=16.7,<17",
     "openai >= 1.65", 
     "httpx",
     "tiktoken",
@@ -43,6 +44,7 @@ dependencies = [
 "Homepage" = "https://github.com/microsoft/tinytroupe"
 
 [tool.pytest.ini_options]
+required_plugins = ["pytest-rerunfailures>=16.7"]
 pythonpath = [
   "."
 ]
@@ -57,6 +59,7 @@ markers = [
   "core: mark a test as a core test for quick validation after important modifications",
   "slow: mark a test as slow running (excluded from core tests)",
   "gpt41mini: mark a test for gpt-4.1-mini model compatibility testing",
+  "real_llm: test uses a real model outside the observable TinyTroupe client (e.g. a notebook kernel)",
 ]
 addopts = "--cov=tinytroupe --cov-report=html --cov-report=xml --junit-xml=test-results.xml --html=test-report.html --self-contained-html"
 timeout_exit = 0

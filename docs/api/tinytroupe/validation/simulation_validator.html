@@ -2911,11 +2911,11 @@ categories for interpretation.</p>
 <dd>
 <div class="desc"></div>
 </dd>
-<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.description"><code class="name">var <span class="ident">description</span> : Optional[str]</code></dt>
+<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.description"><code class="name">var <span class="ident">description</span> : str | None</code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
-<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.justification_summary"><code class="name">var <span class="ident">justification_summary</span> : Optional[str]</code></dt>
+<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.justification_summary"><code class="name">var <span class="ident">justification_summary</span> : str | None</code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -2935,7 +2935,7 @@ categories for interpretation.</p>
 <dd>
 <div class="desc"></div>
 </dd>
-<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.name"><code class="name">var <span class="ident">name</span> : Optional[str]</code></dt>
+<dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.name"><code class="name">var <span class="ident">name</span> : str | None</code></dt>
 <dd>
 <div class="desc"></div>
 </dd>
@@ -2959,7 +2959,7 @@ categories for interpretation.</p>
 <h3>Methods</h3>
 <dl>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.convert_ordinal_to_categorical"><code class="name flex">
-<span>def <span class="ident">convert_ordinal_to_categorical</span></span>(<span>self, metric_name: str, ordinal_value: Union[int, float]) ‑> Optional[str]</span>
+<span>def <span class="ident">convert_ordinal_to_categorical</span></span>(<span>self, metric_name: str, ordinal_value: Union[int, float]) ‑> str | None</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Convert an ordinal value back to its original categorical string.</p></div>
@@ -3013,7 +3013,7 @@ categories for interpretation.</p>
 </details>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.get_agent_name"><code class="name flex">
-<span>def <span class="ident">get_agent_name</span></span>(<span>self, index: int) ‑> Optional[str]</span>
+<span>def <span class="ident">get_agent_name</span></span>(<span>self, index: int) ‑> str | None</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Get agent name by index, if available.</p></div>
@@ -3119,7 +3119,7 @@ categories for interpretation.</p>
 </details>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentDataset.get_justification_agent_reference"><code class="name flex">
-<span>def <span class="ident">get_justification_agent_reference</span></span>(<span>self, justification_item: Union[str, Dict[str, Union[str, int]]]) ‑> Optional[str]</span>
+<span>def <span class="ident">get_justification_agent_reference</span></span>(<span>self, justification_item: Union[str, Dict[str, Union[str, int]]]) ‑> str | None</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Get agent reference from justification, returning name if available.</p></div>
@@ -4764,7 +4764,7 @@ simulation experiment results against known empirical benchmarks, distinct from 
 <h3>Static methods</h3>
 <dl>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator.create_from_csv"><code class="name flex">
-<span>def <span class="ident">create_from_csv</span></span>(<span>file_path: Union[str, pathlib.Path], experimental_data_type: str = 'single_value_per_agent', agent_id_column: Optional[str] = None, agent_comments_column: Optional[str] = None, agent_attributes_columns: Optional[List[str]] = None, value_column: Optional[str] = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: Optional[str] = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: Optional[str] = None, dataset_description: Optional[str] = None, encoding: str = 'utf-8') ‑> tuple['<a title="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator" href="#tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator">SimulationExperimentEmpiricalValidator</a>', '<a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a>']</span>
+<span>def <span class="ident">create_from_csv</span></span>(<span>file_path: Union[str, pathlib.Path], experimental_data_type: str = 'single_value_per_agent', agent_id_column: str | None = None, agent_comments_column: str | None = None, agent_attributes_columns: Optional[List[str]] = None, value_column: str | None = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: str | None = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: str | None = None, dataset_description: str | None = None, encoding: str = 'utf-8') ‑> tuple['<a title="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator" href="#tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator">SimulationExperimentEmpiricalValidator</a>', '<a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a>']</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Create a validator and load empirical data from CSV in one step.</p>
@@ -4823,7 +4823,7 @@ def create_from_csv(cls,
 </details>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator.create_from_dataframe"><code class="name flex">
-<span>def <span class="ident">create_from_dataframe</span></span>(<span>df: pandas.core.frame.DataFrame, experimental_data_type: str = 'single_value_per_agent', agent_id_column: Optional[str] = None, agent_comments_column: Optional[str] = None, agent_attributes_columns: Optional[List[str]] = None, value_column: Optional[str] = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: Optional[str] = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: Optional[str] = None, dataset_description: Optional[str] = None) ‑> tuple['<a title="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator" href="#tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator">SimulationExperimentEmpiricalValidator</a>', '<a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a>']</span>
+<span>def <span class="ident">create_from_dataframe</span></span>(<span>df: pandas.core.frame.DataFrame, experimental_data_type: str = 'single_value_per_agent', agent_id_column: str | None = None, agent_comments_column: str | None = None, agent_attributes_columns: Optional[List[str]] = None, value_column: str | None = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: str | None = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: str | None = None, dataset_description: str | None = None) ‑> tuple['<a title="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator" href="#tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator">SimulationExperimentEmpiricalValidator</a>', '<a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a>']</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Create a validator and load empirical data from a pandas DataFrame in one step.</p>
@@ -4880,7 +4880,7 @@ def create_from_dataframe(cls,
 </details>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator.read_empirical_data_from_csv"><code class="name flex">
-<span>def <span class="ident">read_empirical_data_from_csv</span></span>(<span>file_path: Union[str, pathlib.Path], experimental_data_type: str = 'single_value_per_agent', agent_id_column: Optional[str] = None, agent_comments_column: Optional[str] = None, agent_attributes_columns: Optional[List[str]] = None, value_column: Optional[str] = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: Optional[str] = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: Optional[str] = None, dataset_description: Optional[str] = None, encoding: str = 'utf-8', data_types: Optional[Dict[str, str]] = None) ‑> <a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a></span>
+<span>def <span class="ident">read_empirical_data_from_csv</span></span>(<span>file_path: Union[str, pathlib.Path], experimental_data_type: str = 'single_value_per_agent', agent_id_column: str | None = None, agent_comments_column: str | None = None, agent_attributes_columns: Optional[List[str]] = None, value_column: str | None = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: str | None = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: str | None = None, dataset_description: str | None = None, encoding: str = 'utf-8', data_types: Optional[Dict[str, str]] = None) ‑> <a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a></span>
 </code></dt>
 <dd>
 <div class="desc"><p>Read empirical data from a CSV file and convert it to a SimulationExperimentDataset.</p>
@@ -5016,7 +5016,7 @@ def read_empirical_data_from_csv(cls,
 </details>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator.read_empirical_data_from_dataframe"><code class="name flex">
-<span>def <span class="ident">read_empirical_data_from_dataframe</span></span>(<span>df: pandas.core.frame.DataFrame, experimental_data_type: str = 'single_value_per_agent', agent_id_column: Optional[str] = None, agent_comments_column: Optional[str] = None, agent_attributes_columns: Optional[List[str]] = None, value_column: Optional[str] = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: Optional[str] = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: Optional[str] = None, dataset_description: Optional[str] = None, data_types: Optional[Dict[str, str]] = None) ‑> <a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a></span>
+<span>def <span class="ident">read_empirical_data_from_dataframe</span></span>(<span>df: pandas.core.frame.DataFrame, experimental_data_type: str = 'single_value_per_agent', agent_id_column: str | None = None, agent_comments_column: str | None = None, agent_attributes_columns: Optional[List[str]] = None, value_column: str | None = None, ranking_columns: Optional[List[str]] = None, ordinal_ranking_column: str | None = None, ordinal_ranking_separator: str = '-', ordinal_ranking_options: Optional[List[str]] = None, dataset_name: str | None = None, dataset_description: str | None = None, data_types: Optional[Dict[str, str]] = None) ‑> <a title="tinytroupe.validation.simulation_validator.SimulationExperimentDataset" href="#tinytroupe.validation.simulation_validator.SimulationExperimentDataset">SimulationExperimentDataset</a></span>
 </code></dt>
 <dd>
 <div class="desc"><p>Read empirical data from a pandas DataFrame and convert it to a SimulationExperimentDataset.</p>

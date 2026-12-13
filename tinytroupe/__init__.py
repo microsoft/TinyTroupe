@@ -83,6 +83,7 @@ class ConfigManager:
         self._config["azure_api_version"] = config["OpenAI"].get(
             "AZURE_API_VERSION", "2024-10-21"
         )
+        self._config["azure_chat_deployment"] = config["OpenAI"].get("AZURE_CHAT_DEPLOYMENT")
         self._config["base_url"] = config["OpenAI"].get(
             "BASE_URL", None
         )  # by default, we will not use a custom base URL

@@ -120,14 +120,22 @@ class PropositionAssessment(BaseModel):
     holds: bool
 
 
-def proposition_holds(proposition: str) -> bool:
-    """Judge a proposition's stated requirements with a structured evidence-based verdict."""
+def assess_proposition(proposition: str) -> PropositionAssessment:
+    """Return both the verdict and the evidence the evaluator used to reach it."""
     system_prompt = (
         "Check whether the following proposition is true or false. Assess only the "
         "requirements it states; do not add requirements or weaken its quantifiers. "
         "Give a concise justification grounded in the supplied text or facts, then "
         "report whether the proposition holds. Identify the specific contradiction "
         "or missing support for a false verdict. Return the required JSON structure."
+        " Treat conjunctive requirements as all mandatory, including exclusions. "
+        "Check a prohibition against its entire stated set, not only some members: "
+        "one counterexample violates 'none' or 'every'. The holds verdict must agree "
+        "with the justification; a violated requirement or missing necessary support "
+        "makes it false even when the other requirements are satisfied."
+        " Judge explicit commitments in context, not a stronger interpretation: "
+        "asking what someone would say or do does not prescribe a preferred response, "
+        "and mentioning a topic or relationship does not require endorsing it."
         " For a claim about a supplied passage, assess that passage against the stated "
         "criterion. Do not demand independent real-world verification of its subjects "
         "unless the criterion asks for that verification."
@@ -143,7 +151,12 @@ def proposition_holds(proposition: str) -> bool:
     logging.getLogger("tinytroupe").debug(
         "Proposition assessment: %s", assessment.model_dump()
     )
-    return assessment.holds
+    return assessment
+
+
+def proposition_holds(proposition: str) -> bool:
+    """Judge a proposition's stated requirements."""
+    return assess_proposition(proposition).holds
 
 
 def create_test_system_user_message(user_prompt, system_prompt="You are a helpful AI assistant."):

@@ -33,6 +33,7 @@ class TinyPersonFactory(TinyFactory):
         enforce_usage_of_all_dimensions: bool = False,
         context: str = None,
         simulation_id: str = None,
+        enforce_sampled_age: bool = False,
     ):
         """
         Initialize a TinyPersonFactory instance.
@@ -43,7 +44,12 @@ class TinyPersonFactory(TinyFactory):
             population_size (int, optional): The size of the population to sample from. Defaults to None.
             context (str): The context text used to generate the TinyPerson instances.
             simulation_id (str, optional): The ID of the simulation. Defaults to None.
+            enforce_sampled_age (bool): Compile a required dimension named age and reject
+                biographies that change its concrete draw. Conflicting later requirements
+                require replanning rather than overriding age. Defaults to False.
         """
+        if type(enforce_sampled_age) is not bool:
+            raise TypeError("enforce_sampled_age must be a boolean.")
         super().__init__(simulation_id)
         self.person_prompt_template_path = os.path.join(
             os.path.dirname(__file__), "prompts/generate_person.mustache"
@@ -52,6 +58,7 @@ class TinyPersonFactory(TinyFactory):
         self.sampling_space_description = sampling_space_description
         self.population_size = total_population_size
         self.enforce_usage_of_all_dimensions = enforce_usage_of_all_dimensions
+        self.enforce_sampled_age = enforce_sampled_age
 
         self.sampling_dimensions = None
         self.sampling_plan = None
@@ -122,6 +129,7 @@ class TinyPersonFactory(TinyFactory):
         population_size: int,
         additional_demographic_specification: str = None,
         context: str = None,
+        enforce_sampled_age: bool = False,
     ):
         """
         Create a TinyPersonFactory instance from a demography description, which can be wither given as a file path or a dictionary
@@ -131,6 +139,7 @@ class TinyPersonFactory(TinyFactory):
             demography_description_or_file_path (Union[str, dict]): The demography description or the file path to the demography description.
             population_size (int): The size of the population to sample from.
             context (str, optional): Additional context text used to generate the TinyPerson instances. Defaults to None.
+            enforce_sampled_age (bool): Enforce the compiled age draw in each biography.
 
         Returns:
             TinyPersonFactory: A TinyPersonFactory instance.
@@ -184,9 +193,11 @@ class TinyPersonFactory(TinyFactory):
             - from those who enjoy bland food, to those who enjoy spicy food;
             - from rich to poor.   
         
-        Make sure there's sufficient variety to represent even extreme cases, so that fringe opinions or far fetched characteristics are also represented.
-        Because these are by definition rare, here you can add a larger proportion than what is truly present in the population, so that there's some
-        information from these rare cases.
+        Distinguish possible characteristics from their population frequencies.
+        Do not oversample extreme cases or fringe opinions merely to provide variety.
+        Only an explicitly requested contrast or oversampling design permits that change,
+        and its allocations must be identified as design choices, not population proportions.
+        Small samples need not contain every rare case.
         
         In particular, the population MUST cover both POSITIVE and NEGATIVE possibilities of the various characteristics 
         (e.g., rich vs poor, likes sugar vs don't like sugar, enthusiastic vs apathetic).
@@ -202,6 +213,7 @@ class TinyPersonFactory(TinyFactory):
             context=context,
             sampling_space_description=full_demography_description,
             total_population_size=population_size,
+            enforce_sampled_age=enforce_sampled_age,
         )
 
     @classmethod
@@ -239,8 +251,11 @@ class TinyPersonFactory(TinyFactory):
         logger.debug(
             f"Starting the person generation based these particularities: {agent_particularities}"
         )
+        if self.enforce_sampled_age and self.population_size is None:
+            raise ValueError("Age-locked generation requires a planned population, not an unconstrained one-off person.")
         fresh_agent_name = None
         sampled_characteristics = None
+        expected_age = None
 
         # are we going to use a pre-computed sample of characteristics too?
         if self.population_size is not None:
@@ -263,6 +278,14 @@ class TinyPersonFactory(TinyFactory):
                     return None
 
                 else:
+                    if self.enforce_sampled_age:
+                        value = self.remaining_characteristics_sample[-1].get("age")
+                        if type(value) is int and value >= 0:
+                            expected_age = value
+                        elif isinstance(value, str) and value.isdecimal():
+                            expected_age = int(value)
+                        else:
+                            raise ValueError("The age-locked sampling plan requires a concrete nonnegative integer age.")
                     sampled_characteristics = (
                         self.remaining_characteristics_sample.pop()
                     )
@@ -306,6 +329,13 @@ class TinyPersonFactory(TinyFactory):
                 """
             else:
                 agent_particularities = f"Full name: {fresh_agent_name}"
+
+        if expected_age is not None:
+            agent_particularities += (
+                f"\nThis factory uses an age-locked population plan. The person's age must "
+                f"be exactly {expected_age}, as an integer. Do not change it to accommodate "
+                "other details. Requirements needing another age require a new sampling plan."
+            )
 
         logger.info(
             f"Generating person with the following particularities: {agent_particularities}"
@@ -389,6 +419,13 @@ class TinyPersonFactory(TinyFactory):
                 beliefs = result.get("beliefs")
                 if not isinstance(beliefs, list) or not all(isinstance(item, str) for item in beliefs):
                     raise ValueError("'beliefs' must be a JSON array of strings, including any developmental qualifications.")
+                if expected_age is not None and (
+                    type(result["age"]) is not int or result["age"] != expected_age
+                ):
+                    raise ValueError(
+                        f"Sampled age must remain exactly {expected_age} as an integer; "
+                        f"received {result['age']!r}. Correct the biography without changing the draw."
+                    )
 
                 # only accept the generated spec if the name is not already in use
                 if not self._is_name_already_assigned(result["name"]):
@@ -458,6 +495,12 @@ class TinyPersonFactory(TinyFactory):
     ) -> list:
         """
         Generate a list of TinyPerson instances using OpenAI's LLM.
+
+        Put cohort eligibility in sampling_space_description before initializing
+        the factory's plan. agent_particularities is applied to biographies after
+        characteristics are drawn; it does not recondition an existing population
+        distribution. For example, an all-adult age plan is not a parent-of-toddlers
+        age plan merely because that requirement is supplied here.
 
         Args:
             number_of_people (int): The number of TinyPerson instances to generate.
@@ -651,6 +694,7 @@ class TinyPersonFactory(TinyFactory):
                 n=self.population_size,
                 description=self.sampling_space_description,
                 context=self.context_text,
+                enforce_sampled_age=self.enforce_sampled_age,
             )
             # Assign the returned values to instance variables
             # Use deepcopy for remaining_characteristics_sample since it will be mutated during generation
@@ -659,23 +703,49 @@ class TinyPersonFactory(TinyFactory):
             self.remaining_characteristics_sample = copy.deepcopy(result["remaining_characteristics_sample"])
 
     @transactional()
-    def _initialize_sampling_plan_transaction(self, n, description, context):
+    def _initialize_sampling_plan_transaction(self, n, description, context, enforce_sampled_age=False):
         """
         Auxiliary method to initialize the sampling plan. This is needed in order to be able to use the transactional decorator,
         due too a technicality - the method parameters must be such that when they change the transaction is nullified.
         
         Returns a dictionary with the computed sampling_dimensions, sampling_plan, and remaining_characteristics_sample.
         """
+        dimension_description = description
+        if enforce_sampled_age:
+            if not isinstance(description, str) or not description.strip():
+                raise ValueError("Age-locked planning requires a population description.")
+            dimension_description += (
+                "\nCompiler requirement: define exactly one concrete respondent-age dimension "
+                "named age. Use an integer range or weighted exact nonnegative integer-string "
+                "values, not prose rules or age-band labels. The age dimension is mandatory "
+                "in every sampling directive. Keep any separate age-band dimension consistent."
+            )
+
         # sampling dimensions
         sampling_dimensions = utils.try_function(
             lambda: self._compute_sampling_dimensions(
-                sampling_space_description=description
+                sampling_space_description=dimension_description
             ),
             # check that the result is a dict
             postcond_func=lambda result: isinstance(result, dict),
             retries=15,
         )
         logger.info("Sampling dimensions computed successfully.")
+        if enforce_sampled_age:
+            sampling_dimensions = copy.deepcopy(sampling_dimensions)
+            age_dimensions = [d for d in sampling_dimensions["dimensions"] if d["name"] == "age"]
+            if len(age_dimensions) != 1:
+                raise ValueError("Age-locked sampling requires exactly one dimension named age.")
+            age_dimension = age_dimensions[0]
+            if "range" in age_dimension:
+                if not all(type(value) is int and value >= 0 for value in age_dimension["range"]):
+                    raise ValueError("Age-locked sampling requires nonnegative integer age bounds.")
+                age_dimension["integer"] = True
+            elif not age_dimension.get("values") or not all(
+                isinstance(value, str) and value.isdecimal() for value in age_dimension["values"]
+            ):
+                raise ValueError("Age-locked categorical choices must be exact nonnegative integer strings.")
+            age_dimension["required"] = True
         logger.debug(
             f"Sampling dimensions: {_safe_json_dumps(sampling_dimensions)}"
         )
@@ -835,8 +905,36 @@ class TinyPersonFactory(TinyFactory):
            - each dimension should be as rich as possible, having as many values as possible, so that the sampling space can be used to generate
              many nuanced variations of the target population.
            - each dimension should consider a wide range of values, making sure to cover both POSITIVE and NEGATIVE possibilities (e.g., rich vs poor, likes sugar vs don't like sugar).
-           - each dimension should always include extreme values, so that the sampling space can be used to generate people with extreme characteristics, such as very young or very old,
-             very rich or very poor, very positive or very negative, etc.
+           - include eligible extremes when relevant, but distinguish their possibility from their prevalence.
+             Do not add an extreme merely to make a small population more varied. Rare values do not require
+             a guaranteed sample slot, and only an explicit contrast design permits oversampling them.
+           - numeric ranges become uniform draws within the final sampling directives. A minimum and maximum
+             are not evidence of a uniform population density. Do not convert a coarse or open-ended class
+             such as "65+" into a uniform range like [65, 110] with the whole class's probability mass.
+             Preserve supplied narrower age-band weights in a weighted categorical dimension and use a
+             linked numeric age dimension whose final ranges stay inside the selected bands.
+             An open-ended terminal category retains only its own supplied mass; do not merge it with
+             more common ages or present a guessed finite endpoint as an observed demographic fact.
+             When within-band shapes or cohort-conditional frequencies are unmeasured, keep that uncertainty
+             explicit. Use modeled refinements only when the population briefing authorizes them, label
+             their basis in the sampling-space description, and do not replace supplied measurements.
+           - numeric characteristics must actually be drawn before biography generation. Do not replace
+             a numeric age dimension with categorical instructions such as "if the band is 20-24, choose
+             an age in that band"; that delegates the draw back to the biography model. Represent integer
+             age using a numeric range with integer endpoints and linked weighted bands, or a weighted
+             dictionary of exact integer ages encoded as numeric-string keys. Such keys are categorical
+             values in JSON, but each denotes one concrete age, not a rule for choosing it.
+             If an open terminal category requires finite computational support and the briefing
+             authorizes modeling its unmeasured interior, describe the support assumption explicitly
+             and keep it separate from observed bounds and frequencies. Apply it only to that
+             terminal category's own small mass, not to a whole older-age population.
+           - condition the sampling space on the complete target population before designing dimensions.
+             National-adult age proportions are not proportions for parents of toddlers, singles without
+             children, or another selected cohort. Preserve each source's stated population and conditional
+             scope; do not force a broad-population age margin onto a narrower cohort when it is supplied
+             only as background. Unusual combinations must not become common through an invented exceptional
+             biography, such as repeated centenarian adoptions to fill an elderly-parent quota.
+             Explicitly requested unusual people remain valid; the issue is unrequested prevalence.
            - each categorical option must identify one coherent characteristic that can be selected for an individual.
              Keep opposing ends as separate options, not a single option such as "strongly rejects novelty OR adopts everything impulsively".
              A list can contain both ends; one selected option must not leave the person's position between incompatible alternatives unresolved.

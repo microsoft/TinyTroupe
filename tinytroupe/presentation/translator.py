@@ -74,7 +74,8 @@ class PresentationTranslator:
         key = json.dumps([
             id(transport), messages, parameters,
             {name: config_manager.get(name) for name in (
-                "api_type", "base_url", "azure_api_version", "reasoning_effort", "num_ctx",
+                "api_type", "base_url", "azure_api_version", "azure_chat_deployment",
+                "reasoning_effort", "num_ctx",
             )},
             TranslationResponse.model_json_schema(),
         ], sort_keys=True)

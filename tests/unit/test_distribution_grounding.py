@@ -134,6 +134,8 @@ def test_failed_distribution_never_draws_realizes_or_commits(monkeypatch, failur
     with pytest.raises(grounding.DistributionGroundingError) as error:
         person.act(communication_display=False)
     assert "no choice was sampled" in str(error.value)
+    if failure == "exhausted":
+        assert "option 1: unsupported_fact" in str(error.value)
     assert generator.action_sampler.to_json() == before_rng
     assert generator._pending_selection is None
     assert generator.total_actions_produced == 0

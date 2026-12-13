@@ -111,9 +111,8 @@ class OllamaClient(LLMCacheBase):
 
                 # Check cache first
                 cache_key = str((model, chat_api_params))
-                if self.cache_api_calls and (cache_key in self.api_cache):
-                    response = self.api_cache[cache_key]
-                else:
+                response = self._cached_payload(cache_key)
+                if response is None:
                     logger.info(
                         f"Waiting {waiting_time} seconds before next API request..."
                     )

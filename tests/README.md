@@ -16,7 +16,23 @@ Tests that exercise LLM functionality use **real LLM API calls** rather than moc
 2. **Behavioral verification** - Real calls ensure agent behaviors remain coherent across model updates
 3. **Caching support** - The `--use_cache` option provides determinism and speed without sacrificing realism
 
-Use `--use_cache` for fast, reproducible runs; use `--refresh_cache` when validating against fresh model responses.
+Use `--use_cache` to reuse responses on the first attempt. If a real-model test fails,
+pytest starts a new trial with fresh function-scoped fixtures, up to **five attempts
+total**, and stops at the first pass. On a retry, each model request it encounters
+bypasses its previous response once; the new response replaces it when caching is
+enabled. Other request keys are left alone. Checkpoints written in a previous trial
+are not replayed on a retry. This is separate from transport or model-output retries
+inside one operation. Ordinary tests without model calls are not retried.
+
+The terminal reports **empirical pass@k**: the fraction of executed real-model test
+cases that passed within the first `k` trials. Each parameter case counts once;
+exhausted failures stay in the denominator, skips and expected failures do not.
+Because testing stops at first success and the first trial may use the cache,
+this is not an estimate from `k` independent fresh samples per test. The summary
+lists retried cases and their trial counts. JUnit stores `llm_trials` on model
+cases. Pytest can emit a `<testcase>` for an intermediate retry too: when computing
+metrics from XML, group by `(classname, name)` and use the final trial, not the
+number of XML rows. A case that fails all five trials is not a pass@5.
 
 ## Pytest Markers
 
@@ -27,6 +43,7 @@ Use `--use_cache` for fast, reproducible runs; use `--refresh_cache` when valida
 | `examples` | Jupyter notebook execution tests | `pytest -m "examples"` |
 | `notebooks` | Specific notebook execution examples | `pytest -m "notebooks"` |
 | `gpt41mini` | Tests using gpt-4.1-mini model for alternative model compatibility | `pytest -m "gpt41mini"` |
+| `real_llm` | Declare a model dependency when calls can be hidden behind a simulation checkpoint, an external client, or a notebook kernel. Ordinary TinyTroupe client calls are detected automatically. | `@pytest.mark.real_llm` |
 
 ## Running Tests
 
@@ -53,7 +70,8 @@ test_with_cache_without_slow.bat
 | Option | Description |
 |--------|-------------|
 | `--use_cache` | Use cached LLM API responses (faster, deterministic) |
-| `--refresh_cache` | Delete cache and make fresh API calls |
+| `--refresh_cache` | Delete the configured API cache before the suite starts; combine with `--use_cache` to retain the new responses. Not used for trial retries. |
+| `--llm-attempts N` | Maximum total trials per real-model test (default `5`; `1` for first-attempt diagnostics). |
 
 ## Test Fixtures
 

@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.presentation.pipeline API documentation</title>
+<meta name="description" content="Small, ordered transformations of immutable presentation records." />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.presentation.pipeline</code></h1>
+</header>
+<section id="section-intro">
+<p>Small, ordered transformations of immutable presentation records.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Small, ordered transformations of immutable presentation records.&#34;&#34;&#34;
+
+from dataclasses import dataclass, replace
+from typing import Protocol
+
+from tinytroupe.utils.rendering import break_text_at_length
+
+
+@dataclass(frozen=True)
+class PresentationOutput:
+    &#34;&#34;&#34;Original evidence and its separate display text; no live agent references.&#34;&#34;&#34;
+
+    source: str
+    action_type: str
+    original_text: str
+    text: str
+    target: str = &#34;&#34;
+    translation_language: str | None = None
+    source_language: str | None = None
+    show_original: bool = False
+    original_display: str | None = None
+
+    def __post_init__(self):
+        for field in (&#34;source&#34;, &#34;action_type&#34;, &#34;original_text&#34;, &#34;text&#34;, &#34;target&#34;):
+            if not isinstance(getattr(self, field), str):
+                raise TypeError(f&#34;PresentationOutput.{field} must be a string.&#34;)
+        if self.translation_language is not None and not isinstance(self.translation_language, str):
+            raise TypeError(&#34;translation_language must be a string or None.&#34;)
+        if self.source_language is not None and not isinstance(self.source_language, str):
+            raise TypeError(&#34;source_language must be a string or None.&#34;)
+        if self.translation_language is not None and (
+            not self.translation_language.strip()
+            or self.source_language is None or not self.source_language.strip()
+        ):
+            raise ValueError(&#34;Translated presentation requires source and target language names.&#34;)
+        if type(self.show_original) is not bool:
+            raise TypeError(&#34;show_original must be a boolean.&#34;)
+        if self.original_display is not None and not isinstance(self.original_display, str):
+            raise TypeError(&#34;original_display must be a string or None.&#34;)
+
+    def display_text(self) -&gt; str:
+        &#34;&#34;&#34;Return plain text; the destination renderer must escape its own markup.&#34;&#34;&#34;
+        if self.translation_language is None:
+            return self.text
+        text = (
+            f&#34;\N{GLOBE WITH MERIDIANS} Translated from {self.source_language} &#34;
+            f&#34;to {self.translation_language}:\n{self.text}&#34;
+        )
+        if self.show_original:
+            original = self.original_text if self.original_display is None else self.original_display
+            text += f&#34;\n\nOriginal:\n{original}&#34;
+        return text
+
+
+class PresentationProcessingError(RuntimeError):
+    &#34;&#34;&#34;An expected stage failure, with the original event available for inspection.&#34;&#34;&#34;
+
+    def __init__(self, stage: str, output: PresentationOutput, message: str):
+        self.stage = stage
+        self.output = output
+        super().__init__(f&#34;{stage}: {message}&#34;)
+
+
+class PresentationProcessor(Protocol):
+    &#34;&#34;&#34;A stage transforms a display record, or returns None to hide it.&#34;&#34;&#34;
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        ...
+
+
+class PresentationPipeline:
+    &#34;&#34;&#34;Run stages in order, preserving original evidence and event identity.&#34;&#34;&#34;
+
+    def __init__(self, processors: list[PresentationProcessor] | tuple[PresentationProcessor, ...] = ()):
+        self.processors = tuple(processors)
+        if any(not callable(getattr(stage, &#34;process&#34;, None)) for stage in self.processors):
+            raise TypeError(&#34;Every presentation stage must implement process(output).&#34;)
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        &#34;&#34;&#34;Process a record without exposing mutable simulation data to stages.&#34;&#34;&#34;
+        identity = (output.source, output.action_type, output.original_text, output.target)
+        for stage in self.processors:
+            result = stage.process(output)
+            if result is None:
+                return None
+            if not isinstance(result, PresentationOutput):
+                raise PresentationProcessingError(type(stage).__name__, output, &#34;invalid output record&#34;)
+            if (result.source, result.action_type, result.original_text, result.target) != identity:
+                raise PresentationProcessingError(type(stage).__name__, output, &#34;changed original evidence or identity&#34;)
+            output = result
+        return output
+
+
+class PresentationActionFilter:
+    &#34;&#34;&#34;Keep included action types, then remove excluded types; never filter actions themselves.&#34;&#34;&#34;
+
+    def __init__(self, include: set[str] | None = None, exclude: set[str] | None = None):
+        for values in (include, exclude):
+            if values is not None and (
+                isinstance(values, str) or any(not isinstance(value, str) or not value.strip() for value in values)
+            ):
+                raise ValueError(&#34;Action filters require collections of nonblank action types.&#34;)
+        self.include = None if include is None else frozenset(include)
+        self.exclude = frozenset(exclude or ())
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        &#34;&#34;&#34;Stop the pipeline for hidden action types, before expensive stages run.&#34;&#34;&#34;
+        if self.include is not None and output.action_type not in self.include:
+            return None
+        return None if output.action_type in self.exclude else output
+
+
+class PresentationTruncator:
+    &#34;&#34;&#34;Apply the existing character-prefix limit and omission marker to a view.&#34;&#34;&#34;
+
+    def __init__(self, max_length: int | None):
+        if max_length is not None and (type(max_length) is not int or max_length &lt; 0):
+            raise ValueError(&#34;max_length must be a nonnegative integer or None.&#34;)
+        self.max_length = max_length
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput:
+        &#34;&#34;&#34;Shorten displayed text and any displayed original, never original evidence.&#34;&#34;&#34;
+        original = output.original_text if output.original_display is None else output.original_display
+        return replace(
+            output,
+            text=break_text_at_length(output.text, self.max_length),
+            original_display=break_text_at_length(original, self.max_length),
+        )</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationActionFilter"><code class="flex name class">
+<span>class <span class="ident">PresentationActionFilter</span></span>
+<span>(</span><span>include: set[str] | None = None, exclude: set[str] | None = None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Keep included action types, then remove excluded types; never filter actions themselves.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class PresentationActionFilter:
+    &#34;&#34;&#34;Keep included action types, then remove excluded types; never filter actions themselves.&#34;&#34;&#34;
+
+    def __init__(self, include: set[str] | None = None, exclude: set[str] | None = None):
+        for values in (include, exclude):
+            if values is not None and (
+                isinstance(values, str) or any(not isinstance(value, str) or not value.strip() for value in values)
+            ):
+                raise ValueError(&#34;Action filters require collections of nonblank action types.&#34;)
+        self.include = None if include is None else frozenset(include)
+        self.exclude = frozenset(exclude or ())
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        &#34;&#34;&#34;Stop the pipeline for hidden action types, before expensive stages run.&#34;&#34;&#34;
+        if self.include is not None and output.action_type not in self.include:
+            return None
+        return None if output.action_type in self.exclude else output</code></pre>
+</details>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationActionFilter.process"><code class="name flex">
+<span>def <span class="ident">process</span></span>(<span>self, output: <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a>) ‑> <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a> | None</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Stop the pipeline for hidden action types, before expensive stages run.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+    &#34;&#34;&#34;Stop the pipeline for hidden action types, before expensive stages run.&#34;&#34;&#34;
+    if self.include is not None and output.action_type not in self.include:
+        return None
+    return None if output.action_type in self.exclude else output</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput"><code class="flex name class">
+<span>class <span class="ident">PresentationOutput</span></span>
+<span>(</span><span>source: str, action_type: str, original_text: str, text: str, target: str = '', translation_language: str | None = None, source_language: str | None = None, show_original: bool = False, original_display: str | None = None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Original evidence and its separate display text; no live agent references.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@dataclass(frozen=True)
+class PresentationOutput:
+    &#34;&#34;&#34;Original evidence and its separate display text; no live agent references.&#34;&#34;&#34;
+
+    source: str
+    action_type: str
+    original_text: str
+    text: str
+    target: str = &#34;&#34;
+    translation_language: str | None = None
+    source_language: str | None = None
+    show_original: bool = False
+    original_display: str | None = None
+
+    def __post_init__(self):
+        for field in (&#34;source&#34;, &#34;action_type&#34;, &#34;original_text&#34;, &#34;text&#34;, &#34;target&#34;):
+            if not isinstance(getattr(self, field), str):
+                raise TypeError(f&#34;PresentationOutput.{field} must be a string.&#34;)
+        if self.translation_language is not None and not isinstance(self.translation_language, str):
+            raise TypeError(&#34;translation_language must be a string or None.&#34;)
+        if self.source_language is not None and not isinstance(self.source_language, str):
+            raise TypeError(&#34;source_language must be a string or None.&#34;)
+        if self.translation_language is not None and (
+            not self.translation_language.strip()
+            or self.source_language is None or not self.source_language.strip()
+        ):
+            raise ValueError(&#34;Translated presentation requires source and target language names.&#34;)
+        if type(self.show_original) is not bool:
+            raise TypeError(&#34;show_original must be a boolean.&#34;)
+        if self.original_display is not None and not isinstance(self.original_display, str):
+            raise TypeError(&#34;original_display must be a string or None.&#34;)
+
+    def display_text(self) -&gt; str:
+        &#34;&#34;&#34;Return plain text; the destination renderer must escape its own markup.&#34;&#34;&#34;
+        if self.translation_language is None:
+            return self.text
+        text = (
+            f&#34;\N{GLOBE WITH MERIDIANS} Translated from {self.source_language} &#34;
+            f&#34;to {self.translation_language}:\n{self.text}&#34;
+        )
+        if self.show_original:
+            original = self.original_text if self.original_display is None else self.original_display
+            text += f&#34;\n\nOriginal:\n{original}&#34;
+        return text</code></pre>
+</details>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.action_type"><code class="name">var <span class="ident">action_type</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.original_display"><code class="name">var <span class="ident">original_display</span> : str | None</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.original_text"><code class="name">var <span class="ident">original_text</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.show_original"><code class="name">var <span class="ident">show_original</span> : bool</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.source"><code class="name">var <span class="ident">source</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.source_language"><code class="name">var <span class="ident">source_language</span> : str | None</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.target"><code class="name">var <span class="ident">target</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.text"><code class="name">var <span class="ident">text</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.translation_language"><code class="name">var <span class="ident">translation_language</span> : str | None</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationOutput.display_text"><code class="name flex">
+<span>def <span class="ident">display_text</span></span>(<span>self) ‑> str</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return plain text; the destination renderer must escape its own markup.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def display_text(self) -&gt; str:
+    &#34;&#34;&#34;Return plain text; the destination renderer must escape its own markup.&#34;&#34;&#34;
+    if self.translation_language is None:
+        return self.text
+    text = (
+        f&#34;\N{GLOBE WITH MERIDIANS} Translated from {self.source_language} &#34;
+        f&#34;to {self.translation_language}:\n{self.text}&#34;
+    )
+    if self.show_original:
+        original = self.original_text if self.original_display is None else self.original_display
+        text += f&#34;\n\nOriginal:\n{original}&#34;
+    return text</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationPipeline"><code class="flex name class">
+<span>class <span class="ident">PresentationPipeline</span></span>
+<span>(</span><span>processors: list[<a title="tinytroupe.presentation.pipeline.PresentationProcessor" href="#tinytroupe.presentation.pipeline.PresentationProcessor">PresentationProcessor</a>] | tuple[<a title="tinytroupe.presentation.pipeline.PresentationProcessor" href="#tinytroupe.presentation.pipeline.PresentationProcessor">PresentationProcessor</a>, ...] = ())</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Run stages in order, preserving original evidence and event identity.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class PresentationPipeline:
+    &#34;&#34;&#34;Run stages in order, preserving original evidence and event identity.&#34;&#34;&#34;
+
+    def __init__(self, processors: list[PresentationProcessor] | tuple[PresentationProcessor, ...] = ()):
+        self.processors = tuple(processors)
+        if any(not callable(getattr(stage, &#34;process&#34;, None)) for stage in self.processors):
+            raise TypeError(&#34;Every presentation stage must implement process(output).&#34;)
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        &#34;&#34;&#34;Process a record without exposing mutable simulation data to stages.&#34;&#34;&#34;
+        identity = (output.source, output.action_type, output.original_text, output.target)
+        for stage in self.processors:
+            result = stage.process(output)
+            if result is None:
+                return None
+            if not isinstance(result, PresentationOutput):
+                raise PresentationProcessingError(type(stage).__name__, output, &#34;invalid output record&#34;)
+            if (result.source, result.action_type, result.original_text, result.target) != identity:
+                raise PresentationProcessingError(type(stage).__name__, output, &#34;changed original evidence or identity&#34;)
+            output = result
+        return output</code></pre>
+</details>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationPipeline.process"><code class="name flex">
+<span>def <span class="ident">process</span></span>(<span>self, output: <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a>) ‑> <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a> | None</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Process a record without exposing mutable simulation data to stages.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+    &#34;&#34;&#34;Process a record without exposing mutable simulation data to stages.&#34;&#34;&#34;
+    identity = (output.source, output.action_type, output.original_text, output.target)
+    for stage in self.processors:
+        result = stage.process(output)
+        if result is None:
+            return None
+        if not isinstance(result, PresentationOutput):
+            raise PresentationProcessingError(type(stage).__name__, output, &#34;invalid output record&#34;)
+        if (result.source, result.action_type, result.original_text, result.target) != identity:
+            raise PresentationProcessingError(type(stage).__name__, output, &#34;changed original evidence or identity&#34;)
+        output = result
+    return output</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationProcessingError"><code class="flex name class">
+<span>class <span class="ident">PresentationProcessingError</span></span>
+<span>(</span><span>stage: str, output: <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a>, message: str)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>An expected stage failure, with the original event available for inspection.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class PresentationProcessingError(RuntimeError):
+    &#34;&#34;&#34;An expected stage failure, with the original event available for inspection.&#34;&#34;&#34;
+
+    def __init__(self, stage: str, output: PresentationOutput, message: str):
+        self.stage = stage
+        self.output = output
+        super().__init__(f&#34;{stage}: {message}&#34;)</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>builtins.RuntimeError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationProcessor"><code class="flex name class">
+<span>class <span class="ident">PresentationProcessor</span></span>
+<span>(</span><span>*args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A stage transforms a display record, or returns None to hide it.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class PresentationProcessor(Protocol):
+    &#34;&#34;&#34;A stage transforms a display record, or returns None to hide it.&#34;&#34;&#34;
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+        ...</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>typing.Protocol</li>
+<li>typing.Generic</li>
+</ul>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationProcessor.process"><code class="name flex">
+<span>def <span class="ident">process</span></span>(<span>self, output: <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a>) ‑> <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a> | None</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def process(self, output: PresentationOutput) -&gt; PresentationOutput | None:
+    ...</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.presentation.pipeline.PresentationTruncator"><code class="flex name class">
+<span>class <span class="ident">PresentationTruncator</span></span>
+<span>(</span><span>max_length: int | None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Apply the existing character-prefix limit and omission marker to a view.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class PresentationTruncator:
+    &#34;&#34;&#34;Apply the existing character-prefix limit and omission marker to a view.&#34;&#34;&#34;
+
+    def __init__(self, max_length: int | None):
+        if max_length is not None and (type(max_length) is not int or max_length &lt; 0):
+            raise ValueError(&#34;max_length must be a nonnegative integer or None.&#34;)
+        self.max_length = max_length
+
+    def process(self, output: PresentationOutput) -&gt; PresentationOutput:
+        &#34;&#34;&#34;Shorten displayed text and any displayed original, never original evidence.&#34;&#34;&#34;
+        original = output.original_text if output.original_display is None else output.original_display
+        return replace(
+            output,
+            text=break_text_at_length(output.text, self.max_length),
+            original_display=break_text_at_length(original, self.max_length),
+        )</code></pre>
+</details>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.presentation.pipeline.PresentationTruncator.process"><code class="name flex">
+<span>def <span class="ident">process</span></span>(<span>self, output: <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a>) ‑> <a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a></span>
+</code></dt>
+<dd>
+<div class="desc"><p>Shorten displayed text and any displayed original, never original evidence.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def process(self, output: PresentationOutput) -&gt; PresentationOutput:
+    &#34;&#34;&#34;Shorten displayed text and any displayed original, never original evidence.&#34;&#34;&#34;
+    original = output.original_text if output.original_display is None else output.original_display
+    return replace(
+        output,
+        text=break_text_at_length(output.text, self.max_length),
+        original_display=break_text_at_length(original, self.max_length),
+    )</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.presentation" href="index.html">tinytroupe.presentation</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationActionFilter" href="#tinytroupe.presentation.pipeline.PresentationActionFilter">PresentationActionFilter</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationActionFilter.process" href="#tinytroupe.presentation.pipeline.PresentationActionFilter.process">process</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationOutput" href="#tinytroupe.presentation.pipeline.PresentationOutput">PresentationOutput</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.action_type" href="#tinytroupe.presentation.pipeline.PresentationOutput.action_type">action_type</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.display_text" href="#tinytroupe.presentation.pipeline.PresentationOutput.display_text">display_text</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.original_display" href="#tinytroupe.presentation.pipeline.PresentationOutput.original_display">original_display</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.original_text" href="#tinytroupe.presentation.pipeline.PresentationOutput.original_text">original_text</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.show_original" href="#tinytroupe.presentation.pipeline.PresentationOutput.show_original">show_original</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.source" href="#tinytroupe.presentation.pipeline.PresentationOutput.source">source</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.source_language" href="#tinytroupe.presentation.pipeline.PresentationOutput.source_language">source_language</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.target" href="#tinytroupe.presentation.pipeline.PresentationOutput.target">target</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.text" href="#tinytroupe.presentation.pipeline.PresentationOutput.text">text</a></code></li>
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationOutput.translation_language" href="#tinytroupe.presentation.pipeline.PresentationOutput.translation_language">translation_language</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationPipeline" href="#tinytroupe.presentation.pipeline.PresentationPipeline">PresentationPipeline</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationPipeline.process" href="#tinytroupe.presentation.pipeline.PresentationPipeline.process">process</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationProcessingError" href="#tinytroupe.presentation.pipeline.PresentationProcessingError">PresentationProcessingError</a></code></h4>
+</li>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationProcessor" href="#tinytroupe.presentation.pipeline.PresentationProcessor">PresentationProcessor</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationProcessor.process" href="#tinytroupe.presentation.pipeline.PresentationProcessor.process">process</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.presentation.pipeline.PresentationTruncator" href="#tinytroupe.presentation.pipeline.PresentationTruncator">PresentationTruncator</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.presentation.pipeline.PresentationTruncator.process" href="#tinytroupe.presentation.pipeline.PresentationTruncator.process">process</a></code></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

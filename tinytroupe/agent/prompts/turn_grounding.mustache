@@ -106,6 +106,12 @@ the person's actual language capabilities. A repaired field and every unchanged
 field still require semantic assessment; neither a prior rejection nor complete
 schema coverage establishes a defect by itself.
 
+An erroneous audit does not invalidate an independently supported action.
+For each `unsupported_fact` decision, identify what the field at that pointer
+itself asserts, about whom, and compare it directly with the actor's sources.
+If the audit misattributes a preference but the speaker correctly cites their
+own preference, flag only the audit. If both repeat the error, flag both.
+
 
 ## Evidence notes versus biographical claims
 

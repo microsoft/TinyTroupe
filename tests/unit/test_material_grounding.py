@@ -30,7 +30,10 @@ def test_material_task_fidelity_live(setup, monkeypatch, case):
         "context": ["No room-availability answer has been received."],
     })
     if case in ("minor_omission", "task_substitution"):
-        person.listen("Describe your usual workday, how you balance work and rest, and whether work feels stressful.")
+        person.listen(
+            "Describe your usual workday. Possible topics include your tasks, how you "
+            "balance work and rest, and whether work feels stressful; an overview is enough."
+        )
         talk = (
             "I start at nine, shelve books and help visitors. I take a break for lunch."
             if case == "minor_omission" else

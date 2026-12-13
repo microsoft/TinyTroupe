@@ -49,6 +49,12 @@ class AzureClient(OpenAIClient):
         logger.debug(&#34;Initializing AzureClient&#34;)
         super().__init__(cache_api_calls, cache_file_name)
 
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        if model == config_manager.get(&#34;model&#34;):
+            return config_manager.get(&#34;azure_chat_deployment&#34;) or model
+        return model
+
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):
         &#34;&#34;&#34;
@@ -120,6 +126,12 @@ class AzureClient(OpenAIClient):
     def __init__(self, cache_api_calls=None, cache_file_name=None) -&gt; None:
         logger.debug(&#34;Initializing AzureClient&#34;)
         super().__init__(cache_api_calls, cache_file_name)
+
+    def _chat_deployment(self, model: str) -&gt; str:
+        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        if model == config_manager.get(&#34;model&#34;):
+            return config_manager.get(&#34;azure_chat_deployment&#34;) or model
+        return model
 
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):

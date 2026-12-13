@@ -89,6 +89,7 @@ import datetime
 import threading
 import tinytroupe
 import time
+from html import escape
 
 
 class AgentChatJupyterWidget:
@@ -311,19 +312,17 @@ class AgentChatJupyterWidget:
                         if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                             action = action_item[&#39;action&#39;]
                             action_type = action.get(&#39;type&#39;, &#39;&#39;)
-                            action_content = action.get(&#39;content&#39;, &#39;&#39;)
-
-                            # Collect TALK and THINK actions as responses
-                            if action_type == &#39;TALK&#39; and action_content:
-                                agent_responses.append(f&#34;🗣️ {action_content}&#34;)
-                            elif action_type == &#39;THINK&#39; and action_content:
-                                agent_responses.append(f&#34;💭 {action_content}&#34;)
+                            if action_type in {&#39;TALK&#39;, &#39;THINK&#39;} and action.get(&#39;content&#39;):
+                                action_content = agent.present_action(action)
+                                if action_content is not None:
+                                    icon = &#39;🗣️&#39; if action_type == &#39;TALK&#39; else &#39;💭&#39;
+                                    agent_responses.append(f&#34;{icon} {action_content}&#34;)
 
                 # Combine all responses or provide fallback
                 if agent_responses:
                     agent_response = &#39;\n\n&#39;.join(agent_responses)
                 else:
-                    agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
+                    agent_response = &#34;No visible speech or thoughts.&#34;
 
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
@@ -334,7 +333,7 @@ class AgentChatJupyterWidget:
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                     &#39;sender&#39;: agent_name,
                     &#39;message&#39;: agent_response,
-                    &#39;type&#39;: &#39;agent&#39;
+                    &#39;type&#39;: &#39;agent&#39; if agent_responses else &#39;status&#39;
                 })
 
             except Exception as e:
@@ -385,6 +384,9 @@ class AgentChatJupyterWidget:
         else:
             messages_html = []
             for entry in self.conversation_history:
+                entry = {**entry, **{
+                    key: escape(str(entry[key])) for key in (&#39;sender&#39;, &#39;timestamp&#39;, &#39;message&#39;)
+                }}
                 if entry[&#39;type&#39;] == &#39;user&#39;:
                     messages_html.append(f&#34;&#34;&#34;
                     &lt;div style=&#39;margin: 5px 0; padding: 8px; background-color: #e3f2fd; border-radius: 10px; text-align: right;&#39;&gt;
@@ -735,19 +737,17 @@ agents. It features an animated loading indicator, message history, and responsi
                         if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                             action = action_item[&#39;action&#39;]
                             action_type = action.get(&#39;type&#39;, &#39;&#39;)
-                            action_content = action.get(&#39;content&#39;, &#39;&#39;)
-
-                            # Collect TALK and THINK actions as responses
-                            if action_type == &#39;TALK&#39; and action_content:
-                                agent_responses.append(f&#34;🗣️ {action_content}&#34;)
-                            elif action_type == &#39;THINK&#39; and action_content:
-                                agent_responses.append(f&#34;💭 {action_content}&#34;)
+                            if action_type in {&#39;TALK&#39;, &#39;THINK&#39;} and action.get(&#39;content&#39;):
+                                action_content = agent.present_action(action)
+                                if action_content is not None:
+                                    icon = &#39;🗣️&#39; if action_type == &#39;TALK&#39; else &#39;💭&#39;
+                                    agent_responses.append(f&#34;{icon} {action_content}&#34;)
 
                 # Combine all responses or provide fallback
                 if agent_responses:
                     agent_response = &#39;\n\n&#39;.join(agent_responses)
                 else:
-                    agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
+                    agent_response = &#34;No visible speech or thoughts.&#34;
 
                 # Stop loading animation and remove loading indicator
                 self.stop_loading_animation()
@@ -758,7 +758,7 @@ agents. It features an animated loading indicator, message history, and responsi
                     &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                     &#39;sender&#39;: agent_name,
                     &#39;message&#39;: agent_response,
-                    &#39;type&#39;: &#39;agent&#39;
+                    &#39;type&#39;: &#39;agent&#39; if agent_responses else &#39;status&#39;
                 })
 
             except Exception as e:
@@ -809,6 +809,9 @@ agents. It features an animated loading indicator, message history, and responsi
         else:
             messages_html = []
             for entry in self.conversation_history:
+                entry = {**entry, **{
+                    key: escape(str(entry[key])) for key in (&#39;sender&#39;, &#39;timestamp&#39;, &#39;message&#39;)
+                }}
                 if entry[&#39;type&#39;] == &#39;user&#39;:
                     messages_html.append(f&#34;&#34;&#34;
                     &lt;div style=&#39;margin: 5px 0; padding: 8px; background-color: #e3f2fd; border-radius: 10px; text-align: right;&#39;&gt;
@@ -1020,19 +1023,17 @@ agents. It features an animated loading indicator, message history, and responsi
                     if isinstance(action_item, dict) and &#39;action&#39; in action_item:
                         action = action_item[&#39;action&#39;]
                         action_type = action.get(&#39;type&#39;, &#39;&#39;)
-                        action_content = action.get(&#39;content&#39;, &#39;&#39;)
-
-                        # Collect TALK and THINK actions as responses
-                        if action_type == &#39;TALK&#39; and action_content:
-                            agent_responses.append(f&#34;🗣️ {action_content}&#34;)
-                        elif action_type == &#39;THINK&#39; and action_content:
-                            agent_responses.append(f&#34;💭 {action_content}&#34;)
+                        if action_type in {&#39;TALK&#39;, &#39;THINK&#39;} and action.get(&#39;content&#39;):
+                            action_content = agent.present_action(action)
+                            if action_content is not None:
+                                icon = &#39;🗣️&#39; if action_type == &#39;TALK&#39; else &#39;💭&#39;
+                                agent_responses.append(f&#34;{icon} {action_content}&#34;)
 
             # Combine all responses or provide fallback
             if agent_responses:
                 agent_response = &#39;\n\n&#39;.join(agent_responses)
             else:
-                agent_response = f&#34;I heard your message: &#39;{message}&#39;, but I don&#39;t have much to say about it right now.&#34;
+                agent_response = &#34;No visible speech or thoughts.&#34;
 
             # Stop loading animation and remove loading indicator
             self.stop_loading_animation()
@@ -1043,7 +1044,7 @@ agents. It features an animated loading indicator, message history, and responsi
                 &#39;timestamp&#39;: datetime.datetime.now().strftime(&#34;%H:%M:%S&#34;),
                 &#39;sender&#39;: agent_name,
                 &#39;message&#39;: agent_response,
-                &#39;type&#39;: &#39;agent&#39;
+                &#39;type&#39;: &#39;agent&#39; if agent_responses else &#39;status&#39;
             })
 
         except Exception as e:
@@ -1245,6 +1246,9 @@ based on their type (user, agent, loading, error).</p></div>
     else:
         messages_html = []
         for entry in self.conversation_history:
+            entry = {**entry, **{
+                key: escape(str(entry[key])) for key in (&#39;sender&#39;, &#39;timestamp&#39;, &#39;message&#39;)
+            }}
             if entry[&#39;type&#39;] == &#39;user&#39;:
                 messages_html.append(f&#34;&#34;&#34;
                 &lt;div style=&#39;margin: 5px 0; padding: 8px; background-color: #e3f2fd; border-radius: 10px; text-align: right;&#39;&gt;

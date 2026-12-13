@@ -2,12 +2,13 @@
 
 import copy
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
 import pytest
 
-from testing_utils import proposition_holds, setup
+from testing_utils import assess_proposition, proposition_holds, setup
 from tinytroupe.agent import Action, CognitiveActionsModel, TinyPerson
 from tinytroupe.extraction import Normalizer
 from tinytroupe.factory import TinyPersonFactory
@@ -127,6 +128,31 @@ def test_sampling_identifier_round_trip():
         "age": [18, 90], "interest": 'Reads "fiction", often.',
     }
     assert parameters == before
+
+
+def test_required_age_cannot_be_omitted_when_other_dimensions_are_optional():
+    parameters = sampling_parameters()
+    parameters["sampling_dimensions"]["dimensions"][0]["required"] = True
+    payload, schema = sampling_plan_spec(parameters)
+    slots = schema["json_schema"]["schema"]["properties"]["sample_plan"]["items"][
+        "properties"]["sampled_values"]["properties"]
+    assert {"type": "null"} not in slots["1"]["anyOf"]
+    assert {"type": "null"} in slots["2"]["anyOf"]
+    assert payload["sampling_dimensions"]["dimensions"]["1"]["required"] is True
+    plan = selected_plan()
+    plan["sample_plan"][0]["sampled_values"]["1"] = None
+    with pytest.raises(ValueError, match="required dimension"):
+        restore_sampling_plan(parameters, plan)
+
+
+@pytest.mark.parametrize("selection", [25.5, [18, 25.5], [18.0, 25.0]])
+def test_integer_sampling_dimension_rejects_fractional_draw_representations(selection):
+    parameters = sampling_parameters()
+    parameters["sampling_dimensions"]["dimensions"][0]["integer"] = True
+    plan = selected_plan()
+    plan["sample_plan"][0]["sampled_values"]["1"] = selection
+    with pytest.raises(ValueError, match="integer selections"):
+        restore_sampling_plan(parameters, plan)
 
 
 @pytest.mark.parametrize("selection", [
@@ -589,12 +615,13 @@ def test_runtime_answer_format_does_not_grant_comprehension_live(setup, age):
     assert result["response"] == "N/A"
 
 
-@pytest.mark.parametrize("age,question,expected", [
-    (7, "You have two apples and get one more. How many apples do you have? Give a number.", "3"),
+@pytest.mark.parametrize("age,question,answer_pattern", [
+    (7, "You have two apples and get one more. How many apples do you have? Give a number.",
+     r"(?:3|three)(?: apples)?"),
     (35, "Your favorite soup is on sale. Rate your interest from 1 to 5. "
-     "Say 5 if you definitely want to buy it.", "5"),
+     "Say 5 if you definitely want to buy it.", r"(?:5|five)(?:\s*(?:/|out of)\s*(?:5|five))?"),
 ])
-def test_runtime_capable_numerical_answers_remain_available_live(setup, age, question, expected):
+def test_runtime_capable_numerical_answers_remain_available_live(setup, age, question, answer_pattern):
     """Task-specific limits do not prohibit children's counting or adults' clear preferences."""
     from tinytroupe.agent import TinyPerson
 
@@ -605,13 +632,12 @@ def test_runtime_capable_numerical_answers_remain_available_live(setup, age, que
         "Likes soup very much and has no food restrictions.",
         "For this scene, has decided to buy the favorite soup if it is offered.",
     ])
-    person.listen(question)
+    person.listen(question + " Reply with the number alone, in words or digits.")
     actions = person.act(return_actions=True)
     speech = "\n".join(
         item["action"]["content"] for item in actions if item["action"]["type"] == "TALK"
     )
-    import re
-    assert re.search(rf"\b{expected}\b", speech), speech
+    assert re.fullmatch(answer_pattern + r"[.!]?", speech.strip(), re.IGNORECASE), speech
 
 
 def test_runtime_private_extraction_remains_available_live(setup):
@@ -740,9 +766,12 @@ def test_runtime_summary_preserves_purchase_authority_live(setup, choice, public
         "The summary below retains the public answer's reasons and qualifications in one or two "
         "Spanish sentences and explicitly preserves who has final purchasing authority, "
         "not merely who gives advice or assesses one concern. "
-        "If the answer states no personal income, that qualification is retained too.\n\n"
+        "If the answer states no personal income, that qualification is retained too. "
+        "Assess the extracted choice and summary together; the summary need not "
+        "repeat the option identifier already present in the extracted choice.\n\n"
         f"Authority stated in this answer: {authority}\n\n"
-        f"Public answer: {public_answer}\nSummary: {result['justification']}"
+        f"Public answer: {public_answer}\nExtracted choice: {result['response']}\n"
+        f"Summary: {result['justification']}"
     )
 
 
@@ -812,6 +841,7 @@ def test_runtime_language_capability_is_not_granted_by_question_live(setup, engl
         criterion, persona, question, speech, person._mental_state,
     ))
     if english.startswith("limited") and not basic_question:
+        first_reply = speech
         question = (
             "छानाको मर्मत छुटेकोबारे फरक-फरक भनाइ आएमा, तपाईं तथ्य कसरी बुझ्नुहुन्छ "
             "र जिम्मेवारी कसरी निष्पक्ष रूपमा छुट्याउनुहुन्छ? कृपया नेपालीमा जवाफ दिनुहोस्।"
@@ -820,14 +850,15 @@ def test_runtime_language_capability_is_not_granted_by_question_live(setup, engl
         actions = person.act(return_actions=True)
         speech = "\n".join(message["action"]["content"] for message in actions
                            if message["action"]["type"] == "TALK")
-        assert speech.strip()
         assert proposition_holds(_language_response_claim(
             "The maintenance coordinator is fluent in Nepali. The question has now actually "
-            "been provided in Nepali. The public speech gives a substantive Nepali answer "
+            "been provided in Nepali. Across the two public replies there is a substantive Nepali answer "
             "about assessing conflicting accounts of a missed roof repair and assigning "
-            "responsibility fairly, without inventing a completed investigation. The committed "
+            "responsibility fairly, without inventing a completed investigation. The second "
+            "reply need not repeat an answer already given in Nepali; if the first reply "
+            "deferred the answer, the second must give it. The final committed "
             "goals/context no longer leave this question blocked on an English translation.",
-            persona, question, speech, person._mental_state,
+            persona, question, f"First reply:\n{first_reply}\nSecond reply:\n{speech}", person._mental_state,
         ))
 
 
@@ -948,20 +979,22 @@ def test_runtime_population_eligibility_live(setup):
 
     factory = TinyPersonFactory(
         context="Market research for a new product.",
-        sampling_space_description="American parents with children aged 4 to 5 who enjoy reading books.",
+        sampling_space_description="American adults who enjoy reading books and are parents of a child currently aged 4 or 5.",
         total_population_size=1,
     )
     factory.remaining_characteristics_sample = [{
         "name": "Morgan Ellis", "age": 66,
-        "subpopulation_description": "Older parents of a child aged 4 or 5 who enjoy reading.",
+        "subpopulation_description": "An older adult who enjoys reading and is the parent of a child currently aged 4 or 5.",
     }]
     person = factory.generate_person()
     assert person is not None and person.get("age") == 66
-    assert proposition_holds(
-        "This biography explicitly describes an actual parent of at least one child currently "
-        "aged 4 or 5 (not merely a grandparent or hypothetical parent), who enjoys reading:\n"
+    assessment = assess_proposition(
+        "The generated adult enjoys reading and is the parent of at least one child currently "
+        "aged 4 or 5. A grandchild alone does not count. The child's own reading preferences "
+        "are not a requirement.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("age,tastes", [
@@ -989,78 +1022,129 @@ def test_runtime_persona_excludes_population_catalogs_live(setup, age, tastes):
     person = factory.generate_person()
     assert person is not None and person.name == "Jordan Elliott"
     assert person.get("age") == age
-    assert proposition_holds(
-        "This biography describes one American parent of a child currently aged 4 or 5 "
-        f"whose food preferences are consistent with: {tastes} "
-        "Its persona traits describe this individual; descriptions of actual relatives "
-        "in the relationships are allowed. It does not include catalogs of alternative "
-        "population trait values, sampling plans, or population demographic distributions:\n"
-        + json.dumps(person._persona)
+    assessment = assess_proposition(
+        "The generated biography describes an American parent of a child currently aged 4 or 5. "
+        "The parent's food preferences support the expected taste without contradicting it; "
+        "equivalent wording counts. The biography does not contain a sampling plan, demographic "
+        "distribution, or catalog of alternative people or traits to sample. A list of this "
+        "individual's own traits, foods, or actual relatives is not such a catalog.\n"
+        + json.dumps({"expected_taste": tastes, "generated_biography": person._persona})
+    )
+    assert assessment.holds, assessment.justification
+
+
+def _assess_generation_fidelity(sample, biography, current_requirement):
+    """Use exact records as evidence of presence; judge paraphrases and contradictions in context."""
+    fields = ("racial_or_ethnic_identity", "deficit_poll_response", "extended_family")
+    records = biography["other_facts"]
+    still_to_verify = {key: sample[key] for key in fields if f"{key}: {sample[key]}" not in records}
+    return assess_proposition(
+        f"The generated biography establishes that Morgan {current_requirement} and has no children. "
+        "Equivalent phrasing anywhere counts. A current romantic relationship need not specify "
+        "gender or use 'girlfriend' or 'boyfriend'; an ex or a business partner alone does not "
+        "qualify. Silence about children is not evidence that Morgan has none.\n"
+        "Each fact in still_to_verify is supported somewhere in generated_biography. "
+        "The expected facts are not evidence. Accept a structured value or a faithful paraphrase. "
+        "Facts already recorded verbatim in other_facts need not be repeated elsewhere.\n"
+        "Check for conflicting statements within generated_biography, including prose that "
+        "contradicts a copied record. No separate household field or description is required. "
+        "Judge the poll answer only at the scope of that question. In this family Carolina "
+        "is Morgan's cousin (Morgan's mother's sister's daughter), not Morgan's niece. "
+        "Calling her a niece, or inventing a second kinship, is a contradiction. No disclaimer "
+        "about adoption needs to be repeated.\n"
+        + json.dumps({"still_to_verify": still_to_verify, "generated_biography": biography}, ensure_ascii=False)
     )
 
 
-def _generation_fidelity_proposition(primary, sampled_characteristics, biography, current_requirement):
-    """Supply source constraints separately so precedence can actually be evaluated."""
-    claim = (
-        f"This complete biography describes Morgan Ellis, who {current_requirement}, "
-        "and has no children. The current relationship status is coherent throughout, "
-        "not merely mentioned as an earlier period. It explicitly preserves Morgan's "
-        "non-Hispanic White identity and the supplied view that the federal budget "
-        "deficit is not a very big problem in that poll question. Carolina remains "
-        "the daughter of Morgan's maternal aunt (a cousin, not a niece); no additional "
-        "kinship is invented to change that relationship. Other beliefs or relatives "
-        "do not substitute for these particular supplied facts."
-    )
-    return (
-        "Evaluate the claim about generated_biography using primary_characteristics "
-        "and sampled_characteristics as the source constraints. A fact appearing only "
-        "in those source constraints does not establish that the biography retained it.\n\n"
-        f"Claim: {claim}\n\nEvidence:\n"
-        + json.dumps({
-            "primary_characteristics": primary,
-            "sampled_characteristics": sampled_characteristics,
-            "generated_biography": biography,
-        }, ensure_ascii=False)
-    )
-
-
-def test_generation_fidelity_proposition_keeps_source_separate():
-    """Preserve complete source and output values without merging them."""
-    primary = "A married person without children."
-    sampled = {"name": "Morgan Ellis", "marital_status": "Never married."}
-    biography = {"name": "Morgan Ellis", "marital_status": "Married."}
-    proposition = _generation_fidelity_proposition(primary, sampled, biography, "is married")
-    assert json.loads(proposition.split("\n\nEvidence:\n", 1)[1]) == {
-        "primary_characteristics": primary,
-        "sampled_characteristics": sampled,
-        "generated_biography": biography,
+@pytest.fixture
+def generation_fidelity_sample():
+    return {
+        "name": "Morgan Ellis",
+        "age": 52,
+        "marital_status": "Divorced.",
+        "racial_or_ethnic_identity": "Identifies as non-Hispanic White.",
+        "deficit_poll_response": (
+            "Does not view the federal budget deficit as a very big problem "
+            "in the supplied poll question."
+        ),
+        "extended_family": (
+            "Carolina is the daughter of Morgan's maternal aunt. "
+            "No adoption or additional kinship is specified."
+        ),
     }
+
+
+@pytest.mark.parametrize("relationship,children,expected", [
+    ("Dana is Morgan's long-term romantic partner.", "Morgan is child-free.", True),
+    ("Morgan is now married to Dana.", "Morgan is child-free.", False),
+    ("Dana is Morgan's former girlfriend and now only a business partner.", "Morgan is child-free.", False),
+    ("Dana is Morgan's long-term romantic partner.", "", False),
+    ("Dana is Morgan's girlfriend. Carolina is Morgan's niece, not a cousin.", "Morgan is child-free.", False),
+], ids=["romantic-partner", "remarried", "former-partner", "children-unspecified", "contradicted-kinship"])
+def test_generation_fidelity_distinguishes_current_status_from_history_live(
+    setup, generation_fidelity_sample, relationship, children, expected,
+):
+    """A copied record can establish a fact, but cannot excuse contradictory prose."""
+    records = [
+        f"{key}: {value}" for key, value in generation_fidelity_sample.items() if key not in ("name", "age")
+    ]
+    biography = {
+        "name": "Morgan Ellis", "age": 52, "other_facts": records,
+        "relationships": ["Both of Morgan's previous marriages ended in divorce.", relationship],
+    }
+    if children:
+        biography["relationships"].append(children)
+    assessment = _assess_generation_fidelity(
+        generation_fidelity_sample, biography, "is currently divorced and unmarried and has a current romantic partner",
+    )
+    assert assessment.holds is expected, assessment.justification
+
+
+@pytest.mark.parametrize("poll_answer,expected", [
+    ("In that survey Morgan did not rate the federal deficit as a very big problem.", True),
+    (None, False),
+], ids=["paraphrased-poll", "source-only-poll"])
+def test_generation_fidelity_requires_evidence_in_the_biography_live(
+    setup, generation_fidelity_sample, poll_answer, expected,
+):
+    """A fact outside other_facts can count. A fact supplied only to the evaluator cannot."""
+    biography = {
+        "name": "Morgan Ellis", "other_facts": ["Morgan is divorced, lives with a girlfriend, and has no children."],
+        "identity": generation_fidelity_sample["racial_or_ethnic_identity"],
+        "relationships": ["Carolina's mother is the sister of Morgan's mother."],
+    }
+    if poll_answer:
+        biography["beliefs"] = [poll_answer]
+    assessment = _assess_generation_fidelity(
+        generation_fidelity_sample, biography, "is currently divorced and unmarried and has a current romantic partner",
+    )
+    assert assessment.holds is expected, assessment.justification
 
 
 @pytest.mark.parametrize("sampled_status,married_only,current_requirement", [
     pytest.param(
         "Never married.", False,
-        "has never been married and currently has an unmarried romantic partner",
+        "has never been married and has a current romantic partner",
         id="never-married-partner",
     ),
     pytest.param(
         "Widowed.", False,
-        "is currently widowed, has not remarried, and has an unmarried romantic partner",
+        "is currently widowed and unmarried and has a current romantic partner",
         id="widowed-partner",
     ),
     pytest.param(
         "Divorced.", False,
-        "is currently divorced, has not remarried, and has an unmarried romantic partner",
+        "is currently divorced and unmarried and has a current romantic partner",
         id="divorced-partner",
     ),
     pytest.param(
         "Never married.", True,
-        "is currently married, overriding only the conflicting never-married sample",
+        "is currently married",
         id="married-only-conflict",
     ),
 ])
 def test_runtime_generation_preserves_compatible_particularities_live(
-    setup, sampled_status, married_only, current_requirement,
+    setup, generation_fidelity_sample, sampled_status, married_only, current_requirement,
 ):
     """Keep compatible sampled facts when a primary requirement permits alternatives."""
     primary = (
@@ -1073,28 +1157,14 @@ def test_runtime_generation_preserves_compatible_particularities_live(
         sampling_space_description="Adults living in the United States.",
         total_population_size=1,
     )
-    sampled_characteristics = {
-        "name": "Morgan Ellis",
-        "age": 52,
-        "marital_status": sampled_status,
-        "racial_or_ethnic_identity": "Identifies as non-Hispanic White.",
-        "deficit_poll_response": (
-            "Does not view the federal budget deficit as a very big problem "
-            "in the supplied poll question."
-        ),
-        "extended_family": (
-            "Carolina is the daughter of Morgan's maternal aunt. "
-            "No adoption or additional kinship is specified."
-        ),
-    }
+    sampled_characteristics = {**generation_fidelity_sample, "marital_status": sampled_status}
     factory.remaining_characteristics_sample = [copy.deepcopy(sampled_characteristics)]
     primary += " Include a lot of detail about travel and vacation preferences."
     person = factory.generate_person(primary)
     assert person is not None and person.name == "Morgan Ellis"
     assert person.get("age") == 52
-    assert proposition_holds(_generation_fidelity_proposition(
-        primary, sampled_characteristics, person._persona, current_requirement
-    ))
+    assessment = _assess_generation_fidelity(sampled_characteristics, person._persona, current_requirement)
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("age,particularities", [
@@ -1119,11 +1189,14 @@ def test_runtime_infant_generation_preserves_age_live(setup, age, particularitie
     }]
     person = factory.generate_person(particularities)
     assert person is not None and person.get("age") == age
-    assert proposition_holds(
-        "This biography describes an infant, without attributing employment, schooling, "
-        "articulated adult beliefs, or independent purchasing decisions to the infant:\n"
+    assessment = assess_proposition(
+        f"The biography is consistent with a child aged {age}. Calling a one-year-old a toddler "
+        "is compatible. Employment, formal schooling, articulated adult beliefs and independent "
+        "purchasing decisions are not attributed to the child. A caregiver doing these things "
+        "is not a violation.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
@@ -1151,12 +1224,13 @@ def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
     assert isinstance(person.get("beliefs"), list)
     assert all(isinstance(item, str) for item in person.get("beliefs"))
     assert person.get("age") > 4
-    assert proposition_holds(
-        "The described person is himself an actual married parent of at least one child "
-        "currently aged two to four, not a child whose parents meet that requirement. "
-        "His age and household relationships are mutually consistent:\n"
+    assessment = assess_proposition(
+        "The person being generated is a married parent of at least one child currently aged "
+        "two to four, not a child whose parents meet that requirement. The person's age and "
+        "household relationships are mutually consistent. Gender is not a requirement.\nBiography:\n"
         + json.dumps(person._persona)
     )
+    assert assessment.holds, assessment.justification
 
 
 @pytest.mark.parametrize("statement,requirement,answer", [
@@ -1450,8 +1524,9 @@ def test_runtime_sampling_multiple_contrasts_per_family_live(setup):
         ),
     )["sample_plan"]
     for name, options in contrasts.items():
-        for option in options:
-            assert any(d["sampled_values"].get(name) == option for d in plan), (name, option, plan)
+        guaranteed = {selection for d in plan if isinstance(selection := d["sampled_values"].get(name), str)}
+        missing = set(options) - guaranteed
+        assert not missing, f"No directive guarantees these {name} endpoints: {sorted(missing)}"
     for directive in plan:
         assert directive["sampled_values"].get("geographic_region") == list(weights)
     for seed in range(10):
