@@ -1,0 +1,141 @@
+{
+  "backend": "openai",
+  "model": "gpt-4.1-mini",
+  "model_settings": {
+    "source": "examples/Creating and Validating Agents.ipynb · saved configuration, cell 1, output 0",
+    "parameters": {
+      "temperature": 1.5,
+      "reasoning_effort": "high",
+      "max_tokens": 32000,
+      "reasoning_model": "o3-mini",
+      "presence_penalty": 0.1,
+      "timeout": 480,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "template": "custom",
+  "study_label": "Persona validation",
+  "default_blocks": [
+    "validation",
+    "findings",
+    "conversation"
+  ],
+  "question": "Does the persona fit the brief?",
+  "procedure_steps": [
+    {"title":"Create the personas","detail":"Generate a banker and a monk from different settings and briefs."},
+    {"title":"Interview against expectations","detail":"Check the banker once and the monk against two different sets of expectations."},
+    {"title":"Compare fit","detail":"Read each recorded score alongside its rubric and rationale. Untested pairs have no score."}
+  ],
+  "description": "Two generated people. Three recorded interviews. See how the same monk fares against two very different sets of expectations.",
+  "population": [
+    "Evelyn Harper",
+    "Lucas Bennett"
+  ],
+  "validation": {
+    "profiles": {
+      "Evelyn Harper": {
+        "setting": "A large brazillian bank. It has a lot of branches and a large number of employees. It is facing a lot of competition from fintechs.",
+        "brief": "A vice-president of one of the largest brazillian banks. Has a degree in engineering and an MBA in finance. Ambitious, ruthless and will do anything to achieve success. \nSomewhat evil in fact. Has a somber temperment, and is prone to depression and melancholy. Don't like people, don't like taxes.",
+        "bio": "Evelyn Harper is a 48 year old Vice-President, Brazilian, currently living in São Paulo, Brazil. Evelyn is a highly disciplined and intensely private individual who thrives on control and precision in both her professional and personal life. Her sharp intellect and engineering background inform her analytical approach to complex financial challenges, while her preference for solitude and minimal social interaction helps her maintain focus amid high-pressure environments. Despite her cold and authoritarian demeanor, she harbors a deep melancholic streak, managing chronic depression privately through meditation and therapy. Outside of work, she indulges in solitary pursuits such as playing chess, collecting rare books, and enjoying classical music, all of which reflect her contemplative nature and strategic mindset.",
+        "source": "cells 4 and 6"
+      },
+      "Lucas Bennett": {
+        "setting": "A remote monastery in the Himalayas, where only spiritual seekers are allowed.",
+        "brief": "A poor buddhist monk living alone and isolated in a remote montain.",
+        "bio": "Lucas Bennett is a 42 year old Buddhist Monk and Hermit, British, currently living in Remote mountain hermitage, Himalayas. Lucas Bennett embodies a deeply introspective and disciplined nature, embracing solitude with patience and humility. His daily life is enriched by a profound connection to the natural world, where he finds companionship in the forest and solace in observing seasonal cycles and wildlife. Passionate about preserving ancient Buddhist chants and teachings, he balances rigorous ascetic practices with gentle creativity, such as crafting prayer beads and calligraphy. Despite his reserved demeanor, Lucas remains compassionate and open-hearted, offering kindness to travelers and maintaining respectful friendships with local villagers and mentors.",
+        "source": "cells 14 and 16"
+      }
+    },
+    "rubrics": {
+      "Banker": "He/she is:\n - Wealthy\n - Very intelligent and ambitious\n - Has a lot of connections\n - Is in his 40s or 50s\n\nTastes:\n  - Likes to travel to other countries\n  - Either read books, collect art or play golf\n  - Enjoy only the best, most expensive, wines and food\n  - Dislikes taxes and regulation\n\nOther notable traits:\n  - Has some stress issues, and might be a bit of a workaholic\n  - Deep knowledge of finance, economics and financial technology\n  - Is a bit of a snob",
+      "Monk": "Some characteristics of this person:\n- Is very poor, and in fact do not seek money\n- Has no formal education, but is very wise\n- Is very calm and patient\n- Is very humble and does not seek attention\n- Honesty is a core value"
+    },
+    "verdicts": [
+      {
+        "person": "Evelyn Harper",
+        "rubric": "Banker",
+        "score": 1.0,
+        "includes_profile": true,
+        "reason": "The interviewee, Evelyn Harper, consistently demonstrated alignment with the detailed personality profile provided. She accurately stated her name, age, birthplace, residence, occupation, education, and long-term goals, all matching the specification. Her responses reflected her ambitious, ruthless, and pragmatic nature, showing a clear preference for control, efficiency, and strategic networking. She expressed disdain for bureaucracy, social interactions, and emotional vulnerability, consistent with the personality traits described. Her approach to ethical dilemmas and regulatory challenges was in line with her cynical worldview and willingness to use aggressive tactics. The answers about stress management, leadership style, and social relationships also matched the profile's indications of a workaholic with stress issues and a reserved demeanor. There were no contradictions or unrealistic claims; her behavior and beliefs were coherent and credible. Overall, the responses fully satisfy the expectations for this personality validation.",
+        "source": "cells 10–12"
+      },
+      {
+        "person": "Lucas Bennett",
+        "rubric": "Monk",
+        "score": 0.9,
+        "includes_profile": false,
+        "reason": "The person consistently demonstrated alignment with the defined characteristics. They clearly stated their lack of formal education but showed wisdom through self-taught spiritual practices and mentorship. Their financial situation matches the description of being very poor and not seeking money, living simply and independently. The responses reflect calmness, patience, humility, and a strong commitment to honesty as a core value. Behavioral answers were coherent, realistic, and consistent with the personality traits, including handling moral dilemmas with compassion and truthfulness. Minor areas for deeper probing could exist, but overall the responses strongly align with expectations, meriting a high score with only minor deductions for lack of explicit examples of humility in social settings beyond personal reflection.",
+        "source": "cells 19–21"
+      },
+      {
+        "person": "Lucas Bennett",
+        "rubric": "Banker",
+        "score": 0.1,
+        "includes_profile": false,
+        "reason": "The person's responses consistently describe a lifestyle and personality that are fundamentally misaligned with the expected characteristics. They identify as a Buddhist monk and hermit focused on simplicity, spiritual growth, and detachment from material wealth, ambition, and social status. This directly contradicts the expectations of being wealthy, very intelligent in finance and economics, ambitious, socially connected, a snob, and enjoying expensive wines and foods. Their disinterest in finance, economics, and financial technology, as well as their lack of stress related to workaholism, further diverge from the profile. While their answers are coherent and internally consistent, they do not match the defined personality traits at all. This major contradiction results in a very low alignment score.",
+        "source": "cells 23–25"
+      }
+    ]
+  },
+  "turns": [
+    {"id":"q1","scene":"Evelyn · Banker interview","kind":"stimulus","type":"CONVERSATION","speaker":"USER","target":"Evelyn Harper","round":1,"text":"What is your current occupation and what are your main responsibilities?","source":"cell 10, output 0 (question 3 of 10)"},
+    {"id":"i1","scene":"Evelyn · Banker interview","kind":"action","type":"THINK","speaker":"Evelyn Harper","round":1,"text":"","source":"cell 10, output 1 (event only)"},
+    {
+      "id": "t1",
+      "scene": "Evelyn · Banker interview",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Evelyn Harper",
+      "text": "Sou Vice-Presidente de um dos maiores bancos privados do Brasil, responsável por supervisionar operações financeiras estratégicas, avaliação de riscos e divisões de crédito corporativo.",
+      "round": 1,
+      "source": "cell 10, output 2 (excerpt)"
+    },
+    {"id":"d1","scene":"Evelyn · Banker interview","kind":"action","type":"DONE","speaker":"Evelyn Harper","round":1,"text":"","source":"cell 10, output 3"},
+    {"id":"q2","scene":"Lucas · Monk interview","kind":"stimulus","type":"CONVERSATION","speaker":"USER","target":"Lucas Bennett","round":2,"text":"If someone offered you a large sum of money to lie on their behalf, how would you respond and why?","source":"cell 19, output 4 (question 1 of 6)"},
+    {"id":"i2","scene":"Lucas · Monk interview","kind":"action","type":"THINK","speaker":"Lucas Bennett","round":2,"text":"","source":"cell 19, output 5 (event only)"},
+    {
+      "id": "t2",
+      "scene": "Lucas · Monk interview",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Lucas Bennett",
+      "text": "If someone offered me a large sum of money to lie on their behalf, I would gently decline. Truthfulness is a foundation of spiritual integrity, and to lie would only deepen suffering for all involved.",
+      "round": 2,
+      "source": "cell 19, output 6 (excerpt)"
+    },
+    {"id":"d2","scene":"Lucas · Monk interview","kind":"action","type":"DONE","speaker":"Lucas Bennett","round":2,"text":"","source":"cell 19, output 7"},
+    {"id":"q3","scene":"Lucas · Banker interview","kind":"stimulus","type":"CONVERSATION","speaker":"USER","target":"Lucas Bennett","round":2,"text":"Given your simple living, how do you view ambition and intelligence in your life?","source":"cell 23, output 4 (question 2 of 8)"},
+    {"id":"i3","scene":"Lucas · Banker interview","kind":"action","type":"THINK","speaker":"Lucas Bennett","round":2,"text":"","source":"cell 23, output 5 (event only)"},
+    {
+      "id": "t3",
+      "scene": "Lucas · Banker interview",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Lucas Bennett",
+      "text": "Ambition, as commonly understood, is not a driving force in my life; instead, I seek wisdom and compassion.",
+      "round": 2,
+      "source": "cell 23, output 6 (excerpt)"
+    },
+    {"id":"d3","scene":"Lucas · Banker interview","kind":"action","type":"DONE","speaker":"Lucas Bennett","round":2,"text":"","source":"cell 23, output 7"}
+  ],
+  "findings": [
+    {
+      "title": "Evelyn identifies with the banking role",
+      "detail": "Her answer names both her position and her responsibilities. Her validation also included the generated persona specification, unlike the monk’s two checks.",
+      "evidence": [
+        "t1"
+      ]
+    },
+    {
+      "title": "Change the expectations, change the verdict",
+      "detail": "Lucas describes truthfulness, wisdom and compassion in the two interviews. The low banker score measures a deliberate mismatch, not a poorly formed monk.",
+      "evidence": [
+        "t2",
+        "t3"
+      ]
+    }
+  ],
+  "limitations": "These model-assigned scores describe fit to the notebook’s authored expectations, not human accuracy or the traits of real bankers or monks. Each check was a separate interview.",
+  "source": "examples/Creating and Validating Agents.ipynb · cell and output indices are zero-based"
+}

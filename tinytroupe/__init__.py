@@ -1,15 +1,15 @@
 import configparser
 import logging
 import os
-
-# add current path to sys.path
-import sys
+from contextlib import contextmanager
+from contextvars import ContextVar
+from types import MappingProxyType
 
 import rich  # for rich console output
 import rich.jupyter
 
-sys.path.append(".")
-from tinytroupe import utils  # now we can import our utils
+from tinytroupe import utils
+from tinytroupe_models import ModelProfile, ModelProfiles
 
 # AI disclaimers
 print(
@@ -41,6 +41,8 @@ class ConfigManager:
 
     def __init__(self):
         self._config = {}
+        self._active_profile = ContextVar("tinytroupe_model_profile", default=None)
+        self._text_only_profile = ContextVar("tinytroupe_approved_text_profile", default=None)
         self._initialize_from_config()
 
     @staticmethod
@@ -79,69 +81,16 @@ class ConfigManager:
         """Initialize default values from config file"""
         config = utils.read_config_file()
 
-        self._config["api_type"] = config["OpenAI"].get("API_TYPE", "openai")
-        self._config["azure_api_version"] = config["OpenAI"].get(
-            "AZURE_API_VERSION", "2024-10-21"
-        )
-        self._config["azure_chat_deployment"] = config["OpenAI"].get("AZURE_CHAT_DEPLOYMENT")
-        self._config["base_url"] = config["OpenAI"].get(
-            "BASE_URL", None
-        )  # by default, we will not use a custom base URL
-
-        self._config["model"] = config["OpenAI"].get("MODEL", "gpt-6-luna")
-        self._config["embedding_model"] = config["OpenAI"].get(
-            "EMBEDDING_MODEL", "text-embedding-3-small"
-        )
-        if config["OpenAI"].get("API_TYPE") == "azure":
-            self._config["azure_embedding_model_api_version"] = config["OpenAI"].get(
-                "AZURE_EMBEDDING_MODEL_API_VERSION", "2023-05-15"
-            )
-        # Vision model: used for image understanding. Falls back to MODEL if not set.
-        _vision_model_raw = config["OpenAI"].get("VISION_MODEL", None)
-        self._config["vision_model"] = _vision_model_raw if _vision_model_raw else None
-
-        # Vision detail level: auto, low, or high (controls token cost for images)
-        self._config["vision_detail"] = config["OpenAI"].get("VISION_DETAIL", "auto")
-
-        self._config["max_completion_tokens"] = int(
-            config["OpenAI"].get("MAX_COMPLETION_TOKENS", "1024")
-        )
-        self._config["temperature"] = config["OpenAI"].getfloat("TEMPERATURE", None)
-        self._config["top_p"] = config["OpenAI"].getfloat("TOP_P", None)
-        self._config["frequency_penalty"] = config["OpenAI"].getfloat(
-            "FREQ_PENALTY", None
-        )
-        self._config["presence_penalty"] = config["OpenAI"].getfloat(
-            "PRESENCE_PENALTY", None
-        )
-        self._config["reasoning_effort"] = config["OpenAI"].get(
-            "REASONING_EFFORT", "medium"
-        )
-
-        self._config["num_ctx"] = int(config["OpenAI"].get("NUM_CTX", "32000"))
-
-        self._config["timeout"] = float(config["OpenAI"].get("TIMEOUT", "1200.0"))
-        self._config["max_attempts"] = float(
-            config["OpenAI"].get("MAX_ATTEMPTS", "0.0")
-        )
-        self._config["waiting_time"] = float(config["OpenAI"].get("WAITING_TIME", "1"))
-        self._config["exponential_backoff_factor"] = float(
-            config["OpenAI"].get("EXPONENTIAL_BACKOFF_FACTOR", "5")
-        )
-
+        self.profiles = ModelProfiles(config)
+        main = self.profiles.resolve("text")
+        self._config.update(main.settings)
+        routes = self.profiles.assignments["Models"]
+        for role in ("vision", "embedding"):
+            self._config[f"{role}_model"] = self.profiles.resolve(role).model if routes.get(role) else None
         self._config["max_concurrent_model_calls"] = self._parse_concurrency_limit(
-            config["OpenAI"].get("MAX_CONCURRENT_MODEL_CALLS", None),
-            default=4,
+            config.get("Models.Requests", "MAX_CONCURRENT_MODEL_CALLS", fallback=None), default=4
         )
-
-        self._config["cache_api_calls"] = config["OpenAI"].getboolean(
-            "CACHE_API_CALLS", False
-        )
-        self._config["cache_file_name"] = config["OpenAI"].get(
-            "CACHE_FILE_NAME", "openai_api_cache.json"
-        )
-
-        self._config["max_content_display_length"] = config["OpenAI"].getint(
+        self._config["max_content_display_length"] = config["Simulation"].getint(
             "MAX_CONTENT_DISPLAY_LENGTH", 1024
         )
 
@@ -251,6 +200,45 @@ class ConfigManager:
 
         self._raw_config = config
 
+    def resolve_model(self, operation="text", component=None, overrides=None):
+        """Resolve an operation without changing the provider used by other components."""
+        pinned = self._text_only_profile.get()
+        if pinned is not None:
+            if operation.lower() != "text":
+                raise ValueError("Only text generation was approved for this operation.")
+            return pinned
+        profile = self.profiles.resolve(operation, component, overrides)
+        routes = self.profiles.assignments["Models"]
+        settings = dict(profile.settings)
+        if profile.name == routes["text"]:
+            # Existing notebook runtime updates target the default text profile only.
+            settings.update((key, self._config[key]) for key in settings)
+        op = operation.lower()
+        if op in {"vision", "embedding"} and profile.name == routes.get(op, routes["text"]):
+            override = self._config.get(f"{op}_model")
+            if override is not None:
+                settings["model"] = override
+        return ModelProfile(profile.name, MappingProxyType(settings))
+
+    @contextmanager
+    def approved_text_only(self, profile):
+        """Pin nested calls during a consent-bound, single-threaded participant interview."""
+        token = self._text_only_profile.set(profile)
+        try:
+            with self.use_profile(profile):
+                yield
+        finally:
+            self._text_only_profile.reset(token)
+
+    @contextmanager
+    def use_profile(self, profile):
+        """Bind provider decorators to this request only (thread/task-local)."""
+        token = self._active_profile.set(profile)
+        try:
+            yield
+        finally:
+            self._active_profile.reset(token)
+
     def update(self, key, value):
         """
         Update a configuration value.
@@ -354,6 +342,12 @@ class ConfigManager:
         if isinstance(key, str):
             key = key.lower()
 
+        profile = self._active_profile.get()
+        if profile is not None:
+            if key in {"embedding_model", "vision_model"}:
+                return profile.model
+            if key in profile.settings:
+                return profile.settings[key]
         return self._config.get(key, default)
 
     def get_with_fallback(self, key, fallback_key, default=None):
@@ -424,12 +418,11 @@ class ConfigManager:
 
 # Create global instance of the configuration manager
 config = utils.read_config_file()
+config_manager = ConfigManager()
 utils.pretty_print_tinytroupe_version()
 utils.pretty_print_datetime()
 utils.pretty_print_config(config)
 utils.start_logger(config)
-
-config_manager = ConfigManager()
 
 
 # Helper function for method signatures
@@ -450,35 +443,10 @@ def get_config(key, override_value=None):
     return config_manager.get(key)
 
 
-## LLaMa-Index configs ########################################################
-# from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+from llama_index.core import Settings
+from tinytroupe.utils.embedding import ProfileEmbedding
 
-if config_manager.get("api_type") == "azure":
-    from llama_index.embeddings.azure_openai import AzureOpenAIEmbedding
-else:
-    from llama_index.embeddings.openai import OpenAIEmbedding
-
-from llama_index.core import Document, Settings, SimpleDirectoryReader, VectorStoreIndex
-from llama_index.readers.web import SimpleWebPageReader
-
-# this will be cached locally by llama-index, in a OS-dependend location
-
-##Settings.embed_model = HuggingFaceEmbedding(
-##    model_name="BAAI/bge-small-en-v1.5"
-##)
-
-if config_manager.get("api_type") == "azure":
-    llamaindex_openai_embed_model = AzureOpenAIEmbedding(
-        model=config_manager.get("embedding_model"),
-        deployment_name=config_manager.get("embedding_model"),
-        api_version=config_manager.get("azure_embedding_model_api_version"),
-        embed_batch_size=10,
-    )
-else:
-    llamaindex_openai_embed_model = OpenAIEmbedding(
-        model=config_manager.get("embedding_model"), embed_batch_size=10
-    )
-Settings.embed_model = llamaindex_openai_embed_model
+Settings.embed_model = ProfileEmbedding()
 
 
 ###########################################################################

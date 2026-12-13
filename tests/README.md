@@ -34,6 +34,18 @@ cases. Pytest can emit a `<testcase>` for an intermediate retry too: when comput
 metrics from XML, group by `(classname, name)` and use the final trial, not the
 number of XML rows. A case that fails all five trials is not a pass@5.
 
+### Studio replay checks (offline)
+
+Run `python -m pytest tests/unit/test_studio.py` without provider credentials.
+Replays describe particular **executions**, not the latest edition of a notebook.
+`tests/data/studio-replay-sources.json` contains the cited notebook excerpts at
+Git revision `7ce8be378a37ee73f9745d6781452712318afa04`, independent of the Studio
+recordings. Keys are zero-based `cell:output`, `cell:source`, or `cell:output:field`.
+To audit an excerpt, use `git show <revision>:"<notebook path>"`. The fixture omits
+terminal color escapes, private thought text, and unused ballot fields. For gazpacho
+the original notebook is already available under `examples/archive/`; the tests read
+it directly. Don't regenerate historical ballots or quotes when a notebook is rerun.
+
 ## Pytest Markers
 
 | Marker | Purpose | Command Example |

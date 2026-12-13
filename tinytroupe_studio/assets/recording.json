@@ -1,0 +1,35 @@
+{
+  "backend": "openai",
+  "model": "gpt-5-mini",
+  "model_settings": {
+    "source": "examples/Product Brainstorming.ipynb · saved configuration, cell 1, output 0",
+    "parameters": {
+      "reasoning_effort": "high",
+      "max_completion_tokens": 128000,
+      "reasoning_model": "o3-mini",
+      "timeout": 480,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "default_blocks": ["findings", "conversation", "cast"],
+  "question": "What should a word processor understand about the work inside a document?",
+  "procedure_steps": [
+    {"title":"Gather ideas","detail":"An architect, a data scientist and a neurologist suggest improvements to a word processor.","source":"Notebook cell 7"},
+    {"title":"Develop a proposal","detail":"The discussion moves from the need to a concrete interface for tracking design intent.","source":"Cell 9"},
+    {"title":"Trace the themes","detail":"Link two editorial interpretations to the participants’ recorded words.","source":"Replay synthesis"}
+  ],
+  "source": "examples/Product Brainstorming.ipynb · recorded TALK excerpts · cell and output indices are zero-based",
+  "population": ["Oscar · architect", "Lisa Carter · data scientist", "Marcos Almeida · neurologist"],
+  "turns": [
+    {"id":"t1","speaker":"Oscar","round":1,"text":"I kept them practical but ambitious — imagine Word as the central \"project document OS\" that understands architecture, not just text.","source":"cell 7, output 4"},
+    {"id":"t2","speaker":"Lisa Carter","round":1,"text":"Problem: writers constantly re-create content that already exists across an organization (past docs, templates, slide decks).","source":"cell 7, output 12"},
+    {"id":"t3","speaker":"Marcos Almeida","round":1,"text":"Standouts: the Design‑Intent Tracker + Change‑Impact Engine is brilliant — it anticipates the downstream ripple","source":"cell 7, output 24 (excerpt)"},
+    {"id":"t4","speaker":"Oscar","round":2,"text":"UI surface - Task Pane / Add-in: a persistent right-hand panel for Intent Tagging, Dependency Graph, and the Standard Elements","source":"cell 9, output 13 (excerpt)"}
+  ],
+  "findings": [
+    {"title":"Show what a design change touches","detail":"Oscar describes a document that understands architectural decisions. Marcos singles out the effect on downstream work. A useful follow-up: which dependencies could the document actually verify?","evidence":["t1","t3","t4"]},
+    {"title":"Find the work that already exists","detail":"Lisa identifies repeated drafting across documents and slide decks. This excerpt establishes a need, not how much time a new feature would save.","evidence":["t2"]}
+  ],
+  "limitations":"Selected excerpts from one recorded synthetic focus group. The two themes are editorial interpretations, not votes or evidence of market demand."
+}

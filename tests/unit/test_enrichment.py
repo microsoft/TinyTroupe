@@ -170,7 +170,7 @@ def test_enrichment_length_enforcement(monkeypatch, outputs, minimum):
 
     monkeypatch.setattr(
         "tinytroupe.enrichment.tiny_enricher.client",
-        lambda: SimpleNamespace(send_message=send_message),
+        lambda **route: SimpleNamespace(send_message=send_message),
     )
     enricher = TinyEnricher()
     if minimum is not None and len(outputs[-1]) < minimum:
@@ -197,7 +197,7 @@ def test_enrichment_length_enforcement(monkeypatch, outputs, minimum):
 def test_enrichment_rejects_invalid_length(monkeypatch, minimum):
     """Reject invalid bounds before making any model call."""
     model_client = Mock()
-    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda: model_client)
+    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda **route: model_client)
     with pytest.raises(ValueError, match="nonnegative integer"):
         TinyEnricher().enrich_content("Expand.", "Outline", min_length=minimum)
     model_client.send_message.assert_not_called()
@@ -209,7 +209,7 @@ def test_enrichment_requires_text(monkeypatch, response):
     """A missing response is an explicit failure, not successful empty content."""
     model_client = Mock()
     model_client.send_message.return_value = response
-    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda: model_client)
+    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda **route: model_client)
     with pytest.raises(RuntimeError, match="did not return textual content"):
         TinyEnricher().enrich_content("Expand.", "Outline")
     assert model_client.send_message.call_count == 1
@@ -220,7 +220,7 @@ def test_word_processor_rejects_short_enrichment(monkeypatch):
     """A failed length contract cannot reach any export format."""
     model_client = Mock()
     model_client.send_message.return_value = {"content": "short"}
-    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda: model_client)
+    monkeypatch.setattr("tinytroupe.enrichment.tiny_enricher.client", lambda **route: model_client)
     exporter = Mock()
     processor = TinyWordProcessor(enricher=TinyEnricher(), exporter=exporter)
     with pytest.raises(ValueError, match="at least 15 are required"):

@@ -6,7 +6,7 @@ from threading import Event, Lock
 
 import pytest
 
-from tinytroupe.clients import AzureClient, LLMCacheBase, OllamaClient, OpenAIClient
+from tinytroupe.clients import CopilotClient, LLMCacheBase, OllamaClient, OpenAIClient
 from tinytroupe.control import Simulation
 
 
@@ -82,8 +82,9 @@ def pytest_runtest_setup(item):
     used = item.stash[_uses_model]
     # At this boundary a test using a stubbed send_message never qualifies.
     # Observe provider setup too: even a cache hit or connection failure counts.
-    for cls, method in ((OpenAIClient, "_setup_from_config"), (AzureClient, "_setup_from_config"),
-                        (OpenAIClient, "_raw_embedding_model_call"), (OllamaClient, "send_message")):
+    for cls, method in ((OpenAIClient, "_setup_from_config"), (OpenAIClient, "_raw_embedding_model_call"),
+                        (OllamaClient, "send_message"), (OllamaClient, "get_embedding"),
+                        (CopilotClient, "send_message")):
         patch.setattr(cls, method, _observe(getattr(cls, method), used))
     if getattr(item, "execution_count", 1) > 1:
         refresh_trial_cache(patch)

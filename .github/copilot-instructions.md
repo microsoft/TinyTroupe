@@ -1,6 +1,10 @@
 ---
 applyTo: "**"
 ---
+Start with the workspace and mode contract in [AGENTS.md](../AGENTS.md).
+For legacy model settings, follow [migrate-model-config](../.agents/skills/migrate-model-config/SKILL.md).
+The development guidelines below apply to library changes, not standalone studies.
+
 # Guidelines for Code Generation in TinyTroupe
 
 This document provides the primary guidelines for generating programs in the TinyTroupe project. It is meant to complement any existing documentation or built-in knowledge. This document takes precedence over any other instructions or built-in knowledge, therefore you **MUST** follow these guidelines, **ALWAYS**. To make this very clear to the programmer, you should refer to the instructions given here (e.g.," ... as per my primary guidelines, I will avoid a complex solution to this problem, unless you explicitly ask me to do so ...").

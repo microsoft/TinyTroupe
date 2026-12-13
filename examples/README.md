@@ -5,7 +5,9 @@ The active notebooks in this directory use the shared
 `medium` reasoning effort, external action sampling, and optional semantic action
 verification disabled by default. Structural validation remains mandatory.
 The library and repository-root defaults also use `medium`.
-Vision inherits the main model; embeddings remain `text-embedding-3-small`.
+The named `main` profile handles text and, by default, vision; `embeddings`
+selects `text-embedding-3-small`. See [model profiles and the 0.9.0
+migration](../docs/guides/model-profiles.md) before reusing an older `config.ini`.
 The separate `ollama/` examples retain their explicit provider-specific purpose.
 
 **Saved execution status (November 26, 2026):** all 22 maintained top-level
@@ -25,8 +27,8 @@ before any model calls. The user-selected conservative split is:
 | `low` | Product Brainstorming (ordinary version), Simple Chat, Interview with Customer, Create Ad for Apartment |
 | `medium` | All other maintained notebooks, including behavior-correction brainstorming, TV/travel advertisements, population and market research, tools, vision and long narratives |
 
-This setting applies to the whole notebook's model calls, including generation,
-evaluation and extraction; there is no separate checker model or effort setting.
+This setting applies to the default text profile, including generation,
+evaluation and extraction unless separately assigned (e.g. `[ResultsExtractor.Models]`).
 The low-effort pilot covered short introduction and brainstorming turns, not
 every operation in these notebooks. These profiles are operating choices, not
 proof of equivalent quality on every workflow.

@@ -20,6 +20,22 @@ class TestNormalizer:
 
     # ==== BASIC FUNCTIONALITY TESTS ====
 
+    @pytest.mark.core
+    def test_initial_partition_and_subsequent_assignment_use_instance_route(self, monkeypatch):
+        from types import SimpleNamespace
+
+        routes = []
+        answers = iter([{"labels": ["colour"], "assignments": {"1": 1}}, {"assignments": {"1": 1}}])
+
+        def transport(*, component):
+            routes.append((component, component.model_profiles["text"]))
+            return SimpleNamespace(send_message=lambda *a, **kw: {"content": json.dumps(next(answers))})
+
+        monkeypatch.setattr("tinytroupe.extraction.normalizer.client", transport)
+        normalizer = Normalizer(["red"], 1, model_profiles={"text": "analyst"})
+        assert normalizer.normalize("blue") == "colour"
+        assert routes == [(normalizer, "analyst")] * 2
+
     def test_normalizer_initialization(self):
         """Test that Normalizer can be initialized with various parameters."""
         elements = ["item1", "item2", "item3"]

@@ -220,7 +220,7 @@ def _queue_sampling_replies(monkeypatch, replies):
 
     monkeypatch.setattr(
         "tinytroupe.factory.tiny_person_factory.client",
-        lambda: SimpleNamespace(send_message=send_message),
+        lambda **route: SimpleNamespace(send_message=send_message),
     )
     return calls
 
@@ -519,7 +519,7 @@ def test_story_rejects_overlong_output_without_appending(monkeypatch):
     from types import SimpleNamespace
     import importlib
     module = importlib.import_module("tinytroupe.steering.tiny_story")
-    monkeypatch.setattr(module, "client", lambda: SimpleNamespace(
+    monkeypatch.setattr(module, "client", lambda **route: SimpleNamespace(
         send_message=lambda messages: {"content": "word " * 101}))
     agent = SimpleNamespace(pretty_current_interactions=lambda **kwargs: "Scene.")
     story = TinyStory(agent=agent, context="Original context.")

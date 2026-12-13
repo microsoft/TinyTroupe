@@ -469,6 +469,7 @@ class TestLLMChat:
         result = chat.call()
 
         assert result == "Test response"
+        mock_client.assert_called_once_with(component=chat, overrides=None)
         assert chat.response_raw == "Test response"
         assert chat.response_value == "Test response"
         assert len(chat.messages) > 0

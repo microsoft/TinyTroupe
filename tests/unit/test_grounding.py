@@ -222,6 +222,48 @@ def test_semantic_grounding_preserves_loaded_index(monkeypatch):
 
 
 @pytest.mark.core
+def test_component_index_uses_its_embedding_profile_and_checks_saved_identity(monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock
+    from llama_index.core import Document
+    from tinytroupe import ConfigManager
+    from tinytroupe import config_manager
+    import configparser
+
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string("""
+[Model:index]
+API_TYPE = openrouter
+MODEL = vendor/vectors
+[BaseSemanticGroundingConnector.Models]
+EMBEDDING = index
+""")
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    monkeypatch.setattr(config_manager, "profiles", ConfigManager().profiles)
+    calls = []
+    def make_client(*, component, operation, overrides):
+        profile = config_manager.resolve_model(operation, component, overrides)
+        calls.append((profile.api_type, profile.model))
+        return Mock(get_embedding=lambda _: [0.5, 0.5])
+    monkeypatch.setattr("tinytroupe.clients.client", make_client)
+    connector = BaseSemanticGroundingConnector()
+    connector.add_documents([Document(text="An apartment with an office.", id_="listing")])
+    saved = connector.to_json()
+    restored = BaseSemanticGroundingConnector.from_json(saved)
+    assert "office" in restored.retrieve_relevant("desk")[0]
+    assert calls == [("openrouter", "vendor/vectors")] * 2
+    # A change in where the same profile points must not mix incompatible vectors.
+    cfg.set("Model:index", "MODEL", "vendor/other-vectors")
+    monkeypatch.setattr(config_manager, "profiles", ConfigManager().profiles)
+    with pytest.raises(ValueError, match="Rebuild"):
+        BaseSemanticGroundingConnector.from_json(saved)
+    with pytest.raises(ValueError, match="Rebuild"):
+        restored.retrieve_relevant("desk")
+    assert len(calls) == 2
+
+
+@pytest.mark.core
 @pytest.mark.parametrize("missing_attribute", [False, True])
 def test_semantic_grounding_rebuilds_missing_index(monkeypatch, missing_attribute):
     """Absent indexes still rebuild from the retained documents."""

@@ -13,7 +13,6 @@ import pytest
 import os
 import logging
 import base64
-import hashlib
 
 logger = logging.getLogger("tinytroupe")
 
@@ -208,24 +207,39 @@ class TestSeeWithImages:
         assert "img_2" in stimulus["images"]
 
     @pytest.mark.core
-    def test_see_image_description_caching(self, setup):
-        """Description for the same image content should be cached across agents."""
+    def test_see_image_description_caching(self, setup, monkeypatch):
+        """Share descriptions only for matching images, viewer context and vision profile."""
+        from tinytroupe import config_manager
+        from tinytroupe.clients import client
+        from tinytroupe_models import ModelProfile
+
+        settings = config_manager.resolve_model("vision").settings
+        monkeypatch.setitem(config_manager.profiles.definitions, "second-vision", ModelProfile(
+            "second-vision", {**settings, "api_type": "openai", "model": "second-vision"},
+        ))
+        calls = []
+
+        def describe(messages, **kwargs):
+            calls.append(config_manager.get("model"))
+            return {"content": "Test image description."}
+
         # Clear the class-level cache (use assignment in case no TinyPerson
         # was instantiated yet and the class attribute does not exist)
         TinyPerson._image_description_cache = {}
 
         agent1 = create_oscar_the_architect()
+        monkeypatch.setattr(client(component=agent1, operation="vision").transport, "send_message", describe)
         agent1.see(images=GAZPACHO_JPG, description="A bottle")
 
         agent2 = create_lisa_the_data_scientist()
         agent2.see(images=GAZPACHO_JPG, description="A bottle")
 
-        # Cache key is computed by _describe_images as sha256 of the sorted
-        # image hashes joined with "|", so for a single image it is the
-        # sha256 of the image's own hash string.
-        img_hash = hash_image(GAZPACHO_JPG)
-        cache_key = hashlib.sha256(img_hash.encode()).hexdigest()
-        assert cache_key in TinyPerson._image_description_cache
+        assert calls == [settings["model"]]
+        agent2.model_profiles["vision"] = "second-vision"
+        monkeypatch.setattr(client(component=agent2, operation="vision").transport, "send_message", describe)
+        agent2.see(images=GAZPACHO_JPG, description="A bottle")
+        agent2.see(images=GAZPACHO_JPG, description="Read the label")
+        assert calls == [settings["model"], "second-vision", "second-vision"]
 
     def test_see_diverse_images(self, setup):
         """Agent should be able to see diverse image types."""

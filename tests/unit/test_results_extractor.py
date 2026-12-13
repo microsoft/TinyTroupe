@@ -370,6 +370,7 @@ def test_results_extractor_transmits_configured_defaults(setup, method_name, ove
     with patch("tinytroupe.extraction.results_extractor.client") as get_client:
         get_client.return_value.send_message.return_value = {"content": '{"result": null}'}
         assert getattr(extractor, method_name)(target, **overrides) == {"result": None}
+        get_client.assert_called_once_with(component=extractor)
     request = get_client.return_value.send_message.call_args.args[0][-1]["content"]
     objective = overrides.get("extraction_objective")
     situation = overrides.get("situation")

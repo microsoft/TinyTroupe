@@ -441,7 +441,7 @@ def test_grounding_note_is_not_committed_to_person_memory(monkeypatch):
 
     person = create_unique_oscar("_grounding_boundary")
     person.action_generator.enable_quality_checks = False
-    api_client = client()
+    api_client = client(component=person).transport
     original_send = api_client.send_message
     observed = []
 
@@ -688,7 +688,7 @@ def test_native_persona_quality_scope(monkeypatch, setup, proposition_name):
     def capture(messages, **kwargs):
         raise CapturedInputs(json.loads(json.dumps(messages)))
 
-    monkeypatch.setattr(client(), "send_message", capture)
+    monkeypatch.setattr(client(component=proposition).transport, "send_message", capture)
     with pytest.raises(CapturedInputs) as captured:
         proposition.score(
             person, claim_variables={

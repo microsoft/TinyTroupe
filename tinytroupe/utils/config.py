@@ -81,7 +81,7 @@ def _ensure_log_file_path():
 
 
 def _create_file_handler():
-    handler = ThreadSafeFileHandler(_ensure_log_file_path(), encoding="utf-8")
+    handler = ThreadSafeFileHandler(_ensure_log_file_path(), encoding="utf-8", delay=True)
     _apply_formatter(handler)
     return handler
 

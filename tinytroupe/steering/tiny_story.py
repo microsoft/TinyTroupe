@@ -21,6 +21,8 @@ class TinyStory:
         first_n=10,
         last_n=20,
         include_omission_info: bool = True,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ) -> None:
         """
         Initialize the story. The story can be about an environment or an agent. It also has a purpose, which
@@ -35,8 +37,10 @@ class TinyStory:
             first_n (int, optional): The number of first interactions to include in the story. Defaults to 10.
             last_n (int, optional): The number of last interactions to include in the story. Defaults to 20.
             include_omission_info (bool, optional): Whether to include information about omitted interactions. Defaults to True.
+            model_profiles: Optional operation-to-profile assignments for story generation.
         """
 
+        self.model_profiles = dict(model_profiles or {})
         # exactly one of these must be provided
         if environment and agent:
             raise Exception(
@@ -80,7 +84,7 @@ class TinyStory:
             base_module_folder="steering",
             rendering_configs=rendering_configs,
         )
-        next_message = client().send_message(messages)
+        next_message = client(component=self).send_message(messages)
 
         start = next_message["content"]
 
@@ -124,7 +128,7 @@ class TinyStory:
             base_module_folder="steering",
             rendering_configs=rendering_configs,
         )
-        next_message = client().send_message(messages)
+        next_message = client(component=self).send_message(messages)
 
         if not next_message or not isinstance(next_message.get("content"), str):
             raise ValueError("Story continuation returned no text.")

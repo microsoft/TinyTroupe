@@ -117,6 +117,20 @@ def test_age_lock_cannot_silently_ignore_an_unplanned_population(setup):
 
 
 @pytest.mark.core
+def test_factory_decorated_requests_keep_the_factory_scope(monkeypatch, setup):
+    """The generic @llm helper must not replace factory provenance with LLMChat."""
+    from tinytroupe.clients import client
+    from tinytroupe_models import capture_model_use
+
+    factory = TinyPersonFactory(model_profiles={"text": "main"})
+    transport = client(component=factory).transport
+    monkeypatch.setattr(transport, "send_message", lambda *a, **kw: {"content": "Test name"})
+    with capture_model_use() as used:
+        assert factory._generate_name_for_sample({"age": 32}, []) == "Test name"
+        assert [(r["component"], r["profile"]) for r in used()] == [("TinyPersonFactory", "main")]
+
+
+@pytest.mark.core
 @pytest.mark.parametrize("invalid", [None, "Not applicable", {"status": "No adult beliefs"}, [{"nested": []}]])
 def test_generation_retries_invalid_beliefs_before_registration(
     setup, monkeypatch, invalid, complete_generated_specification

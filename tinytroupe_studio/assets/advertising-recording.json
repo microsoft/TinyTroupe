@@ -1,0 +1,44 @@
+{
+  "backend": "openai",
+  "model": "gpt-5-mini",
+  "model_settings": {
+    "source": "examples/Advertisement for TV.ipynb · saved configuration, cell 1, output 0",
+    "parameters": {
+      "reasoning_effort": "high",
+      "max_completion_tokens": 128000,
+      "reasoning_model": "o3-mini",
+      "timeout": 480,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "default_blocks": ["ranking", "creatives", "findings", "conversation"],
+  "template": "advertising",
+  "question": "Which TV ad wins the room?",
+  "procedure_steps": [
+    {"title":"Show three ads","detail":"Give the simulated shoppers a broken-TV scenario and the original search ads.","source":"Notebook cells 3 and 21"},
+    {"title":"Collect first choices","detail":"Extract one ad choice per shopper, keeping the spoken reasons separate.","source":"Cells 21–23"},
+    {"title":"Rank the creatives","detail":"Count the ballots and compare shares of valid first choices.","source":"Cell 25"}
+  ],
+  "description": "A broken TV. Three search ads. Thirty simulated shoppers choosing what they would buy next.",
+  "source": "examples/Advertisement for TV.ipynb · creatives: cell 3 · extracted ballots: cell 23 · tally: cell 25 (zero-based)",
+  "population": ["30 personas generated from the notebook’s US demographic specification"],
+  "choice_labels": {"1": "LG gaming ad", "2": "Samsung family ad", "3": "Wayfair value ad"},
+  "ballots": ["2","2","2","2","2","2","3","2","2","2","1","2","2","2","2","1","3","2","2","1","2","2","2","3","2","2","2","2","2","3"],
+  "stimuli": {
+    "1": "The Ultimate Gaming Experience - LG 4K Ultra HD TV\nhttps://www.lg.com/tv/oled\nAdExperience Next-Level Gaming with LG's 4K OLED TV. Unmatched Picture Quality and Ultra-Fast Response Time. Perfect for Gamers and Tech Enthusiasts.\n\nInfinite Contrast · Self-Lighting OLED · Dolby Vision™ IQ · ThinQ AI w/ Magic Remote\n\nExclusive Gaming Features\nLG G2 97\" OLED evo TV\nFree Gaming Stand w/ Purchase\nWorld's No.1 OLED TV",
+    "2": "The Perfect Family TV - Samsung 4K & 8K TVs\nhttps://www.samsung.com\nAdBring Your Family Together with Samsung's 4K & 8K TVs. Stunning Picture Quality and Family-Friendly Features. Ideal for Movie Nights and Family Gatherings.\n\nDiscover Samsung Event · Real Depth Enhancer · Anti-Reflection · 48 mo 0% APR Financing\n\nThe 2023 OLED TV Is Here\nSamsung Neo QLED 4K TVs\nSamsung Financing\nRanked #1 By The ACSI®\n\nPerfect for Family Movie Nights",
+    "3": "Affordable 55 Inch TV - Wayfair Deals\nShop Now\nhttps://www.wayfair.com/furniture/free-shipping\nAdGet the Best Deals on 55 Inch TVs at Wayfair. High-Quality TVs at Budget-Friendly Prices. Free Shipping on All Orders Over $35.\n\nAffordable Prices · Great Deals · Free Shipping"
+  },
+  "turns": [
+    {"id":"t1","speaker":"Wesley Dean Thornton","round":1,"text":"I'm practical and cautious with money, and that ad speaks directly to family use — movie nights, easy-to-use features, and anti-reflection which matters in a bright living room.","source":"cell 21, output 16 (excerpt)"},
+    {"id":"t2","speaker":"Mateo Julian Johnson","round":1,"text":"Samsung (Ad 2) looks legit but the 48‑month financing scares me — I already carry credit-card debt and don’t wanna lock into years of payments without knowing the exact price.","source":"cell 21, output 47 (excerpt)"},
+    {"id":"t3","speaker":"Mark Sebastian O'Neill-Rossi","round":1,"text":"The ad emphasizes self-lighting OLED and Dolby Vision IQ, which align with my desire for deep blacks and a cinematic, calibrated experience.","source":"cell 21, output 41 (excerpt)"}
+  ],
+  "findings": [
+    {"title":"A bright living room beats a spec sheet for one family shopper","detail":"Wesley connects Samsung’s anti-reflection claim to the room where his family actually watches movies.","evidence":["t1"]},
+    {"title":"Financing can work against the pitch","detail":"Mateo chooses Wayfair. For him, an unknown total price and four years of payments are objections, not benefits.","evidence":["t2"]},
+    {"title":"LG finds an audience beyond gaming","detail":"Mark chooses the gaming creative for its cinematic picture quality. The headline and the reason for choosing it need not be the same.","evidence":["t3"]}
+  ],
+  "limitations":"One simulated audience, not observed purchases or conversion lift. The ads differ in brand, product and message, so the votes cannot isolate the effect of the copy."
+}

@@ -29,10 +29,10 @@ def test_shipped_model_defaults(relative_path):
     """Active configs select Luna with enough time for large reasoning requests."""
     config = configparser.ConfigParser()
     config.read(Path(__file__).resolve().parents[2] / relative_path)
-    assert config["OpenAI"]["MODEL"] == "gpt-6-luna"
-    assert (config["OpenAI"].get("VISION_MODEL") or config["OpenAI"]["MODEL"]) == "gpt-6-luna"
-    assert config["OpenAI"]["REASONING_EFFORT"] == "medium"
-    assert config.getfloat("OpenAI", "TIMEOUT") == 1200.0
+    assert config["Models"]["TEXT"] == "main"
+    assert config["Model:main"]["MODEL"] == "gpt-6-luna"
+    assert config["Model:main"]["REASONING_EFFORT"] == "medium"
+    assert config.getfloat("Models.Requests", "TIMEOUT") == 1200.0
     assert config.getboolean("ActionGenerator", "ENABLE_GROUNDING_CHECKS")
     assert config.getboolean("ActionGenerator", "ENABLE_ACTION_SAMPLING")
     assert config.getboolean("ActionGenerator", "ENABLE_DISTRIBUTION_CHECKS")
@@ -45,8 +45,7 @@ def test_model_config_fallbacks(monkeypatch):
     """Missing model settings use the same defaults as the shipped configs."""
     config = configparser.ConfigParser()
     config.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
-    for option in ("MODEL", "REASONING_EFFORT", "TIMEOUT"):
-        config.remove_option("OpenAI", option)
+    config.remove_option("Models.Requests", "TIMEOUT")
     config.remove_option("ActionGenerator", "ENABLE_GROUNDING_CHECKS")
     config.remove_option("ActionGenerator", "ENABLE_ACTION_SAMPLING")
     config.remove_option("ActionGenerator", "ENABLE_DISTRIBUTION_CHECKS")
@@ -66,6 +65,56 @@ def test_model_config_fallbacks(monkeypatch):
     assert manager.get("action_generator_enable_distribution_checks") is True
     assert manager.get("action_generator_sampling_seed") is None
     assert manager.get("action_generator_enable_quality_checks") is False
+
+
+@pytest.mark.core
+def test_profiles_select_operation_component_and_instance_without_mutating_defaults(monkeypatch):
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string("""
+[Model:research]
+API_TYPE = openrouter
+MODEL = vendor/participant
+TIMEOUT = 60
+[Models]
+TEXT = research
+[ResultsExtractor.Models]
+TEXT = main
+""")
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    manager = ConfigManager()
+    class ResultsExtractor:
+        pass
+    extractor = ResultsExtractor()
+    assert manager.resolve_model("text").api_type == "openrouter"
+    assert manager.resolve_model("embedding").api_type == "openai"
+    assert manager.resolve_model("vision", extractor).name == "main"
+    extractor.model_profiles = {"text": "research"}
+    profile = manager.resolve_model("vision", extractor)
+    assert profile.name == "research" and profile.settings["timeout"] == 60
+    with manager.use_profile(manager.resolve_model("embedding")):
+        assert manager.get("api_type") == "openai" and manager.get("timeout") == 1200
+    assert manager.get("timeout") == 60
+    with pytest.raises(ValueError, match="No IMAGE_GENERATION"):
+        manager.resolve_model("image_generation", extractor)
+    with pytest.raises(ValueError, match="Unknown model profile"):
+        manager.resolve_model("text", extractor, {"text": "typo"})
+
+
+@pytest.mark.core
+@pytest.mark.parametrize(("invalid", "message"), [
+    ("[OpenAI]\nMODEL=old", "migrate-model-config"),
+    ("[Model:main]\nMAX_CONCURRENT_MODEL_CALLS=8", "MAX_CONCURRENT"),
+    ("[Models]\nEMBEDDING=missing", "Unknown model profile"),
+    ("[ResultsExtractor.Models]\nCHAT=main", "Unknown model operation"),
+])
+def test_malformed_routing_is_never_silently_ignored(monkeypatch, invalid, message):
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string(invalid)
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    with pytest.raises(ValueError, match=message):
+        ConfigManager()
 
 
 @pytest.mark.core
@@ -137,7 +186,7 @@ def test_proposition_uses_current_model_through_client_defaults(
 
     transport = OpenAIClient(cache_api_calls=False)
     monkeypatch.setattr(transport, "_setup_from_config", lambda: None)
-    monkeypatch.setattr("tinytroupe.clients.client", lambda: transport)
+    monkeypatch.setattr("tinytroupe.clients.client", lambda **_: transport)
     monkeypatch.setitem(config_manager._config, "max_attempts", 1)
     monkeypatch.setitem(config_manager._config, "waiting_time", 0)
     response = Mock()

@@ -79,7 +79,7 @@ def test_regeneration_requests_consistency_not_contradiction(monkeypatch, setup,
     def capture(messages, **kwargs):
         raise CapturedInputs(copy.deepcopy(messages))
 
-    monkeypatch.setattr(client(), "send_message", capture)
+    monkeypatch.setattr(client(component=person).transport, "send_message", capture)
     with pytest.raises(CapturedInputs) as captured:
         person.action_generator._generate_tentative_action(
             person, person.current_messages,
@@ -119,7 +119,7 @@ def test_incomplete_cached_response_exhausts_retries_without_committing(monkeypa
         attempts.append(True)
         return response
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client(component=person).transport, "send_message", send)
     monkeypatch.setattr(client(), "invalidate_last_cache_entry", lambda: invalidations.append(True))
     person.listen("Please answer my question.")
     with pytest.raises(KeyError, match="exactly one final DONE"):

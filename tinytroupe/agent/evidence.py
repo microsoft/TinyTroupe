@@ -5,7 +5,6 @@ import difflib
 import json
 import re
 
-from tinytroupe import config_manager
 from tinytroupe.clients import client
 from tinytroupe.utils.llm import compose_initial_LLM_messages_with_templates
 
@@ -63,7 +62,7 @@ def audit_source_hints(context: dict) -> dict:
             "comparisons": comparisons}
 
 
-def send_evidence_request(prompt, context, schema):
+def send_evidence_request(prompt, context, schema, component="ActionGenerator"):
     """Keep actual images available without duplicating inline bytes as text."""
     delivery_context = copy.deepcopy(context)
     images = []
@@ -85,9 +84,8 @@ def send_evidence_request(prompt, context, schema):
     kwargs = {"response_format": schema}
     if images:
         content = [{"type": "text", "text": content}, *images]
-        kwargs["model"] = config_manager.get_with_fallback("vision_model", "model")
         kwargs["dedent_messages"] = False
-    return client().send_message(
+    return client(component=component, operation="vision" if images else "text").send_message(
         [{"role": "system", "content": prompt}, {"role": "user", "content": content}],
         **kwargs,
     )

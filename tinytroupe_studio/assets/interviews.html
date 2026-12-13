@@ -1,0 +1,60 @@
+<div class="iv-stage" aria-label="Open interview panes"></div>
+<div class="iv-picker iv-sheet" id="iv-picker" hidden>
+  <div class="iv-heading">
+    <h2>Start a participant chat</h2>
+    <button type="button" class="iv-icon" data-control="dismiss" aria-label="Close participant picker">×</button>
+  </div>
+  <p>Choose who to talk to. Each chat gets its own place in the dock.</p>
+  <label class="iv-label" for="iv-person">Participant</label>
+  <select id="iv-person" data-control="person"></select>
+  <form class="iv-start">
+    <fieldset>
+      <legend>Starting memory</legend>
+      <label><input type="radio" name="iv-memory" value="memory" required>
+        <span>Simulation memory<small data-control="memory-hint"></small></span></label>
+      <label><input type="radio" name="iv-memory" value="fresh" required>
+        <span>Fresh memory<small>Same persona, without memories of the simulation.</small></span></label>
+    </fieldset>
+    <button type="submit" data-control="start" disabled>Start chat</button>
+  </form>
+  <div class="iv-choices"></div>
+  <p class="iv-memory-note"></p>
+</div>
+<div class="iv-shelf">
+  <button type="button" class="iv-launch" data-control="launch" title="Start a participant chat" aria-controls="iv-picker" aria-expanded="false">
+    <b aria-hidden="true">+</b><span>New chat</span>
+  </button>
+  <div class="iv-tabs" role="group" aria-label="Switch interview"></div>
+</div>
+<template class="iv-template">
+  <section class="iv-pane iv-sheet">
+    <div class="iv-heading">
+      <div><h2></h2><span class="iv-mode"></span></div>
+      <button type="button" class="iv-icon" data-control="minimize" title="Minimize to dock" aria-label="Minimize to dock">−</button>
+      <button type="button" class="iv-icon" data-control="close" title="Close and keep chat" aria-label="Close and keep chat">×</button>
+    </div>
+    <div class="iv-log" role="log" aria-label="Interview conversation" tabindex="0" data-control="history"></div>
+    <div class="iv-manage">
+      <button type="button" data-control="erase">Erase chat…</button>
+      <div class="iv-confirm" hidden>
+        <strong></strong><p>Its messages, draft and interview memory will be removed. The simulation stays unchanged.</p>
+        <button type="button" data-control="keep">Keep chat</button>
+        <button type="button" data-control="confirm-erase">Erase permanently</button>
+        <p role="alert"></p>
+      </div>
+    </div>
+    <form class="iv-compose">
+      <label class="iv-label">Your question
+        <textarea data-control="question" required maxlength="2000" rows="2" placeholder="Ask the participant…"></textarea>
+      </label>
+      <div class="iv-settings"><span></span>
+        <button type="button" data-control="settings" hidden>Check settings</button>
+      </div>
+      <span class="iv-status" role="status"></span>
+      <div class="iv-send-row">
+        <small class="iv-cost">One reply may use several billable model calls.</small>
+        <button type="submit" data-control="send" disabled>Send</button>
+      </div>
+    </form>
+  </section>
+</template>

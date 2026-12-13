@@ -3,8 +3,25 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["tinytroupe"]
 include-package-data = true
+py-modules = ["tinytroupe_events", "tinytroupe_models"]
+
+[tool.setuptools.packages.find]
+include = ["tinytroupe", "tinytroupe.*", "tinytroupe_studio"]
+namespaces = false
+
+[tool.setuptools.package-data]
+tinytroupe_studio = ["assets/*", "assets/stickers/*.webp"]
+
+[tool.setuptools.data-files]
+"share/tinytroupe/skills/design-and-run-study" = [".agents/skills/design-and-run-study/SKILL.md"]
+"share/tinytroupe/skills/present-study-results" = [".agents/skills/present-study-results/SKILL.md"]
+"share/tinytroupe/skills/migrate-model-config" = [".agents/skills/migrate-model-config/SKILL.md"]
+"share/tinytroupe/skills/migrate-model-config/scripts" = [".agents/skills/migrate-model-config/scripts/migrate.py"]
+"share/tinytroupe/extensions/tinytroupe-studio" = [".github/extensions/tinytroupe-studio/extension.mjs"]
+
+[project.scripts]
+tinytroupe = "tinytroupe_studio.cli:main"
 
 [project]
 name = "tinytroupe"
@@ -39,6 +56,9 @@ dependencies = [
     "textdistance",
     "scipy"
 ]
+
+[project.optional-dependencies]
+claude-channel = ["mcp>=1.12,<2"]
 
 [project.urls]
 "Homepage" = "https://github.com/microsoft/tinytroupe"

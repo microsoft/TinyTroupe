@@ -55,6 +55,14 @@ We are releasing *TinyTroupe* at a relatively early stage, with considerable wor
 
 ## LATEST NEWS
 
+**0.9.0 — Breaking model configuration change.** `config.ini` now assigns named
+provider/model profiles to operations. The old `[OpenAI]` section (including
+for non-OpenAI providers) is rejected, not silently translated. See the
+[release notes and configuration examples](./docs/guides/model-profiles.md)
+and [offline migration skill](./.agents/skills/migrate-model-config/SKILL.md).
+Migrate a **new working copy**, not a saved study. Inspecting recorded results
+does not require migrating their configurations.
+
 <details open>
 <summary><b>0.9.0: GPT-6 Luna is the default model</b></summary>
 
@@ -157,6 +165,12 @@ Mostly just changes the default model, which is now set to GPT-4.1-mini. It seem
 
 ## Examples
 
+Prefer working in chat? The [TinyTroupe simulation studio](./docs/guides/studio.md)
+opens a study alongside GitHub Copilot, Claude Code or Codex. Start a separate
+project, inspect a recorded focus group without model calls, or design a live
+simulation and trace its findings back to participant turns. Existing Python
+programs and notebooks do not need to change.
+
 To get a sense of what TinyTroupe can do, here are some examples of its use. These examples are available in the [examples/](./examples/) folder, and you can either inspect the pre-compiled Jupyter notebooks or run them yourself locally. Notice the interactive nature of TinyTroupe experiments -- just like you use Jupyter notebooks to interact with data, you can use TinyTroupe to interact with simulated people and environments, for the purpose of gaining insights.
 
 >[!NOTE]
@@ -241,11 +255,12 @@ You can find other examples in the [examples/](./examples/) folder.
 To run the library, you need:
   - Python 3.10 or higher. We'll assume you are using [Anaconda](https://docs.anaconda.com/anaconda/install/), but you can use other Python distributions.
   - [Git](https://git-scm.com/downloads) for cloning the repository and for installing the library via `pip`.
-  - Access to an OpenAI or Azure OpenAI endpoint supporting your configured models. You can get access to the Azure OpenAI Service [here](https://azure.microsoft.com/en-us/products/ai-services/openai-service), and to the OpenAI API [here](https://platform.openai.com/).
+  - Access to your chosen model backend. Hosted options include [OpenAI](https://platform.openai.com/), [Azure OpenAI](https://azure.microsoft.com/en-us/products/ai-services/openai-service), and [OpenRouter](./docs/guides/openrouter.md).
       * For Azure OpenAI Service, you will need to set the `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT` environment variables to your API key and endpoint, respectively.
       * For OpenAI, you will need to set the `OPENAI_API_KEY` environment variable to your API key.
+      * For OpenRouter, set `OPENROUTER_API_KEY` and choose OpenRouter catalog IDs in `config.ini`.
       * For example, on Linux/macOS: `export OPENAI_API_KEY=your-key-here`, or on Windows (PowerShell): `$env:OPENAI_API_KEY="your-key-here"`. To persist it, add it to your shell profile or use `setx OPENAI_API_KEY "your-key-here"` on Windows.
-  - By default, TinyTroupe `config.ini` is set to use OpenAI API with `gpt-6-luna` as the main model and `medium` reasoning effort. Earlier models such as `gpt-5-mini` and `gpt-4.1-mini` remain configurable. You can customize these values by including your own `config.ini` file in the same folder as the program or notebook you are running. An example of a `config.ini` file is provided in the [examples/](./examples/) folder.
+  - TinyTroupe defaults to the OpenAI API with `gpt-6-luna` and `medium` reasoning effort. Earlier models such as `gpt-5-mini` and `gpt-4.1-mini` remain configurable. Override the [packaged defaults](./tinytroupe/config.ini) with a `config.ini` in the program or notebook kernel's working directory; see the [example configuration](./examples/config.ini).
 
 >[!IMPORTANT]
 > **Content Filters**: To ensure no harmful content is generated during simulations, it is strongly recommended to use content filters whenever available at the API level. In particular, **if using Azure OpenAI, there's extensive support for content moderation, and we urge you to use it.** For details about how to do so, please consult [the corresponding Azure OpenAI documentation](https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/content-filter). If content filters are in place, and an API call is rejected by them, the library will raise an exception, as it will be unable to proceed with the simulation at that point.
@@ -269,7 +284,7 @@ See [Ollama Support](./docs/guides/ollama.md) for details on how to use Ollama w
       ```bash
       conda activate tinytroupe
       ```
-4. Make sure you have either Azure OpenAI or OpenAI API keys set as environment variables, as described in the [Pre-requisites](#pre-requisites) section.
+4. Configure credentials for your chosen backend as described in [Pre-requisites](#pre-requisites).
 5. Use `pip` to install the library **directly from this repository** (we **will not install from PyPI**):
    ```bash
    pip install git+https://github.com/microsoft/TinyTroupe.git@main
@@ -354,7 +369,10 @@ As any multiagent system, TinyTroupe provides two key abstractions:
   - `TinyPerson`, the *agents* that have personality, receive stimuli and act upon them.
   - `TinyWorld`, the *environment* in which the agents exist and interact.
 
-Various parameters can also be customized in the `config.ini` file, notably the API type (Azure OpenAI Service or OpenAI API), the model parameters, and the logging level.
+Use [model profiles](./docs/guides/model-profiles.md) in `config.ini` to choose
+which backend handles each operation in Python, notebooks and Studio. Alongside
+OpenAI (the default), Azure OpenAI and Ollama, TinyTroupe supports
+[OpenRouter](./docs/guides/openrouter.md) and [GitHub Copilot CLI](./docs/guides/copilot.md).
 
 Let's see some examples of how to use these and also learn about other mechanisms available in the library.
 
@@ -850,7 +868,8 @@ provides useful simulation management methods:
 
 #### Caching LLM API Calls
 
-This is enabled preferably in the `config.ini` file by setting `CACHE_API_CALLS=True`.
+Set `CACHE_API_CALLS=True` under `[Models.Requests]` in `config.ini`, or
+override it in a specific `[Model:name]` with a private `CACHE_FILE_NAME`.
 
 LLM API caching, when enabled, works at a lower and simpler level than simulation state caching. Here, what happens is very straightforward: every LLM call is kept in a map from the input to the generated output; when a new call comes and is identical to a previous one, the cached value is returned.
 
@@ -872,11 +891,17 @@ and does not resume a previous simulation population.
 
 ### Config.ini
 
-The `config.ini` file contains various parameters that can be used to customize the behavior of the library, such as model parameters and logging level. Please pay special attention to the `API_TYPE` parameter, which defines whether you are using the Azure OpenAI Service or the OpenAI API. The current default is set to `openai` (OpenAI API).
+The library reads its packaged configuration, then the `config.ini` in the
+working directory. Each model profile pairs `API_TYPE` with `MODEL`; a model
+ID alone does not select a provider. See the [profile reference, examples and
+upgrade instructions](./docs/guides/model-profiles.md).
 
 Key configuration sections include:
-- **[OpenAI]**: API settings, model selection, and parameters
-- **[Simulation]**: Parallel execution and safety settings  
+- **[Models]**: Operation assignments (`TEXT`, `EMBEDDING`, optional `VISION` and `IMAGE_GENERATION`)
+- **[Model:name]**: Provider, model ID or deployment, generation and request parameters
+- **[Models.Requests]**: Timeout, retries, backoff, cache and the global concurrency limit
+- **[ResultsExtractor.Models]**, etc.: Optional operation assignments for a particular component
+- **[Simulation]**: Parallel execution, safety and `MAX_CONTENT_DISPLAY_LENGTH`
 - **[Cognition]**: Memory management settings
 - **[ActionGenerator]**: External action sampling, quality control, and correction
 - **[WebGrounding]**: Webpage destination allowlist and SSRF safeguards
@@ -1048,8 +1073,8 @@ document name in the `CONSULT` action's `content` field and leave `target` empty
 Missing documents produce explicit corrective feedback rather than a successful-read claim.
 
 Models used by default:
-- `MODEL=gpt-6-luna`: Text generation model for agent responses, evaluation and analysis
-- `EMBEDDING_MODEL=text-embedding-3-small`: For text similarity tasks
+- `[Models] TEXT=main` selects `[Model:main] MODEL=gpt-6-luna` for generation, evaluation and analysis.
+- `[Models] EMBEDDING=embeddings` selects `[Model:embeddings] MODEL=text-embedding-3-small` for text similarity.
 
 `REASONING_EFFORT=medium` is the shared default for `gpt-6-luna`.
 [OpenAI's Luna model reference](https://developers.openai.com/api/docs/models/gpt-6-luna)
@@ -1061,14 +1086,14 @@ does not wait for that budget. This is not a wall-clock limit for the simulation
 `MAX_ATTEMPTS` and retry delays can extend total execution time. Set `TIMEOUT`
 explicitly when a shorter response budget is appropriate.
 The vision model also defaults to the main model unless
-`VISION_MODEL` is set explicitly. When choosing a different model, select a
+`VISION` is assigned a profile explicitly. When choosing a different model, select a
 reasoning effort supported by its endpoint.
 
 For a custom Azure chat deployment, keep the canonical model ID separate from
 the name Azure routes to. For example, in your local `config.ini`:
 
 ```ini
-[OpenAI]
+[Model:main]
 API_TYPE=azure
 MODEL=gpt-6-luna
 AZURE_CHAT_DEPLOYMENT=research-luna
@@ -1076,8 +1101,8 @@ REASONING_EFFORT=medium
 ```
 
 Omit `AZURE_CHAT_DEPLOYMENT` if the deployment is named `gpt-6-luna`. The
-override applies only to the main chat model (including vision when it uses
-that model), not to a different `VISION_MODEL` or to embeddings.
+override applies to text and vision calls using this profile, not to other
+profiles or to embeddings.
 
 Historical publication configurations retain their original model selections.
 The library, repository-root and shared examples configurations all use
@@ -1089,6 +1114,14 @@ including the behavior-correction variant, which retains `medium`.
 The small latency pilot is documented
 in the [consolidated study](./studies/luna-migration.md), not a quality-equivalence
 guarantee.
+
+OpenAI and Azure OpenAI use the context window of the selected model or
+deployment; TinyTroupe does not truncate cloud requests to Ollama's `NUM_CTX`.
+[GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) supports a
+1,050,000-token window (up to 922,000 input and 128,000 output tokens).
+`MAX_COMPLETION_TOKENS=128000` limits **output**, not the prompt. On Azure,
+set `MODEL` to your [model deployment's](https://ai.azure.com/catalog/models/gpt-6-luna?publisher=openai)
+name if it differs from the model ID. Existing study settings take precedence.
 
 We provide an example of a `config.ini` file, [./examples/config.ini](./examples/config.ini), which you can use as a template for your own, or just modify to run the examples.
 
@@ -1195,7 +1228,6 @@ from tinytroupe import config_manager
 # Override configuration values programmatically
 config_manager.update("action_generator_enable_quality_checks", True)
 config_manager.update("action_generator_quality_threshold", 6)
-config_manager.update("cache_api_calls", True)
 ```
 
 This approach allows you to:

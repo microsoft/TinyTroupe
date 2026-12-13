@@ -1,120 +1,228 @@
-import logging
+"""Resolve operations to immutable model profiles, then acquire their transports."""
 
-from tinytroupe import config_manager, utils
+import hashlib
+import inspect
+import json
+import os
+from contextlib import nullcontext
+from threading import RLock, local
 
+from tinytroupe import config_manager
+from tinytroupe_models import record_model_use
 from .azure_client import AzureClient
+from .copilot_client import CopilotClient
 from .ollama_client import OllamaClient
 from .openai_client import LLMCacheBase, OpenAIClient
-
-logger = logging.getLogger("tinytroupe")
-
-###########################################################################
-# Exceptions
-###########################################################################
+from .openrouter_client import OpenRouterClient
+from .request_policy import model_call_slot
 
 
 class InvalidRequestError(Exception):
-    """
-    Exception raised when the request to the OpenAI API is invalid.
-    """
-
-    pass
+    """A model request that should not be retried."""
 
 
 class NonTerminalError(Exception):
-    """
-    Exception raised when an unspecified error occurs but we know we can retry.
-    """
-
-    pass
+    """A model request that can be retried."""
 
 
-###########################################################################
-# Clients registry
-#
-# We can have potentially different clients, so we need a place to
-# register them and retrieve them when needed.
-#
-# We support both OpenAI and Azure OpenAI Service API by default.
-# Thus, we need to set the API parameters based on the choice of the user.
-# This is done within specialized classes.
-#
-# It is also possible to register custom clients, to access internal or
-# otherwise non-conventional API endpoints.
-###########################################################################
-_api_type_to_client = {}
-_api_type_override = None
+_builtins = {"openai": OpenAIClient, "azure": AzureClient, "openrouter": OpenRouterClient,
+             "ollama": OllamaClient, "copilot": CopilotClient}
+_registered = {}
+_transports = {}
+_handles = {}
+_lock = RLock()
+_last_call = local()
+_forced_cache = None
+_stats_fields = ("input_tokens", "output_tokens", "total_tokens", "model_calls", "cached_calls")
 
 
 def register_client(api_type, client):
-    """
-    Registers a client for the given API type.
+    """Register an existing transport, or a no-argument class for one instance per profile.
 
-    Args:
-    api_type (str): The API type for which we want to register the client.
-    client: The client to register.
+    A registered instance owns its own state and must be safe to share. Register a
+    class instead for stateful clients that depend on a profile during construction.
     """
-    _api_type_to_client[api_type] = client
+    api_type = api_type.lower()
+    with _lock:
+        _registered[api_type] = client
+        for key in [key for key in _transports if key[0] == api_type]:
+            del _transports[key]
+        for key in [key for key, handle in _handles.items() if handle.profile.api_type == api_type]:
+            del _handles[key]
 
 
-def _get_client_for_api_type(api_type):
-    """
-    Returns the client for the given API type.
+def _acquire(profile, profile_key):
+    api = profile.api_type
+    key = (api, profile_key)
+    if key not in _transports:
+        with config_manager.use_profile(profile):
+            provider = _registered.get(api, _builtins.get(api))
+            if provider is None:
+                raise ValueError(f"Unsupported API type {api!r} in model profile {profile.name!r}.")
+            if api not in _registered:
+                transport = provider(cache_api_calls=False)
+            else:
+                transport = provider() if isinstance(provider, type) else provider
 
-    Args:
-    api_type (str): The API type for which we want to get the client.
-    """
-    try:
-        return _api_type_to_client[api_type]
-    except KeyError:
-        raise ValueError(
-            f"API type {api_type} is not supported. Please check the 'config.ini' file."
+            if isinstance(transport, LLMCacheBase):
+                if any(t is transport for t in _transports.values()):
+                    raise ValueError(f"Register a {type(transport).__name__} class, not a shared cached "
+                                     "instance, to use multiple profiles.")
+                transport._cache_namespace = f"profile:{profile_key}"
+                transport.set_api_cache(*(_forced_cache or (
+                    config_manager.get("cache_api_calls"), config_manager.get("cache_file_name")
+                )))
+            elif _forced_cache and hasattr(transport, "set_api_cache"):
+                transport.set_api_cache(*_forced_cache)
+        _transports[key] = transport
+    return _transports[key]
+
+
+class ProfileClient:
+    """A component/operation binding. Its frozen profile travels with each call, even across threads."""
+
+    def __init__(self, profile, profile_key, component, operation, overrides, transport):
+        self.profile = profile
+        self.profile_key = profile_key
+        self.component = component
+        self.operation = operation
+        self._overrides = overrides
+        self.transport = transport
+        self._last = local()
+
+    def _for_operation(self, operation):
+        if operation == self.operation:
+            return self
+        return client(self.component, operation, self._overrides)
+
+    def _call(self, method, *args, **kwargs):
+        call = getattr(self.transport, method, None)
+        if call is None:
+            raise NotImplementedError(f"{self.profile.api_type} does not support {self.operation}.")
+        self._last.transport = _last_call.transport = self.transport
+        # Built-ins admit each wire attempt; external transports get one slot for their call.
+        slot = model_call_slot() if self.profile.api_type in _registered else nullcontext()
+        with config_manager.use_profile(self.profile), slot:
+            if method != "get_models":
+                model = kwargs.get("model")
+                if model is None and (len(args) > 1 or self.profile.api_type in _registered):
+                    signature = inspect.signature(call)
+                    bound = signature.bind_partial(*args, **kwargs)
+                    model = bound.arguments.get("model")
+                    if model is None and self.profile.api_type in _registered:
+                        if "model" in signature.parameters:
+                            bound.arguments["model"] = self.profile.model
+                            args, kwargs = bound.args, bound.kwargs
+                        elif any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
+                            kwargs["model"] = self.profile.model
+                record_model_use(self.profile, self.operation, self.component, model=model)
+            return call(*args, **kwargs)
+
+    def send_message(self, current_messages, *args, **kwargs):
+        """Send chat or vision input, never a generation request to an embedding/image model."""
+        if self.operation not in {"text", "vision"}:
+            raise ValueError(f"send_message does not support the {self.operation} operation.")
+        has_image = any(
+            isinstance(message.get("content"), list) and any(
+                isinstance(part, dict) and part.get("type") in {"image_url", "input_image"}
+                for part in message["content"]
+            ) for message in current_messages
         )
+        target = self._for_operation("vision") if has_image else self
+        if target.operation == "vision" and isinstance(target.transport, CopilotClient):
+            raise NotImplementedError("Copilot CLI does not support vision.")
+        self._last.transport = target.transport
+        return target._call("send_message", current_messages, *args, **kwargs)
+
+    def get_embedding(self, text, model=None):
+        """Use the component's embedding provider, regardless of its chat provider."""
+        target = self._for_operation("embedding")
+        self._last.transport = target.transport
+        options = {"model": model} if model is not None else {}
+        return target._call("get_embedding", text, **options)
+
+    def generate_image(self, prompt, **options):
+        """Generate an image with the component's image provider. Returns the provider response."""
+        target = self._for_operation("image_generation")
+        self._last.transport = target.transport
+        return target._call("generate_image", prompt, **options)
+
+    def invalidate_last_cache_entry(self):
+        """Retry helpers may hold a different handle than the most recent call on this thread."""
+        # The generic repeat_on_error decorator has no component and uses the bare handle.
+        last = _last_call if self.operation == "text" and self.component is None and not self._overrides else self._last
+        transport = getattr(last, "transport", self.transport)
+        invalidate = getattr(transport, "invalidate_last_cache_entry", None)
+        if invalidate:
+            invalidate()
+
+    @property
+    def cache_api_calls(self):
+        return self.transport.cache_api_calls
+
+    @property
+    def cache_file_name(self):
+        return self.transport.cache_file_name
+
+    def set_api_cache(self, cache_api_calls, cache_file_name=None):
+        with config_manager.use_profile(self.profile):
+            self.transport.set_api_cache(cache_api_calls, cache_file_name=cache_file_name)
+
+    def get_models(self):
+        """List models on transports that support discovery."""
+        return self._call("get_models")
+
+    @staticmethod
+    def get_cost_stats():
+        """Simulation-wide totals, including calls on component-specific transports."""
+        totals = dict.fromkeys(_stats_fields, 0)
+        with _lock:
+            for transport in _distinct_transports():
+                stats = transport.get_cost_stats() if hasattr(transport, "get_cost_stats") else {}
+                for key in totals:
+                    totals[key] += stats.get(key, 0)
+        return totals
+
+    @staticmethod
+    def reset_cost_stats():
+        with _lock:
+            for transport in _distinct_transports():
+                if hasattr(transport, "reset_cost_stats"):
+                    transport.reset_cost_stats()
+
+    pretty_print_cost_stats = OpenAIClient.pretty_print_cost_stats
 
 
-def client():
-    """
-    Returns the client for the configured API type.
-    """
-    api_type = (
-        config_manager.get("api_type")
-        if _api_type_override is None
-        else _api_type_override
-    )
-
-    logger.debug(f"Using  API type {api_type}.")
-    return _get_client_for_api_type(api_type)
+def _distinct_transports():
+    return {id(t): t for t in _transports.values()}.values()
 
 
-# TODO simplify the custom configuration methods below
+def client(component=None, operation="text", overrides=None):
+    """Resolve a component operation without mutating configuration or other clients."""
+    operation = operation.lower()
+    # Preserve instance routes, not the actor (which may be unhashable or own a whole world).
+    instance_routes = getattr(component, "model_profiles", None) or {}
+    overrides = {**instance_routes, **(overrides or {})}
+    if component is not None and not isinstance(component, (type, str)):
+        component = type(component)
+    profile = config_manager.resolve_model(operation=operation, component=component, overrides=overrides)
+    endpoint_env = {"openai": "OPENAI_BASE_URL", "azure": "AZURE_OPENAI_ENDPOINT"}.get(profile.api_type)
+    endpoint = profile.settings.get("base_url") or (os.environ.get(endpoint_env) if endpoint_env else None)
+    identity = [profile.name, profile.api_type, profile.model, endpoint, dict(profile.settings)]
+    profile_key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    key = (profile_key, component, operation, json.dumps(overrides, sort_keys=True))
+    with _lock:
+        if key not in _handles:
+            transport = _acquire(profile, profile_key)
+            _handles[key] = ProfileClient(profile, profile_key, component, operation, overrides, transport)
+        return _handles[key]
 
 
-def force_api_type(api_type):
-    """
-    Forces the use of the given API type, thus overriding any other configuration.
-
-    Args:
-    api_type (str): The API type to use.
-    """
-    global _api_type_override
-    _api_type_override = api_type
-
-
-@config_manager.config_defaults(cache_file_name="cache_file_name")
 def force_api_cache(cache_api_calls, cache_file_name=None):
-    """
-    Forces the use of the given API cache configuration, thus overriding any other configuration.
-
-    Args:
-    cache_api_calls (bool): Whether to cache API calls.
-    cache_file_name (str): The name of the file to use for caching API calls.
-    """
-    # set the cache parameters on all clients
-    for client in _api_type_to_client.values():
-        client.set_api_cache(cache_api_calls, cache_file_name)
-
-
-# default client
-register_client("openai", OpenAIClient())
-register_client("azure", AzureClient())
-register_client("ollama", OllamaClient())
+    """Explicitly configure caching for existing and future transports (e.g. the test runner)."""
+    global _forced_cache
+    with _lock:
+        _forced_cache = cache_api_calls, cache_file_name or config_manager.get("cache_file_name")
+        for transport in _distinct_transports():
+            if hasattr(transport, "set_api_cache"):
+                transport.set_api_cache(*_forced_cache)

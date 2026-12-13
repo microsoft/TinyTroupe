@@ -1,0 +1,103 @@
+{
+  "backend": "openai",
+  "model": "gpt-4.1-mini",
+  "model_settings": {
+    "source": "examples/Create Ad for Apartment.ipynb · saved configuration, cell 1, output 0",
+    "parameters": {
+      "temperature": 1.5,
+      "reasoning_effort": "high",
+      "max_tokens": 32000,
+      "reasoning_model": "o3-mini",
+      "presence_penalty": 0.1,
+      "timeout": 480,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "template": "focus-group",
+  "study_label": "Creative production",
+  "default_blocks": [
+    "draft",
+    "findings",
+    "conversation"
+  ],
+  "question": "From apartment brief to rental ad",
+  "procedure_steps": [
+    {"title":"Supply the brief","detail":"Start with the recorded facts about the apartment.","source":"Notebook cell 3"},
+    {"title":"Discuss the listing","detail":"Three simulated collaborators develop the pitch over three rounds.","source":"Cell 7"},
+    {"title":"Extract the draft","detail":"Read the resulting ad alongside the original brief and the suggestions that shaped it.","source":"Cells 8–9 and saved extraction"}
+  ],
+  "description": "Lisa, Oscar and Marcos spent three rounds discussing the listing. Read the extractor’s final copy against the facts they were given.",
+  "population": [
+    "Lisa Carter",
+    "Oscar",
+    "Marcos Almeida"
+  ],
+  "interview_profiles": {
+    "Lisa Carter": "Canadian data scientist on the Microsoft M365 Search team. She works on search relevance and on communicating model results.",
+    "Oscar": "German architect at Awesome Inc. He designs standard apartment configurations, balancing quality, cost and building regulations.",
+    "Marcos Almeida": "Brazilian neurologist working at two clinics in São Paulo. He specializes in diagnosing and treating neurological conditions."
+  },
+  "draft": {
+    "brief_summary": "One bedroom and a dedicated home office. The renovated apartment is furnished, sits at the back of the building, and is close to a medical school and public transport.",
+    "title": "The extracted rental ad",
+    "text": "Discover a spacious, modern apartment with integrated living spaces and a dedicated home office—perfect for remote work or study. Recently renovated and fully furnished with quality appliances and tasteful decor, this quiet retreat is located at the back of a main avenue building. Enjoy proximity to the country's top Medicine School, supermarkets, gyms, public transport, and popular dining spots. Ideal for medical students and young professionals seeking convenience and comfort. High-quality photos and a virtual tour are available. Find us on university bulletin boards, social media groups, local community boards, and popular rental websites in São Paulo. Move in hassle-free and experience the perfect blend of style and practicality.",
+    "source": "cell 8 · ad_copy",
+    "brief": "The appartment has the following characteristics:\n  - It is in an old building, but was completely renovated and remodeled by an excellent architect. \n    There are almost no walls, so it is very spacious, mostly composed of integrated spaces. \n  - It was also recently repainted, so it looks brand new.\n  - 1 bedroom. Originally, it had two, but one was converted into a home office.\n  - 1 integrated kitchen and living room. The kitchen is very elegant, with a central eating wood table,\n    with 60s-style chairs. The appliances are in gray and steel, and the cabinets are in white, the wood\n    is light colored.\n  - Has wood-like floors in all rooms, except the kitchen and bathroom, which are tiled.  \n  - 2 bathrooms. Both with good taste porcelain and other decorative elements.\n  - 1 laundry room. The washing machine is new and also doubles as a dryer.\n  - Is already furnished with a bed, a sofa, a table, a desk, a chair, a washing machine, a refrigerator, \n    a stove, and a microwave.\n  - It has a spacious shelf for books and other objects.\n  - It is close to: a very convenient supermarket, a bakery, a gym, a bus stop, and a subway station. \n    It is also close to a great argentinian restaurant, and a pizzeria.\n  - It is located at a main avenue, but the appartment is in the back of the building, so it is very quiet.\n  - It is near of the best Medicine School in the country, so it is a good place for a medical student.",
+    "brief_source": "cell 3 · original property description"
+  },
+  "turns": [
+    {
+      "id": "t1",
+      "speaker": "Lisa Carter",
+      "text": "Given the apartment's features and location, I think we should highlight its spacious, modern design with integrated spaces and the home office, which is perfect for remote work or study.",
+      "round": 1,
+      "source": "cell 7, output 5 (excerpt)"
+    },
+    {
+      "id": "t2",
+      "speaker": "Oscar",
+      "text": "Maybe offering a virtual tour or video walkthrough could attract more interest, especially from busy students or professionals who can't visit in person easily.",
+      "round": 1,
+      "source": "cell 7, output 9 (excerpt)"
+    },
+    {
+      "id": "t3",
+      "speaker": "Marcos Almeida",
+      "text": "We could advertise on university bulletin boards, social media groups related to students and professionals in São Paulo, and popular real estate websites.",
+      "round": 1,
+      "source": "cell 7, output 6 (excerpt)"
+    }
+  ],
+  "findings": [
+    {
+      "title": "The home office came from the property brief",
+      "detail": "The second bedroom had already been converted into an office. Lisa connects that feature to remote work or study, and the idea opens the ad.",
+      "evidence": [
+        "t1"
+      ]
+    },
+    {
+      "title": "A suggested tour became a promise",
+      "detail": "Oscar proposes offering a tour. The extracted ad says one is available. The brief does not establish that a tour or photos exist; verify both before publishing.",
+      "evidence": [
+        "t2"
+      ]
+    },
+    {
+      "title": "Suggested channels are not confirmed placements",
+      "detail": "Marcos proposes places to advertise. The extracted ad says “Find us on” those channels; the notebook does not record a posting.",
+      "evidence": [
+        "t3"
+      ]
+    }
+  ],
+  "source_checks": {
+    "draft": [
+      {"claim": "High-quality photos and a virtual tour are available.", "finding": "A suggested tour became a promise"},
+      {"claim": "Find us on university bulletin boards, social media groups, local community boards, and popular rental websites in São Paulo.", "finding": "Suggested channels are not confirmed placements"}
+    ]
+  },
+  "limitations": "This is a recorded creative exercise, not a published listing or a test of tenant demand. The copy is reproduced as extracted; ideas from the discussion are not independently verified property facts.",
+  "source": "examples/Create Ad for Apartment.ipynb · cells 3, 7–9 (zero-based) · data/extractions/appartment_rent_ad.extraction.json"
+}

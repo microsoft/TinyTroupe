@@ -48,7 +48,7 @@ def test_validation_interview_budget_is_private(setup, monkeypatch, completion_r
         return validation.ValidationResponse(questions=["Describe an ordinary workday."])
 
     monkeypatch.setattr(
-        validation, "client", lambda: SimpleNamespace(send_message=send_message),
+        validation, "client", lambda **route: SimpleNamespace(send_message=send_message),
     )
     result = validation.TinyPersonValidator.validate_person(
         person, expectations="Assess consistency, not moral merit.",
