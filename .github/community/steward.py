@@ -43,7 +43,7 @@ def api(path, method="GET", body=None, raw=False):
     if body is not None:
         args += ["--input", "-"]
     result = subprocess.run(args, input=json.dumps(body).encode() if body is not None else None,
-                            stdout=subprocess.PIPE, check=True).stdout
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
     return result if raw else json.loads(result) if result.strip() else None
 
 
@@ -92,15 +92,47 @@ def writes_enabled():
     require(api("actions/workflows/community-intake.yml")["state"] == "active", "Community writes are stopped")
 
 
-def dispatch(workflow, force=False, **inputs):
+class IncompleteRunHistory(ValueError):
+    """Absence from a truncated or changing Actions listing is not evidence."""
+
+
+def complete_runs(query):
+    """Return all runs for a filtered workflow query or refuse an uncertain negative."""
+    rows = []
+    total = None
+    for page in range(1, 11):
+        response = api(f"{query}&per_page=100&page={page}")
+        count, batch = response.get("total_count"), response.get("workflow_runs")
+        # A saturated result can be GitHub's 1,000-result search ceiling.
+        if (type(count) is not int or not 0 <= count < 1000 or total not in (None, count)
+                or not isinstance(batch, list) or len(batch) != min(100, count - len(rows))):
+            raise IncompleteRunHistory("Incomplete workflow history; inspect Actions")
+        total = count
+        rows.extend(batch)
+        if len(rows) == total:
+            ids = {r.get("id") for r in rows}
+            if None not in ids and len(ids) == total:
+                return rows
+            break
+    raise IncompleteRunHistory("Incomplete workflow history; inspect Actions")
+
+
+def matching_worker(workflow, policy, *, complete=False, **inputs):
     filename = f"actions/workflows/community-{workflow}.lock.yml"
     title = "/".join([f"community-{workflow}", *(str(v) for v in inputs.values())])
-    runs = api(f"{filename}/runs?branch=main&event=workflow_dispatch&per_page=100")["workflow_runs"]
-    if not force and any(r["display_title"] == title and r["head_sha"] == os.environ["GITHUB_SHA"]
-                         and (r["status"] != "completed" or r["conclusion"] == "success") for r in runs):
-        return
-    api(f"{filename}/dispatches", "POST",
+    query = f"{filename}/runs?branch=main&event=workflow_dispatch"
+    runs = (complete_runs(f"{query}&head_sha={sha(policy)}") if complete
+            else api(f"{query}&per_page=100")["workflow_runs"])
+    return next((r for r in runs if r["display_title"] == title and r["head_sha"] == policy
+                 and (r["status"] != "completed" or r["conclusion"] == "success")), None)
+
+
+def dispatch(workflow, force=False, complete=False, **inputs):
+    if not force and matching_worker(workflow, os.environ["GITHUB_SHA"], complete=complete, **inputs):
+        return "Worker already running or successful for this revision."
+    api(f"actions/workflows/community-{workflow}.lock.yml/dispatches", "POST",
         {"ref": "main", "inputs": {k: str(v) for k, v in inputs.items()}})
+    return f"Dispatched {workflow} on main."
 
 
 def public_text(value):
@@ -119,8 +151,10 @@ def comment(n, message):
         api(f"issues/{n}/comments", "POST", {"body": body})
 
 
-def issue_revision(issue):
-    comments = [(c["id"], c["updated_at"], c["body"]) for c in pages(f"issues/{issue['number']}/comments")
+def issue_revision(issue, comments=None):
+    if comments is None:
+        comments = pages(f"issues/{issue['number']}/comments")
+    comments = [(c["id"], c["updated_at"], c["body"]) for c in comments
                 if c["user"]["type"] != "Bot"]
     state = [issue["title"], issue["body"], issue["state"], sorted(a["id"] for a in issue["assignees"]), comments]
     return hashlib.sha256(json.dumps(state, ensure_ascii=True).encode()).hexdigest()
@@ -140,9 +174,12 @@ def eligible():
     issue = api(f"issues/{number(os.environ['ITEM'])}")
     require("pull_request" not in issue and issue["state"] == "open" and not existing_work(issue)
             and issue_revision(issue) == os.environ["REVISION"], "Issue changed or work already exists")
-    ref = f"refs/heads/community-work/issue-{issue['number']}"
-    require(not any(r["ref"] == ref for r in api("git/matching-refs/" + ref.removeprefix("refs/"))),
-            "Implementation branch already exists; inspect it before retrying")
+    require(not implementation_branch_exists(issue["number"]), "Implementation branch already exists; inspect it before retrying")
+
+
+def implementation_branch_exists(n):
+    ref = f"refs/heads/community-work/issue-{number(n)}"
+    return any(r["ref"] == ref for r in api("git/matching-refs/" + ref.removeprefix("refs/")))
 
 
 def live_pr(n, head=None, base=None):
@@ -168,6 +205,15 @@ def diff_identity(pr):
     return ([c["sha"] for c in commits], patches)
 
 
+def can_retarget(pr):
+    if (pr["base"]["ref"] not in {"main", "development"} or pr["user"]["type"] != "User"
+            or not pr["head"]["repo"] or pr["head"]["repo"]["full_name"] == REPO):
+        return False
+    if pr.get("author_association") in {"NONE", "CONTRIBUTOR", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"}:
+        return True
+    return api(f"collaborators/{quote(pr['user']['login'], safe='')}/permission")["permission"] in {"none", "read", "triage"}
+
+
 def route():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     kind = os.environ["GITHUB_EVENT_NAME"]
@@ -183,41 +229,45 @@ def route():
     issue = api(f"issues/{n}")
     if issue["state"] != "open":
         return
-    if "pull_request" not in issue:
-        if kind == "issue_comment" and (event["comment"]["user"]["id"] != issue["user"]["id"]
-                                        or issue["user"]["type"] == "Bot"):
-            return
+    if kind == "issue_comment" and ("pull_request" in issue or event["comment"]["user"]["id"] != issue["user"]["id"]):
+        return
+    pr = api(f"pulls/{n}") if "pull_request" in issue else None
+    route_item(issue, pr, retarget=event.get("action") == "opened" or kind == "workflow_dispatch",
+               force=kind == "workflow_dispatch")
+
+
+def route_item(issue, pr, *, retarget, force=False, revision=None, target=None):
+    """Route observed metadata. A frozen request never silently selects a newer revision."""
+    n = number(issue["number"])
+    if pr is None:
         if issue["user"]["type"] != "Bot":
-            dispatch("triage", force=kind == "workflow_dispatch", number=n, revision=issue_revision(issue))
+            return dispatch("triage", force=force, complete=revision is not None, number=n,
+                            revision=revision or issue_revision(issue))
         return
-    if kind == "issue_comment":
-        return
-    pr = api(f"pulls/{n}")
     if pr["base"]["ref"] != BASE:
-        if pr["base"]["ref"] not in {"main", "development"} or not (
-                event.get("action") == "opened" or kind == "workflow_dispatch"):
+        if not retarget or not can_retarget(pr):
             return
-        user = pr["user"]
-        if user["type"] != "User" or pr["head"]["repo"]["full_name"] == REPO:
-            return
-        if pr.get("author_association") not in {"NONE", "CONTRIBUTOR", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR"}:
-            permission = api(f"collaborators/{user['login']}/permission")["permission"]
-            if permission not in {"none", "read", "triage"}:
-                return
         before = diff_identity(pr)
+        if target is not None:
+            latest = api(f"pulls/{n}")
+            require(latest["state"] == "open" and not latest["draft"] and latest["base"]["ref"] == pr["base"]["ref"]
+                    and latest["base"]["sha"] == pr["base"]["sha"] and latest["base"]["repo"]["full_name"] == REPO
+                    and latest["head"]["sha"] == pr["head"]["sha"] and not any(l["name"] in HOLDS for l in latest["labels"])
+                    and current_branch(BASE)["commit"]["sha"] == target, "Retarget revisions or holds changed; preview again")
         api(f"issues/{n}/labels", "POST", {"labels": ["community:checking-base"]})
         api(f"pulls/{n}", "PATCH", {"base": BASE})
         comment(n, "Community contributions integrate through `community-next`. I retargeted this PR"
                 " and will review its full diff against the new base. Its commits and author are unchanged.")
         changed = api(f"pulls/{n}")
-        if before is None or changed["head"]["sha"] != pr["head"]["sha"] or diff_identity(changed) != before:
+        if (before is None or changed["head"]["sha"] != pr["head"]["sha"] or diff_identity(changed) != before
+                or (target is not None and changed["base"]["sha"] != target)):
             comment(n, "Changing the base changed the commit range or patch, or the comparison was incomplete. "
                     "Please rebase onto `community-next`; a maintainer must verify the intended diff "
                     "and clear `community:checking-base` before integration.")
-            return
+            return "Retargeted with hold; maintainer verification required. No review dispatched."
         api(f"issues/{n}/labels/community%3Achecking-base", "DELETE")
     if not pr["draft"]:
-        pr = live_pr(n)
+        pr = live_pr(n, pr["head"]["sha"], target) if target is not None else live_pr(n)
         issue_branch = re.fullmatch(r"community-work/issue-([1-9]\d*)", pr["head"]["ref"])
         if (issue_branch and pr["head"]["repo"]["full_name"] == REPO
                 and pr["user"]["login"] == os.environ["IMPLEMENTER_LOGIN"]):
@@ -225,7 +275,8 @@ def route():
             comment(source, f"Implementation PR: https://github.com/{REPO}/pull/{n}. It goes through community review.")
             if not re.search(rf"#{source}\b", pr["body"] or ""):
                 comment(n, f"Implements issue https://github.com/{REPO}/issues/{source}.")
-        dispatch("review", force=kind == "workflow_dispatch", number=n, head=pr["head"]["sha"], base=pr["base"]["sha"])
+        return dispatch("review", force=force, complete=target is not None, number=n,
+                        head=pr["head"]["sha"], base=pr["base"]["sha"])
 
 
 def agent_result(kind):
@@ -413,17 +464,35 @@ def merge():
     print(f"Integrated PR {d['number']} into {BASE}, not released.")
 
 
-def promote():
-    writes_enabled()
+def snapshot():
     tip = sha(current_branch(BASE)["commit"]["sha"])
+    development = sha(current_branch("development")["commit"]["sha"])
     ref = f"community-promotion/{tip}"
-    existing = api(f"pulls?state=open&base=development&head=microsoft:{ref}")
+    existing = api(f"pulls?state=all&base=development&head=microsoft:{ref}")
+    compare = api(f"compare/{development}...{tip}")
+    return tip, development, existing, compare
+
+
+def snapshot_blocker(existing, compare):
     if existing:
-        print(existing[0]["html_url"])
-        return
-    compare = api(f"compare/development...{tip}")
-    require(compare["ahead_by"] > 0, "No community changes to promote")
-    require(len(compare["commits"]) == compare["ahead_by"] <= 100, "Batch too large for a complete summary")
+        return "Snapshot PR already exists (possibly closed); inspect it, do not reopen."
+    ahead = compare["ahead_by"]
+    if ahead == 0:
+        return "No community changes to promote."
+    if not 0 < ahead == len(compare["commits"]) <= 100:
+        return "Incomplete or excessive snapshot; maintainer decision required."
+    return None
+
+
+def promote(expected=None):
+    writes_enabled()
+    tip, development, existing, compare = snapshot()
+    require(expected is None or expected == (tip, development), "Snapshot or destination moved; preview again")
+    ref = f"community-promotion/{tip}"
+    if existing:
+        return f"https://github.com/{REPO}/pull/{number(existing[0]['number'])}"
+    blocker = snapshot_blocker(existing, compare)
+    require(not blocker, blocker)
     entries = []
     for commit in compare["commits"]:
         revision = sha(commit["sha"])
@@ -433,21 +502,31 @@ def promote():
                            for p in prs)
         else:
             entries.append(f"- `{revision[:12]}`: no associated community PR; verify its provenance.")
+
+    def revalidate():
+        writes_enabled()
+        require(sha(current_branch(BASE)["commit"]["sha"]) == tip
+                and sha(current_branch("development")["commit"]["sha"]) == development,
+                "Snapshot or destination moved; inspect refs before retrying")
+
     refs = api(f"git/matching-refs/heads/{ref}")
+    revalidate()
     if not refs:
         api("git/refs", "POST", {"ref": f"refs/heads/{ref}", "sha": tip})
     else:
-        require(len(refs) == 1 and refs[0]["object"]["sha"] == tip, "Promotion snapshot changed")
+        require(len(refs) == 1 and refs[0]["ref"] == f"refs/heads/{ref}" and refs[0]["object"]["sha"] == tip,
+                "Promotion snapshot changed")
+    revalidate()
     result = api("pulls", "POST", {"title": f"Review community snapshot {tip[:12]}", "head": ref,
                  "base": "development", "draft": True, "body": f"Fixed community snapshot: `{tip}`.\n\n"
                  + "\n".join(dict.fromkeys(entries)) + "\n\n"
-                 f"[Changes and associated commits](https://github.com/{REPO}/compare/development...{tip}). "
+                 f"[Changes and associated commits](https://github.com/{REPO}/compare/{development}...{tip}). "
                  "Review the included PRs, their evidence and outstanding risks before approving this batch. "
                  "This workflow cannot merge the promotion."})
-    print(result["html_url"])
+    return result["html_url"]
 
 
 if __name__ == "__main__":
     ready()
     {"route": route, "triage": triage, "eligible": eligible, "blocked": blocked, "review": review, "prepare": prepare, "merge": merge,
-     "promote": promote}[sys.argv[1]]()
+     "promote": lambda: print(promote())}[sys.argv[1]]()

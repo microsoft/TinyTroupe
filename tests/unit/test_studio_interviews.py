@@ -1,6 +1,7 @@
 """Local dispatch, privacy and exactly-once admission of participant interview turns."""
 
 import json
+from configparser import ConfigParser
 import threading
 from pathlib import Path
 from urllib.error import HTTPError
@@ -9,18 +10,40 @@ from urllib.request import Request, urlopen
 import pytest
 
 from tinytroupe_studio import interviews, kit, workspace
+from tinytroupe.model_profiles import ModelProfiles, effective_endpoint, text_binding
 from tinytroupe_studio.files import save
 from tinytroupe_studio.render import render
-from tinytroupe_studio.runner import replay
 from tinytroupe_studio.server import server
 
 pytestmark = pytest.mark.core
 
 
+def confirmed_study(root, actor_ini=""):
+    """Prepare a separate fixture run with saved route receipts, not an upgraded replay."""
+    config = ConfigParser()
+    config.read(Path(__file__).resolve().parents[2] / "tinytroupe/config.ini")
+    ini = "[Model:main]\nAPI_TYPE=openai\nMODEL=gpt-4.1-mini\n" + actor_ini
+    config.read_string(ini)
+    definitions = ModelProfiles(config).definitions
+    (root / "config.ini").write_text(ini)
+    run = workspace.start(root, {"kind": "live", "status": "running", "template": "custom", "question": "Fixture",
+                                 "model": "gpt-4.1-mini", "backend": "openai", "population": [], "turns": [],
+                                 "findings": [], "limitations": "Scripted test only.",
+                                 "interview_profiles": {"Casey": "Test participant A.", "Reese": "Test participant B."}})
+    bindings = {}
+    for name in interviews.profiles(run):
+        profile = definitions["local" if actor_ini and name == "Casey" else "main"]
+        bindings[name] = text_binding(profile, effective_endpoint(profile))
+    interviews.save_participant_bindings(root, run, bindings)
+    run["status"] = "completed"
+    workspace.publish(root, run)
+    return run
+
+
 def test_interview_branches_remain_independent_and_outside_record(tmp_path, monkeypatch):
     root = tmp_path / "study"
     kit.initialize(root, "custom", None, False)
-    run = replay(root, "persona-validation")
+    run = confirmed_study(root)
     record = workspace.record_path(root, run["id"])
     original = record.read_bytes()
     calls = []
@@ -32,9 +55,9 @@ def test_interview_branches_remain_independent_and_outside_record(tmp_path, monk
         return f"Private spoken turn {len(calls)}"
 
     monkeypatch.setattr(interviews, "_run_turn", respond)
-    payload = dict(run_id=run["id"], person="Lucas Bennett", thread_id="thread-a", key="first",
+    payload = dict(run_id=run["id"], person="Casey", thread_id="thread-a", key="first",
                    mode="fresh", allow_model_calls=True, question="Hello?", after=None,
-                   **interviews.configuration(root, run))
+                   **interviews.configuration(root, run, "Casey"))
     with pytest.raises(ValueError, match="approval"):
         interviews.send_turn(root, **{**payload, "allow_model_calls": False})
     with pytest.raises(ValueError, match="available"):
@@ -48,13 +71,12 @@ def test_interview_branches_remain_independent_and_outside_record(tmp_path, monk
     assert first == interviews.send_turn(root, **payload)
     with pytest.raises(workspace.Conflict):
         interviews.send_turn(root, **{**payload, "key": "second", "question": "Too soon?"})
-    interviews.send_turn(root, **{**payload, "thread_id": "thread-b", "person": "Evelyn Harper"})
+    interviews.send_turn(root, **{**payload, "thread_id": "thread-b", "person": "Reese"})
     second = interviews.send_turn(root, **{**payload, "key": "second", "after": "first", "question": "Why?"})
-    assert calls == [("Lucas Bennett", [], "fresh"), ("Evelyn Harper", [], "fresh"),
-                     ("Lucas Bennett", ["Hello?"], "fresh")]
+    assert calls == [("Casey", [], "fresh"), ("Reese", [], "fresh"), ("Casey", ["Hello?"], "fresh")]
     assert [m["status"] for m in second["messages"]] == ["answered", "answered"]
     ctx = workspace.context(root)
-    assert ctx["interviews"]["thread-a"] == second and ctx["interviews"]["thread-b"]["person"] == "Evelyn Harper"
+    assert ctx["interviews"]["thread-a"] == second and ctx["interviews"]["thread-b"]["person"] == "Reese"
     assert record.read_bytes() == original
     assert "Private spoken turn" not in render(ctx, interactive=False)
     erase = dict(thread_id="thread-a", run_id=run["id"], after="second")
@@ -76,17 +98,17 @@ def test_interview_branches_remain_independent_and_outside_record(tmp_path, monk
 
 def test_interviews_never_substitute_the_project_model(tmp_path, monkeypatch):
     kit.initialize(tmp_path, "custom", None, False)
-    run = replay(tmp_path, "persona-validation")
+    run = confirmed_study(tmp_path)
     project_config = tmp_path / "config.ini"
     project_config.write_text("[Model:main]\nAPI_TYPE=openai\nMODEL=different-default\n")
-    assert interviews.configuration(tmp_path, run) == {"backend": "openai", "model": "gpt-4.1-mini"}
+    assert interviews.configuration(tmp_path, run, "Casey") == {"backend": "openai", "model": "gpt-4.1-mini"}
     monkeypatch.setattr(interviews, "_run_turn", lambda *_: pytest.fail("Unexpected model call"))
-    payload = dict(run_id=run["id"], person="Lucas Bennett", mode="fresh", thread_id="a", key="one",
+    payload = dict(run_id=run["id"], person="Casey", mode="fresh", thread_id="a", key="one",
                    after=None, question="Hello?", allow_model_calls=True, backend="ollama", model="qwen2.5:1.5b")
     project_config.write_text("[Model:main]\nAPI_TYPE=ollama\nMODEL=qwen2.5:1.5b\n")
-    with pytest.raises(ValueError, match="Configure that backend"):
+    with pytest.raises(ValueError, match="another backend"):
         interviews.send_turn(tmp_path, **payload)
-    unpinned = workspace.start(tmp_path, {k: v for k, v in run.items() if k not in ("backend", "model")})
+    unpinned = workspace.start(tmp_path, {k: v for k, v in run.items() if k not in ("backend", "model", "participant_models")})
     with pytest.raises(ValueError, match="No simulation model"):
         interviews.send_turn(tmp_path, **{**payload, "run_id": unpinned["id"]})
     assert not workspace.context(tmp_path)["interviews"]
@@ -94,16 +116,13 @@ def test_interviews_never_substitute_the_project_model(tmp_path, monkeypatch):
 
 def test_each_participant_requires_consent_for_their_recorded_model(tmp_path, monkeypatch):
     kit.initialize(tmp_path, "custom", None, False)
-    run = replay(tmp_path, "persona-validation")
-    run["participant_models"] = {"Lucas Bennett": {"backend": "ollama", "model": "recorded-local",
-                                                    "profile": "local"}}
-    save(workspace.record_path(tmp_path, run["id"]), run)
+    run = confirmed_study(tmp_path, "[Model:local]\nAPI_TYPE=ollama\nMODEL=recorded-local\n")
     (tmp_path / "config.ini").write_text("[Model:local]\nAPI_TYPE=ollama\nMODEL=newer-local\n")
-    actor_model = interviews.configuration(tmp_path, run, "Lucas Bennett")
+    actor_model = interviews.configuration(tmp_path, run, "Casey")
     assert actor_model == {"backend": "ollama", "model": "recorded-local"}
     monkeypatch.setattr(interviews, "_run_turn", lambda *_: pytest.fail("Unexpected model call"))
     with pytest.raises(workspace.Conflict, match="configuration"):
-        interviews.send_turn(tmp_path, run_id=run["id"], person="Lucas Bennett", mode="fresh",
+        interviews.send_turn(tmp_path, run_id=run["id"], person="Casey", mode="fresh",
                              thread_id="chat", after=None, key="one", allow_model_calls=True,
                              question="Hello?", backend="openai", model=run["model"])
 
@@ -111,7 +130,7 @@ def test_each_participant_requires_consent_for_their_recorded_model(tmp_path, mo
 def test_interview_admission_rejects_cross_origin_and_pending_duplicates(tmp_path, monkeypatch):
     root = tmp_path / "study"
     kit.initialize(root, "custom", None, False)
-    run = replay(root, "persona-validation")
+    run = confirmed_study(root)
     entered, finish = threading.Event(), threading.Event()
     attempts = []
 
@@ -128,8 +147,8 @@ def test_interview_admission_rejects_cross_origin_and_pending_duplicates(tmp_pat
         origin = f"http://127.0.0.1:{http.server_port}"
         config = json.load(urlopen(origin + "/interview-config"))
         assert config["run_id"] == run["id"]
-        p = dict(person="Lucas Bennett", mode="fresh", after=None, key="1", thread_id="l",
-                 question="Hello", allow_model_calls=True, **config)
+        p = dict(person="Casey", mode="fresh", after=None, key="1", thread_id="l",
+                 question="Hello", allow_model_calls=True, run_id=run["id"], **config["participants"]["Casey"])
 
         def post(payload=p, host=origin):
             return json.load(urlopen(Request(origin + "/interview-turn", json.dumps(payload).encode(),

@@ -10,7 +10,7 @@ import chevron  # to parse Mustache templates
 import tiktoken
 from rich import print
 from rich.markup import escape
-from tinytroupe_events import emit_event
+from tinytroupe.events import emit_event
 
 import tinytroupe.utils as utils
 import tinytroupe.utils.llm
@@ -83,6 +83,11 @@ class TinyPerson(JsonSerializableRegistry):
     communication_display: bool = True
     # Runtime presentation configuration, deliberately not persona/simulation state.
     presentation_pipeline = None
+
+    @property
+    def model_participant(self):
+        """Identify this actor's bound model calls without retaining the actor in a client."""
+        return self.name
 
     def __init__(
         self,

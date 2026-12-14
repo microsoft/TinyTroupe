@@ -11,7 +11,7 @@ import re
 import sys
 
 from .files import digest, inside, load, save
-from .interviews import _private_folder, interview_profile, simulation_model
+from .interviews import _confirmed_binding, _private_folder, interview_profile, simulation_model
 from .workspace import record_path
 
 __all__ = ["checkpoint_people", "has_checkpoint"]
@@ -49,6 +49,7 @@ def checkpoint_people(root: Path, run: dict, people) -> None:
     """
     from tinytroupe.agent.interview import conversation_state
     from tinytroupe import config_manager
+    from tinytroupe.model_profiles import configured_parameters
 
     _private_folder(root)
     names = dict.fromkeys(run.get("interview_people", []))
@@ -64,7 +65,8 @@ def checkpoint_people(root: Path, run: dict, people) -> None:
         if run.get("kind") == "live":
             profile = config_manager.resolve_model("text", person)
             run.setdefault("participant_models", {})[name] = {
-                "profile": profile.name, "backend": profile.api_type, "model": profile.model}
+                "profile": profile.name, "backend": profile.api_type, "model": profile.model,
+                "parameters": configured_parameters(profile.settings)}
     run["interview_people"] = list(names)
 
 
@@ -73,7 +75,7 @@ def _thread_path(root, raw):
         raise _InterviewError("Invalid interview state path.")
     path = (root / raw).relative_to(root)
     relative = path.relative_to(_PRIVATE)
-    if not relative.parts or relative.parts[0] == "checkpoints" or relative.suffix != ".json":
+    if len(relative.parts) != 3 or relative.parts[0] != "threads" or relative.suffix != ".json":
         raise _InterviewError("Invalid interview state path.")
     return inside(root, path)
 
@@ -103,6 +105,10 @@ def _turn(root, request):
         raise _InterviewError("No confirmed simulation model. No interview reply was generated.") from exc
     if recorded != {k: request[k] for k in recorded}:
         raise _InterviewError("The approved backend or model changed from the simulation. No reply was generated.")
+    try:
+        binding = _confirmed_binding(root, run, name)
+    except ValueError as exc:
+        raise _InterviewError(str(exc)) from exc
     target = _thread_path(root, request["next_state"])
     if target.exists():
         raise _InterviewError("Interview turns cannot overwrite an earlier state.")
@@ -111,7 +117,10 @@ def _turn(root, request):
         previous = _thread_path(root, request["previous"])
         if previous.parent != target.parent:
             raise _InterviewError("Cannot continue a different interview thread.")
-        state = _load_state(previous, {**identity, "mode": mode})["state"]
+        prior = _load_state(previous, {**identity, "mode": mode})
+        if prior.get("destination_sha256") != binding["destination_sha256"]:
+            raise _InterviewError("This saved turn has no matching verified destination. The interview is read-only.")
+        state = prior["state"]
         persona = state["persona"]
     elif checkpoint.is_file():
         saved = _load_state(checkpoint, identity)
@@ -129,15 +138,10 @@ def _turn(root, request):
     # auxiliary models, interpretation of a study program, or implicit retries.
     from tinytroupe import config_manager
 
-    from tinytroupe_models import ModelProfile
-
     try:
-        profile = interview_profile(config_manager.profiles, run, name)
+        profile = interview_profile(config_manager.profiles, binding)
     except ValueError as exc:
-        raise _InterviewError("The configured backend does not match the simulation. No reply was generated.") from exc
-    model = recorded["model"]
-    profile = ModelProfile(profile.name, {**profile.settings, "model": model,
-                                          "cache_api_calls": False, "max_attempts": 1})
+        raise _InterviewError(str(exc)) from exc
     config_manager.update_multiple({"enable_memory_consolidation": False,
                                     "action_generator_enable_quality_checks": False})
     from tinytroupe.agent.interview import interview_turn
@@ -147,7 +151,8 @@ def _turn(root, request):
         reply, state = interview_turn(name, persona, state, request["question"], fresh=mode == "fresh")
     if not reply:
         raise _InterviewError("The participant produced no spoken reply. The turn was not saved.")
-    save(target, {"version": _VERSION, **identity, "mode": mode, "state": state})
+    save(target, {"version": _VERSION, **identity, "mode": mode,
+                  "destination_sha256": binding["destination_sha256"], "state": state})
     return {"reply": reply}
 
 

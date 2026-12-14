@@ -4,17 +4,58 @@ import configparser
 from datetime import datetime, timezone
 from importlib.util import find_spec
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
-from tinytroupe_models import ModelProfiles
+from tinytroupe.model_profiles import (ModelProfile, ModelProfiles, PUBLIC_PARAMETERS, effective_endpoint,
+                               require_local_route, text_binding)
 
-from .files import inside, load
+from .files import digest, inside, load
 from .workspace import Conflict, now, record_path, transaction
 
 TURN_TIMEOUT = 180
+
+
+def _binding_path(root, run_id, person):
+    if not isinstance(person, str) or not person:
+        raise ValueError("A participant is required.")
+    run_id = record_path(root, run_id).parent.name
+    return inside(root, f".tinytroupe/interviews/bindings/{run_id}/{digest(person.encode())}.json")
+
+
+def save_participant_bindings(root, run, bindings):
+    """Seal the live run's completed, unambiguous text routes outside its public evidence."""
+    if run.get("kind") != "live" or run.get("status") != "running":
+        raise ValueError("Interview bindings can only be recorded during the original live run.")
+    _private_folder(root)
+    for name, binding in bindings.items():
+        if binding is None:
+            continue
+        path = _binding_path(root, run["id"], name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as stream:
+            json.dump({"version": 1, "run_id": run["id"], "person": name, "binding": binding}, stream)
+        run.setdefault("participant_models", {})[name] = {
+            k: binding[k] for k in ("profile", "backend", "model", "parameters")}
+
+
+def _confirmed_binding(root, run, person):
+    try:
+        data = load(_binding_path(root, run["id"], person))
+        if (run.get("status") == "completed" and data["version"] == 1
+                and data["run_id"] == run["id"] and data["person"] == person):
+            binding = data["binding"]
+            saved = run["participant_models"][person]
+            if (all(saved[k] == binding[k] for k in ("profile", "backend", "model", "parameters"))
+                    and isinstance(binding["parameters"], dict)
+                    and re.fullmatch(r"[a-f0-9]{64}", binding["destination_sha256"])):
+                return binding
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    raise ValueError("No verified participant destination was preserved. This participant's interview is read-only.")
 
 
 def simulation_model(run, person=None):
@@ -26,22 +67,30 @@ def simulation_model(run, person=None):
     return {k: run[k] for k in ("backend", "model")}
 
 
-def interview_profile(profiles, run, person):
-    """Reuse the actor's configured connection, never an extractor's or embedding endpoint."""
-    saved = (run or {}).get("participant_models", {}).get(person, {})
-    recorded = simulation_model(run, person)
-    name = saved.get("profile")
-    profile = (profiles.definitions[name] if name in profiles.definitions
-               else profiles.resolve("text", "TinyPerson"))
-    if profile.api_type != recorded["backend"]:
-        raise ValueError(f"This simulation used {recorded['backend']} · {recorded['model']}. "
-                         "Configure that backend in the study before interviewing.")
-    return profile
+def interview_profile(profiles, binding):
+    """Revalidate the original private route, then pin it and the saved participant parameters."""
+    profile = profiles.definitions.get(binding["profile"])
+    if profile is None or profile.api_type != binding["backend"]:
+        raise ValueError("The recorded participant profile is missing or uses another backend. "
+                         "Restore that profile before interviewing.")
+    model = binding["model"]
+    endpoint = effective_endpoint(profile)
+    if (profile.api_type == "azure" and profile.model != model or
+            text_binding(profile, endpoint, model)["destination_sha256"] != binding["destination_sha256"]):
+        raise ValueError("The participant destination or deployment changed. No interview reply was generated.")
+    if profiles.local_only:
+        require_local_route(profile.api_type, endpoint, model, "text", profile.name)
+    # Carry the actor's original generation settings, including an unset parameter, not today's defaults.
+    parameters = {k: binding["parameters"].get(k) for k in PUBLIC_PARAMETERS if k in profile.settings
+                  and k not in ("timeout", "max_attempts", "cache_api_calls")}
+    return ModelProfile(profile.name, {**profile.settings, **parameters, "base_url": endpoint, "model": model,
+                                       "cache_api_calls": False, "max_attempts": 1})
 
 
 def configuration(root, run, person=None):
     """Keep local connection settings, but never use the current default as the interview model."""
     recorded = simulation_model(run, person)
+    binding = _confirmed_binding(root, run, person)
     pkg = find_spec("tinytroupe")
     if not pkg or not pkg.origin:
         raise ValueError("Install TinyTroupe with its simulation dependencies to start an interview.")
@@ -54,9 +103,10 @@ def configuration(root, run, person=None):
         if custom.exists():
             with custom.open(encoding="utf-8") as stream:
                 config.read_file(stream)
-        interview_profile(ModelProfiles(config), run, person)
-    except (KeyError, OSError, configparser.Error) as exc:
+        profiles = ModelProfiles(config)
+    except (KeyError, ValueError, OSError, configparser.Error) as exc:
         raise ValueError("Check the model profiles in the study's config.ini before interviewing.") from exc
+    interview_profile(profiles, binding)
     return recorded
 
 

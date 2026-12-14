@@ -5,7 +5,7 @@ from typing import Union
 import inspect
 
 from tinytroupe.utils import logger
-from tinytroupe_events import event_style
+from tinytroupe.events import event_style
 
 
 ################################################################################

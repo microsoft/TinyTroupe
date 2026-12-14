@@ -120,7 +120,7 @@ def test_age_lock_cannot_silently_ignore_an_unplanned_population(setup):
 def test_factory_decorated_requests_keep_the_factory_scope(monkeypatch, setup):
     """The generic @llm helper must not replace factory provenance with LLMChat."""
     from tinytroupe.clients import client
-    from tinytroupe_models import capture_model_use
+    from tinytroupe.model_profiles import capture_model_use
 
     factory = TinyPersonFactory(model_profiles={"text": "main"})
     transport = client(component=factory).transport

@@ -11,11 +11,11 @@ pytestmark = pytest.mark.core
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 CASES = [
     (
-        "AI-enabled Children Story Telling Market Research 2.ipynb",
+        "AI-enabled Children Storytelling Market Research.ipynb",
         ["Age Range", "Gender Identity", "Kids Toy Buying Frequency"],
     ),
     (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb",
+        "Bottled Gazpacho Market Research.ipynb",
         ["Age Range", "Gender Identity"],
     ),
 ]

@@ -1,13 +1,89 @@
 # Examples
 
+Each notebook here is a complete simulation: the Python procedure and its saved
+results in one file. You can read the saved output on GitHub without a model
+account. Running the cells again calls your configured model provider and can
+incur costs.
+
+## Find an example
+
+| What do you want to explore? | Notebook | Studio replay |
+|---|---|---|
+| Start with the simplest conversation | [Simple Chat](<Simple Chat.ipynb>) | |
+| Interview one person in depth | [Interview with Customer](<Interview with Customer.ipynb>) | `customer-interview` |
+| Brainstorm with a small group | [Product Brainstorming](<Product Brainstorming.ipynb>) · [with behavior correction](<Product Brainstorming with Behavior Correction.ipynb>) | `focus-group` |
+| Choose between ads | [Advertisement for TV](<Advertisement for TV.ipynb>) · [Online Advertisement for Travel](<Online Advertisement for Travel.ipynb>) | `advertising` |
+| Write an ad with a focus group | [Create Ad for Apartment](<Create Ad for Apartment.ipynb>) | `apartment-ad` |
+| Compare simulated with real survey answers | [Bottled Gazpacho](<Bottled Gazpacho Market Research.ipynb>) · [Storytelling devices](<AI-enabled Children Storytelling Market Research.ipynb>) · [Coupons](<In-Vehicle Coupon Market Research.ipynb>) · [Parmigiano Reggiano](<Parmigiano Reggiano Market Research.ipynb>) | `market-research` · `storytelling-devices` |
+| Sample a population for market research | [Travel Product Market Research](<Travel Product Market Research.ipynb>) · [Colombian e-commerce (Spanish)](<Tendencia de Compra en eCommerce Colombia.ipynb>) | |
+| Check that a persona fits its brief | [Creating and Validating Agents](<Creating and Validating Agents.ipynb>) | `persona-validation` |
+| Customize personas with reusable fragments | [Political Compass](<Political Compass with Persona Fragments.ipynb>) | |
+| Watch a group use information to decide | [Investment Firm](<Investment Firm.ipynb>) | |
+| See whether someone uses a tool or only talks about it | [Word Processor Tool Usage](<Word Processor Tool Usage.ipynb>) | |
+| Follow characters through a story | [Storytelling with Long Narratives](<Storytelling with Long Narratives.ipynb>) | |
+| Show people images | [Product, diagnosis and appreciation feedback](<Vision for Product, Diagnosis and Appreciation Feedback.ipynb>) · [DnD adventure](<DnD Adventure with Vision.ipynb>) | |
+| Generate synthetic data | [Synthetic Data Generation](<Synthetic Data Generation.ipynb>) · [with tool usage](<Synthetic Data Generation with Tools.ipynb>) | |
+
+A **Studio replay** opens the same saved run in [Studio](../docs/guides/studio.md),
+where you can trace each finding to its source turn. Ask your assistant to open
+it, or run `tinytroupe replay --example ID` in a study folder. Replays never
+re-execute the notebook.
+
+To see a study written for Studio rather than a notebook, look at the
+[shift-handoff study](studio/shift_handoff/). It records who passes on a routing
+detail, without asking anyone for a rating or a vote.
+
+## Running a notebook
+
+1. [Install TinyTroupe](../README.md#installation) in the environment you want
+   to use as the kernel. From `examples/`, run `jupyter lab "Product Brainstorming.ipynb"`
+   (or use `jupyter notebook`).
+2. Read the saved outputs first. For a new execution, review the procedure,
+   population size, model profiles and potential costs, then configure the
+   required provider access.
+3. Use a fresh kernel and run cells in order. Inspect rejected turns and
+   missing responses as well as the final output.
+
+For VS Code, select the kernel from the environment where you installed
+TinyTroupe; the editor's Python interpreter and notebook kernel can differ.
+If you are [developing the library](../CONTRIBUTING.md#working-in-the-checkout)
+with an editable installation, restart the kernel after changing the source.
+
+The ordinary Product Brainstorming notebook explicitly uses the low-effort profile:
+normally two model calls per sampled turn, excluding memory work and retries.
+Examples that explicitly set `enable_quality_checks=True`, including the
+behavior-correction variant, Gazpacho and the children's-storytelling studies,
+still run their enabled semantic checks. To enable verification for newly
+created agents, set
+`config_manager.update("action_generator_enable_quality_checks", True)` first;
+for an existing agent, set `person.action_generator.enable_quality_checks = True`.
+Distribution and factual-grounding flags are subordinate to that master switch.
+Sampled-choice consistency is included automatically when both verification
+and sampling are enabled.
+
+Examples that checkpoint simulation state now use effort-specific paths such as
+`outputs/luna/medium/`, creating the parent directory before starting the cache.
+This avoids reusing earlier higher-effort runs from `outputs/luna/`. Old caches
+are preserved, not moved or deleted. If you change a notebook's effort, also
+select a fresh matching simulation-cache path: restoring simulation state can
+bypass inference even though the lower-level API cache distinguishes effort
+settings. A seed reproduces draws for identical distributions, not newly
+generated model responses.
+
+See the [sampler guide](../docs/guides/action-sampling.md) for configuration,
+diagnostics, reproducibility and failure behavior, and the
+[consolidated study](../studies/luna-migration.md) for known limitations.
+
+## Settings and saved runs
+
 The active notebooks in this directory use the shared
 [`config.ini`](config.ini): GPT-6 Luna for generation, evaluation and analysis,
 `medium` reasoning effort, external action sampling, and optional semantic action
 verification disabled by default. Structural validation remains mandatory.
 The library and repository-root defaults also use `medium`.
 The named `main` profile handles text and, by default, vision; `embeddings`
-selects `text-embedding-3-small`. See [model profiles and the 0.9.0
-migration](../docs/guides/model-profiles.md) before reusing an older `config.ini`.
+selects `text-embedding-3-small`. See [model profiles and the migration from
+0.9.0](../docs/guides/model-profiles.md) before reusing an older `config.ini`.
 The separate `ollama/` examples retain their explicit provider-specific purpose.
 
 **Saved execution status (November 26, 2026):** all 22 maintained top-level
@@ -37,45 +113,6 @@ The setup uses `tinytroupe.config_manager.update("reasoning_effort", "low")`
 (or `"medium"`). Change that value deliberately for a different profile and
 start a fresh kernel. Startup configuration output precedes this runtime
 override, and saved outputs may reflect an earlier setting.
-
-## Running a notebook
-
-1. Install TinyTroupe in the intended environment and configure your API access.
-2. Start Jupyter from this `examples/` directory, using a fresh kernel.
-3. Review the population size, model settings and API cost before running.
-4. Run cells in order. Inspect rejected turns and missing responses as well as
-   the final notebook output.
-
-For a local checkout, install with `python -m pip install -e .` from the repository
-root in the environment selected as VS Code's notebook kernel. Editable
-installation makes source updates available without reinstalling; restart the
-kernel to load them. Python interpreter and notebook-kernel selection are
-separate in VS Code, so check the notebook's kernel picker.
-
-The ordinary Product Brainstorming notebook explicitly uses the low-effort profile:
-normally two model calls per sampled turn, excluding memory work and retries.
-Examples that explicitly set `enable_quality_checks=True`, including the
-behavior-correction variant, Gazpacho and the children's-storytelling studies,
-still run their enabled semantic checks. To enable verification for newly
-created agents, set
-`config_manager.update("action_generator_enable_quality_checks", True)` first;
-for an existing agent, set `person.action_generator.enable_quality_checks = True`.
-Distribution and factual-grounding flags are subordinate to that master switch.
-Sampled-choice consistency is included automatically when both verification
-and sampling are enabled.
-
-Examples that checkpoint simulation state now use effort-specific paths such as
-`outputs/luna/medium/`, creating the parent directory before starting the cache.
-This avoids reusing earlier higher-effort runs from `outputs/luna/`. Old caches
-are preserved, not moved or deleted. If you change a notebook's effort, also
-select a fresh matching simulation-cache path: restoring simulation state can
-bypass inference even though the lower-level API cache distinguishes effort
-settings. A seed reproduces draws for identical distributions, not newly
-generated model responses.
-
-See the [sampler guide](../docs/guides/action-sampling.md) for configuration,
-diagnostics, reproducibility and failure behavior, and the
-[consolidated study](../studies/luna-migration.md) for known limitations.
 
 ## Translated monk presentation
 
@@ -118,11 +155,12 @@ cache names so earlier populations and priors cannot be replayed.
 See the [population-sampling guide](../docs/guides/population-sampling.md) for
 distribution semantics and interpretation limits.
 
-Use **AI-enabled Children Story Telling Market Research 2** for the maintained
-storytelling study; its unnumbered predecessor remains in `archive/` for history.
-For synthetic data, use **Synthetic Data Generation 1** or
-**Synthetic Data Generation 2 (tool usage)**. The redundant unnumbered copy was
-removed because its code and Markdown duplicated version 1.
+Maintained notebooks have descriptive names without version numbers or
+parenthetical qualifiers, for example **AI-enabled Children Storytelling Market
+Research** (formerly “… Market Research 2”) and **Synthetic Data Generation with
+Tools**. Earlier versions stay in [`archive/`](archive/) under their original
+names, and the Studio recordings cite the earlier name next to the revision at
+which each notebook was saved.
 
 ## Coupon study
 
@@ -166,9 +204,10 @@ the graphical survey or an estimate of real purchases or causal price effects.
 ## Gazpacho
 
 The single active Gazpacho example is
-[Bottled Gazpacho Market Research 5 (with behavior correction)](<Bottled Gazpacho Market Research 5 (with behavior correction).ipynb>).
+[Bottled Gazpacho Market Research](<Bottled Gazpacho Market Research.ipynb>).
 It retains the reviewed population setup, explicit ordinal scale and handling
-of genuine nonresponses. Its historical title is preserved for existing links.
+of genuine nonresponses. It was previously named “Bottled Gazpacho Market
+Research 5 (with behavior correction)”.
 
 Superseded Gazpacho notebooks are in [`archive/`](archive/). When a different
 version already existed there, the additionally archived copy is under

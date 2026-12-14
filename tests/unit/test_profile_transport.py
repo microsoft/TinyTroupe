@@ -13,7 +13,7 @@ import pytest
 import requests
 
 from tinytroupe import ConfigManager, clients, config_manager, utils
-from tinytroupe_models import capture_model_use
+from tinytroupe.model_profiles import capture_model_use
 
 
 pytestmark = pytest.mark.core

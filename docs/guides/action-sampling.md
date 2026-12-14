@@ -239,7 +239,7 @@ inspect committed history and actual tool feedback separately.
 position and last selection. A seed alone is insufficient to resume a simulation.
 TinyPerson serialization also preserves the generator and pending choice; when
 saving a specification for resumption, include both memory and mental state.
-The [configuration reference](../../README.md#external-action-sampling) describes
+The [configuration reference](runtime-configuration.md#external-action-sampling) describes
 the integration with simulation checkpoints.
 
 Use a fresh simulation cache when adopting sampling. Older checkpoints without

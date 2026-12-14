@@ -13,7 +13,10 @@ import, credentials, package installation, model download or network is needed.
    inputs or archival notebooks. Keep the original configuration for rollback.
    Check which working directory supplied overrides; inspect startup cells and
    programmatic model/provider selections without executing them.
-2. Preview from the folder containing this kit (absolute script paths also work):
+2. Locate `scripts/migrate.py` **beside this loaded skill**. A host plugin
+   installs it in the plugin's own skills directory, not necessarily in the
+   current project. Use its absolute path for both commands below; a project
+   kit also has the checkout-relative path shown here. Preview without writes:
 
    ```shell
    python -I -S .agents/skills/migrate-model-config/scripts/migrate.py ../old-study/config.ini --dry-run
@@ -61,13 +64,13 @@ import, credentials, package installation, model download or network is needed.
 6. If the new library is installed, the following optional **offline** check
    reads packaged defaults and overlays the reviewed candidate. Run it with
    `config.ini` in the **new** working directory. It uses only the shared
-   parser, not `import tinytroupe` or a client:
+   parser, not the engine or a model client:
 
    ```python
    from configparser import ConfigParser
    from importlib.util import find_spec
    from pathlib import Path
-   from tinytroupe_models import ModelProfiles
+   from tinytroupe.model_profiles import ModelProfiles
 
    config = ConfigParser()
    package_ini = Path(find_spec("tinytroupe").origin).with_name("config.ini")

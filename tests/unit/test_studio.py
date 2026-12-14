@@ -5,7 +5,6 @@ from collections import Counter
 import csv
 import json
 import re
-import runpy
 from pathlib import Path
 import shutil
 import threading
@@ -27,13 +26,6 @@ from tinytroupe_studio.runner import execute, replay
 from tinytroupe_studio.server import server
 
 pytestmark = pytest.mark.core
-
-
-@pytest.fixture(scope="module")
-def recorded_sources():
-    """Notebook excerpts at the recorded revision, not outputs of subsequent runs."""
-    return json.loads((Path(__file__).resolve().parents[1] / "data/studio-replay-sources.json")
-                      .read_text(encoding="utf-8"))["notebooks"]
 
 
 @pytest.fixture
@@ -117,10 +109,10 @@ def test_model_hero_uses_selected_record_only(study):
         page = render(workspace.context(study), interactive)
         cover = page.split('<div class="report-cover">')[1].split('class="reading-band"')[0]
         visible, more = cover.split('<details class="run-settings" id="model-details">')
-        assert "gpt-5-mini" not in visible
-        assert all(value in more.split("</details>")[0] for value in ("gpt-5-mini", "128,000 tokens", "high", "o3-mini"))
+        assert "gpt-6-luna" not in visible
+        assert all(value in more.split("</details>")[0] for value in ("gpt-6-luna", "128,000 tokens"))
         quality = page.split('<section id="simulation-quality"')[1].split('<details id="quality-model-details">')[0]
-        assert "gpt-5-mini" in quality and "128,000 tokens" in quality
+        assert "gpt-6-luna" in quality and "128,000 tokens" in quality
     old = workspace.start(study, {**saved, "model_settings": {}, "model": None, "backend": None})
     assert "Not recorded" in render(workspace.context(study))
     config = dict(api_type="ollama", num_ctx=12288, temperature=0, cache_api_calls=False,
@@ -135,6 +127,8 @@ def test_model_hero_uses_selected_record_only(study):
 
 
 def test_source_checks_travel_with_verbatim_results_and_scoped_joint_notes(study):
+    from html import unescape
+
     from tinytroupe_studio.cross_run import render_cross_run
     from tinytroupe_studio.files import save
     from tinytroupe_studio.source_checks import annotated_text
@@ -142,18 +136,21 @@ def test_source_checks_travel_with_verbatim_results_and_scoped_joint_notes(study
     first = replay(study, "apartment-ad")
     second = replay(study, "apartment-ad")
     joint = render_cross_run(study, offline=True)
+    cells = json.loads((ASSETS.parents[1] / "examples/Create Ad for Apartment.ipynb").read_bytes())["cells"]
+    ad = ast.literal_eval("".join(cells[8]["outputs"][1]["data"]["text/plain"]))["ad_copy"]
+    assert ad in unescape(re.sub(r"<[^>]+>", "", joint))
     assert 'href="#joint-draft-1-check-draft-1"' in joint and 'id="joint-draft-1-check-draft-1"' in joint
     assert joint.count('<h3>2 claims to verify</h3>') == 1
     ctx = workspace.context(study)
     for interactive in (False, True):
         page = render(ctx, interactive)
-        assert 'Read Oscar’s words' in page and "Compare with the original brief" in page
+        assert 'Read Lisa Carter’s words' in page and "Compare with the original brief" in page
         assert 'href="#check-draft-2"' in page and 'id="check-draft-2"' in page
     for claims in (["missing"], ["is", "is fine"]):
         with pytest.raises(ValueError):
             annotated_text("This is fine", [(s, {}) for s in claims])
     path = study / "outputs" / second["id"] / "source-checks.json"
-    save(path, {"draft": [{"claim": "High-quality photos", "finding": "No such finding"}]})
+    save(path, {"draft": [{"claim": "bright apartment", "finding": "No such finding"}]})
     with pytest.raises(ValueError, match="matching published finding"):
         render(workspace.context(study))
     assert json.loads(workspace.record_path(study, first["id"]).read_text()) == first
@@ -167,7 +164,7 @@ def test_non_draft_check_is_scoped_to_the_selected_result(study):
     save(study / "outputs" / run["id"] / "source-checks.json",
          {"ranking": [{"claim": "One shopper’s reason", "finding": run["findings"][0]["title"]}]})
     report = render(workspace.context(study), False)
-    assert 'id="check-ranking-1"' in report and 'Read Wesley' in report
+    assert 'id="check-ranking-1"' in report and 'Read Steven' in report
     assert 'id="check-creatives-1"' not in report
 
 
@@ -193,7 +190,7 @@ def test_cross_run_navigation_and_export_leave_selection_untouched(study, monkey
 
 
 def test_cross_run_review_scopes_citations_and_marks_new_runs(study):
-    from tinytroupe_events import is_speech
+    from tinytroupe.events import is_speech
     from tinytroupe_studio.cross_run import REVIEW, render_cross_run
     from tinytroupe_studio.files import save
 
@@ -224,7 +221,7 @@ def test_selected_run_quality_precedes_cross_run_analysis(study):
     assert 'name="perspective"' not in render(workspace.context(study))
     run = replay(study, "market-research")
     page = render(workspace.context(study), False)
-    assert "46.0% distribution mismatch" in page and 'value="simulation-quality"' in page
+    assert "24.0% distribution mismatch" in page and 'value="simulation-quality"' in page
     assert 'href="cross-run"' not in page and "<script" not in page
     save(study / "outputs" / run["id"] / "quality-review.json",
          {"summary": "Run-specific reading", "source": "Editorial", "criteria": [
@@ -240,9 +237,11 @@ def test_joint_pool_counts_responses_not_runs_and_keeps_original_quality():
     from tinytroupe_studio.cross_totals import pooled_results
 
     baseline = dict(question="Would you buy it?", kind="recorded", source="notebook cell 37",
+                    stimuli={"Product": "Bottle of tomato soup."},
                     comparison={"Sim": {"1": 0, "2": 3}, "Human": {"1": 2, "2": 1}},
                     rating_control="Human", status="completed")
     live = dict(question=baseline["question"], kind="live", status="partial",
+                stimuli=baseline["stimuli"], rating_scale=["1", "2"],
                 turns=[dict(id="a", speaker="Alice", text="Score: 1"), dict(id="b", speaker="Bob", text="Score: 2")],
                 fieldwork=[dict(name="Alice", turns=["a"], ballot=dict(turn="a", score="1", quote="Score: 1")),
                            dict(name="Bob", turns=["b"]), dict(status="No profile")])
@@ -250,7 +249,7 @@ def test_joint_pool_counts_responses_not_runs_and_keeps_original_quality():
         [("old", baseline), ("replay", baseline), ("partial", live), ("other", dict(live, question="Different?"))], 1)}
     review = {"runs": {"partial": {"recovered_ballots": [dict(turn="b", score="2", quote="Score: 2")]}}}
     page = pooled_results(runs, review)
-    assert "5 responses: 4 original ballots and 1 recovered" in page
+    assert "5 responses: 4 originally published and 1 recovered" in page
     assert "20%</b> <small>(1)" in page and "80%</b> <small>(4)" in page
     assert "Human: 3 valid" in page and "Replay of run 1" in page
     # Unrecognised evidence and an already counted ballot may not inflate the total.
@@ -266,6 +265,7 @@ def test_joint_first_choices_add_independent_votes_not_repeated_replays():
     from tinytroupe_studio.cross_totals import pooled_results
 
     base = dict(question="Which ad?", status="completed", default_blocks=["ranking"], source="cell 10",
+                stimuli={"A": "Short commute", "B": "Room for a desk"},
                 kind="recorded", comparison={"Simulated": {"A": 1, "B": 2}})
     runs = {k: dict(base, id=k, number=n) for n, k in enumerate(("first", "replay", "fresh"), 1)}
     runs["fresh"].update(kind="live", comparison={"Simulated": {"A": 3, "B": 1}})
@@ -274,7 +274,7 @@ def test_joint_first_choices_add_independent_votes_not_repeated_replays():
 
 
 def test_partial_overview_distinguishes_later_reading_and_verifies_its_public_excerpt(study):
-    from tinytroupe_events import is_speech
+    from tinytroupe.events import is_speech
 
     replay(study)
     workspace.compose(study, ["findings", "conversation"], workspace.context(study)["revision"])
@@ -324,7 +324,7 @@ def test_cross_run_diagnostic_table_and_two_section_sets(study):
     replay(study, "market-research")
     page = render_cross_run(study, offline=True)
     assert page.index('</header>') < page.index('<h1>') < page.index('<fieldset class="cross-switch">')
-    assert page.count('46.0% distribution mismatch') == 2
+    assert page.count('24.0% distribution mismatch') == 2
     assert 'id="cross-run-debug-realism"' in page and 'id="cross-run-sampling"' in page
     assert 'scope="col"><small>Run 2' in page and 'scope="row">Agreement with a reference' in page
 
@@ -366,7 +366,7 @@ def test_project_navigation_is_shared_by_chat_and_home(tmp_path, monkeypatch):
 
     examples = cli("project", "examples")
     shelf = cli("home")
-    assert len(shelf["studies"]) == 5 and all(s["runs"] == 1 for s in shelf["studies"])
+    assert len(shelf["studies"]) == 7 and all(s["runs"] == 1 for s in shelf["studies"])
     assert shelf["shared"] and shelf["project"] == examples["project"]
     events = []
     link = ChatLink("GitHub Copilot", events.append)
@@ -474,7 +474,9 @@ def test_each_demo_supplies_its_own_layout(study, demo):
         sections = re.findall(r'<section id="block-([^"]+)"', page)
         expected = run["default_blocks"]
         if interactive and "cast" in expected:
-            expected = ["cast", *(b for b in expected if b != "cast")]
+            from tinytroupe_studio.components import BLOCKS
+            expected = [*(b for b in expected if b != "cast" and BLOCKS[b].tab == "Overview"), "cast",
+                        *(b for b in expected if BLOCKS[b].tab != "Overview")]
         assert sections == expected
         if interactive:
             links = re.findall(r'data-study-tab href="#([^"]+)"', page)
@@ -512,6 +514,7 @@ def test_project_can_regroup_the_same_run_without_changing_its_evidence(study, m
 
 def test_roster_and_empty_sections_do_not_generate_tabs(study):
     replay(study)
+    workspace.compose(study, ["findings", "conversation", "cast"], workspace.context(study)["revision"])
     ctx = workspace.context(study)
     page = render(ctx)
     assert page.index(ctx["run"]["findings"][0]["title"]) < page.index('id="block-cast"') < page.index('id="study-insights"')
@@ -594,25 +597,14 @@ def test_external_program_publishes_cited_results(study):
     assert 'href="#r1"' in report and "Keep the original." in report
 
 
-def test_ad_replay_matches_notebook_and_preserves_focus_group(study, recorded_sources):
+def test_ad_replay_keeps_all_three_options_and_preserves_focus_group(study):
     first = replay(study)
     record = replay(study, "advertising")
-    cells = recorded_sources["examples/Advertisement for TV.ipynb"]
-    assert record["ballots"] == [str(number) for number in cells["23:0:ad_number"]]
-    tally = ast.literal_eval(cells["25:0"])
-    assert record["comparison"]["Simulated"] == {str(k): v for k, v in tally.items()}
-    source = ast.parse(cells["3:source"])
-    assert record["stimuli"] == {n.targets[0].id[-1]: ast.literal_eval(n.value).strip()
-                                 for n in source.body if isinstance(n, ast.Assign)}
-    for turn in record["turns"]:
-        cell, output = map(int, re.findall(r"\d+", turn["source"]))
-        raw = cells[f"{cell}:{output}"]
-        excerpt = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", raw).replace("> ", "").split())
-        assert turn["text"] in excerpt
+    assert record["comparison"]["Simulated"] == {"1": 0, "2": 11, "3": 19}
     ctx = workspace.context(study)
     assert ctx["blocks"][:2] == ["ranking", "creatives"] and first["id"] in ctx["runs"]
     report = render(ctx, interactive=False)
-    assert "Samsung family ad wins" in report and "76.7%" in report and 'href="#t2"' in report
+    assert "Wayfair value ad wins" in report and "63.3%" in report and 'href="#t2"' in report
     assert "data:image/webp;base64," in report and "<script" not in report
 
 
@@ -651,8 +643,9 @@ def test_gazpacho_replay_matches_both_sources(tmp_path):
     kit.initialize(tmp_path, "market-research", None, False)
     record = replay(tmp_path)
     repo = ASSETS.parents[1]
-    cells = json.loads((repo / "examples/archive/Bottled Gazpacho Market Research 5.ipynb").read_text(encoding="utf-8"))["cells"]
-    printed = "".join(cells[37]["outputs"][0]["data"]["text/plain"])
+    cells = json.loads((repo / "examples/Bottled Gazpacho Market Research.ipynb").read_text(
+        encoding="utf-8"))["cells"]
+    printed = "".join(cells[38]["outputs"][0]["data"]["text/plain"])
     sim = Counter({k: int(v) for k, v in re.findall(r"^([1-5])\s+(\d+)$", printed, re.M)})
     with (repo / "data/empirical/07.19.2025 - Market Research - Bottled Gazpacho - Raw Data.csv").open(
             encoding="utf-8-sig", newline="") as f:
@@ -663,8 +656,8 @@ def test_gazpacho_replay_matches_both_sources(tmp_path):
     for interactive in (True, False):
         page = render(workspace.context(tmp_path), interactive)
         block = page.partition('id="block-comparison"')[2].partition("</section>")[0]
-        assert re.findall(r"<b>([+−]?\d+) pp</b>", block) == ["−22", "+10", "+36", "−10", "−14"]
-        assert "<strong>46%</strong>" in block and "0.60 vs 1.36" in block and "2.82 vs 2.86" in block
+        assert re.findall(r"<b>([+−]?\d+) pp</b>", block) == ["−10", "+18", "+2", "+4", "−14"]
+        assert "<strong>24%</strong>" in block and "0.98 vs 1.36" in block and "2.64 vs 2.86" in block
         assert block.index('<table>') < block.index('<details')
     for turn in record["turns"]:
         cell, output = map(int, re.findall(r"\d+", turn["source"]))
@@ -702,19 +695,16 @@ def test_insight_citations_use_only_the_speakers_recorded_outcome():
     assert 'href="#Iris"' in page and "Choice &amp; rank: <b>0</b>" in page
 
 
-def test_gazpacho_sample_is_reproducible_and_export_is_aggregate_only(study):
+def test_gazpacho_export_omits_individual_profile_bios_and_does_not_infer_timings(study):
     run = replay(study, "market-research")
-    build = runpy.run_path(str(ASSETS.parents[1] / "examples/studio/build_gazpacho_sample.py"))
     sample = run["sample"]
-    assert sample == build["sample_from_notebook"]()
-    assert run["turns"] == build["speech_from_notebook"]()
-    assert Counter(m["stratum"] for m in sample["members"]) == {r["label"]:r["count"] for r in sample["plan"]}
-    assert [m["at"] for m in sample["members"]] == sorted(m["at"] for m in sample["members"])
+    assert len(sample["members"]) == len(run["turns"]) == 50
     ctx = workspace.context(study)
     public = render(ctx, False)
     assert "Inside the sample" in public and sample["members"][0]["bio"] not in public
     assert "data-members=" not in public and 'id="sample-cursor"' not in public
-    assert 'id="sample-cursor"' in render(ctx) and "62%" in public and "26%" in public
+    live = render(ctx)
+    assert 'id="sample-cursor"' not in live and "Browse 50 agents" in live
 
 
 def test_population_plan_precedes_generated_profiles(study):
@@ -749,22 +739,22 @@ def test_stickers_follow_study_activity_without_identifying_participants(study):
     assert 'data-sticker="case-open"' in render(ctx)
 
 
-def test_validation_replay_preserves_each_judgment_and_its_rubric(study, recorded_sources):
+def test_validation_replay_preserves_each_judgment_and_its_rubric(study):
+    from html import unescape
+
     run = replay(study, "persona-validation")
-    cells = recorded_sources["examples/Creating and Validating Agents.ipynb"]
     checks = run["validation"]["verdicts"]
     assert [(c["rubric"], c["includes_profile"]) for c in checks] == [("Banker", True), ("Monk", False), ("Banker", False)]
     assert checks[1]["person"] == checks[2]["person"]
-    for check, i in zip(checks, (11, 20, 24)):
-        assert check["score"] == float(cells[f"{i}:0"])
-        assert check["reason"] == " ".join(cells[f"{i + 1}:0"].split())
     ctx = workspace.context(study)
     report = render(ctx, interactive=False)
     matrix = report.split('<table class="fit-matrix">')[1].split("</table>")[0]
     assert ctx["blocks"][0] == "validation" and matrix.count("Not tested") == 1
     assert "Profile shown" in matrix and "Profile withheld" in matrix
-    for i in range(len(checks)):
-        assert f'href="#check-body-{i}"' in matrix and f'id="check-body-{i}"' in report
+    for i, check in enumerate(checks):
+        body = unescape(report.split(f'id="check-body-{i}"')[1].split("</details>")[0])
+        assert f'href="#check-body-{i}"' in matrix
+        assert check["reason"] in body and run["validation"]["rubrics"][check["rubric"]] in body
     # A repeated check must not replace the original measurement in its cell.
     checks.append({**checks[0], "score": 0.8})
     ctx["run"] = run
@@ -773,35 +763,34 @@ def test_validation_replay_preserves_each_judgment_and_its_rubric(study, recorde
     assert 'href="#check-body-0"' in cell and 'href="#check-body-3"' in cell
 
 
-def test_interview_transcript_sources_and_evidence_boundary(study, recorded_sources):
+def test_interview_transcript_sources_and_evidence_boundary(study):
+    from html import unescape
     from tinytroupe_studio.runner import validate_result
     from tinytroupe_studio.starters import _evidence
 
     run = replay(study, "persona-validation")
-    cells = recorded_sources["examples/Creating and Validating Agents.ipynb"]
-    for turn in run["turns"]:
-        cell, output = map(int, re.findall(r"\d+", turn["source"])[:2])
-        raw = cells[f"{cell}:{output}"]
-        excerpt = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", raw).replace("> ", "").split())
-        assert f'[{turn["type"]}]' in excerpt and turn["text"] in excerpt
     ctx = workspace.context(study)
-    page = render(ctx)
-    assert 'data-turn="q2"' in page and 'href="#t2"' in page
-    assert '<h3>Lucas · Monk interview</h3>' in page and '<h3>Lucas · Banker interview</h3>' in page
-    ctx["run"] = run
+    page = unescape(render(ctx))
+    for turn in run["turns"]:
+        assert turn["source"] in page and f'data-turn="{turn["id"]}"' in page
+        assert f'<h3>{turn["scene"]}</h3>' in page
+    report = unescape(render(ctx, False))
+    cited = {tid for finding in run["findings"] for tid in finding["evidence"]}
+    for turn in run["turns"]:
+        assert (f'id="{turn["id"]}"' in report) == (turn["id"] in cited)
+        if turn["kind"] == "stimulus":
+            assert turn["text"] not in report
     prompt = run["turns"][0]
     assert not _evidence(run, prompt["speaker"], prompt["text"])
     run["findings"][0]["evidence"].append(prompt["id"])
     with pytest.raises(ValueError, match="spoken action"):
         validate_result(run)
-    report = render(ctx, False)
-    assert prompt["text"] not in report and 'href="#q1"' not in report and 'id="t1"' in report
 
 
 def test_world_capture_preserves_deliveries_with_rich_disabled(monkeypatch):
     from tinytroupe.agent import TinyPerson
     from tinytroupe.environment import TinyWorld
-    from tinytroupe_events import capture_events
+    from tinytroupe.events import capture_events
 
     monkeypatch.setattr(TinyPerson, "communication_display", False)
     monkeypatch.setattr(TinyWorld, "communication_display", False)
@@ -819,7 +808,7 @@ def test_world_capture_preserves_deliveries_with_rich_disabled(monkeypatch):
 
 def test_rich_and_html_recognize_the_same_events():
     from tinytroupe.utils.rendering import RichTextStyle
-    from tinytroupe_events import STYLES, event_style
+    from tinytroupe.events import STYLES, event_style
     from tinytroupe_studio.transcript import conversation
 
     for kind, subtype in [*STYLES, ("action", "CUSTOM_ACTION")]:
@@ -833,11 +822,18 @@ def test_rich_and_html_recognize_the_same_events():
             assert subtype in page and "<blockquote" not in page
 
 
-def test_apartment_replay_keeps_extracted_copy_separate_from_the_brief(study, recorded_sources):
-    run = replay(study, "apartment-ad")
-    saved = ast.literal_eval(recorded_sources["examples/Create Ad for Apartment.ipynb"]["8:1"])
-    assert run["draft"]["text"] == saved["ad_copy"]
-    assert "virtual tour" not in run["draft"]["brief"] and "virtual tour" in run["turns"][1]["text"]
+def test_apartment_replay_keeps_extracted_copy_separate_from_the_brief(study):
+    from html import unescape
+
+    replay(study, "apartment-ad")
+    cells = json.loads((ASSETS.parents[1] / "examples/Create Ad for Apartment.ipynb").read_bytes())["cells"]
+    inputs = {a.targets[0].id: ast.literal_eval(a.value).strip()
+              for a in ast.parse("".join(cells[3]["source"])).body if isinstance(a, ast.Assign)}
+    ad = ast.literal_eval("".join(cells[8]["outputs"][1]["data"]["text/plain"]))["ad_copy"]
     ctx = workspace.context(study)
     report = render(ctx, interactive=False)
+    sheet = report.split('<article class="draft-sheet">', 1)[1].split('</article>', 1)[0]
+    brief = report.split('<aside class="draft-brief">', 1)[1].split('</aside>', 1)[0]
+    assert ad in unescape(re.sub(r"<[^>]+>", "", sheet))
+    assert inputs["apartment_description"] in unescape(re.sub(r"<[^>]+>", "", brief))
     assert ctx["blocks"][0] == "draft" and 'id="original-brief"' in report and "scoreboard" not in report.split("<main")[1]

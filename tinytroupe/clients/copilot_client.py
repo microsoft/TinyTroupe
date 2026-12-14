@@ -11,6 +11,7 @@ import tempfile
 from pydantic import BaseModel
 
 from tinytroupe import config_manager, utils
+from tinytroupe.model_profiles import ModelRequestError
 from .openai_client import LLMCacheBase
 from .request_policy import model_call_slot
 
@@ -119,6 +120,8 @@ class CopilotClient(LLMCacheBase):
                      max_completion_tokens=None, top_p=None, frequency_penalty=None, presence_penalty=None,
                      stop=None, timeout=None, max_attempts=None, n=1, response_format=None,
                      enable_pydantic_model_return=False, reasoning_effort=None):
+        if config_manager.local_only:
+            raise ModelRequestError("Local-only policy refuses Copilot CLI inference.")
         if not model or model == "auto" or model.startswith("-"):
             raise ValueError("Set MODEL to an explicit Copilot model ID, not Auto.")
         # Some existing extractors explicitly pass neutral penalties or temperature.
@@ -139,7 +142,7 @@ class CopilotClient(LLMCacheBase):
                 self._stats["cached_calls"] += 1
         fresh = text is None
         if fresh:
-            with model_call_slot():
+            with model_call_slot(opaque=True):
                 text, usage = _invoke(prompt, model, reasoning_effort, timeout)
             with self._cache_lock:
                 self._stats["model_calls"] += 1

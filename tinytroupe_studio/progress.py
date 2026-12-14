@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from threading import Event, Lock, Thread
 
-from tinytroupe_events import EventBuffer
+from tinytroupe.events import EventBuffer
 from .workspace import now
 
 

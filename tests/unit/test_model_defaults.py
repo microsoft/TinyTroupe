@@ -23,7 +23,7 @@ from tinytroupe.experimentation import Proposition
 @pytest.mark.core
 @pytest.mark.parametrize(
     "relative_path",
-    [Path("tinytroupe") / "config.ini", Path("config.ini"), Path("examples") / "config.ini"],
+    [Path("tinytroupe") / "config.ini", Path("examples") / "config.ini"],
 )
 def test_shipped_model_defaults(relative_path):
     """Active configs select Luna with enough time for large reasoning requests."""
@@ -114,7 +114,7 @@ def test_malformed_routing_is_never_silently_ignored(monkeypatch, invalid, messa
     cfg.read_string(invalid)
     monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
     with pytest.raises(ValueError, match=message):
-        ConfigManager()
+        ConfigManager().load()
 
 
 @pytest.mark.core

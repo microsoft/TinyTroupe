@@ -2,6 +2,7 @@
 
 This directory contains consolidated research findings that explain adopted
 mechanisms and their limitations. It is not a store for experimental runs.
+To design and run your own study, use the [Studio guide](../docs/guides/studio.md#author-a-study).
 
 - [GPT-6 Luna migration and action sampling](luna-migration.md): adoption decision,
   main comparisons, fixes retained, known weaknesses and future work.

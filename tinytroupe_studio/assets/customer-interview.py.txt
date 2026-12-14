@@ -1,0 +1,27 @@
+"""Editable recorded-data reading: choose which interview questions to inspect together.
+
+No model calls. The questions, excerpts and full answers come from the saved
+notebook, not a new conversation. Edit ROUNDS to change the reading.
+"""
+
+import json
+from pathlib import Path
+
+
+ROUNDS = (1, 2, 3, 4)
+
+
+def study(run, publish):
+    archive = json.loads((Path(__file__).parent / "inputs/recording.json").read_text(encoding="utf-8"))
+    pairs = archive["exchanges"]
+    if not ROUNDS or len(set(ROUNDS)) != len(ROUNDS) or not all(type(n) is int and 1 <= n <= len(pairs) for n in ROUNDS):
+        raise ValueError("Select distinct recorded interview rounds, numbered 1 to 4.")
+    selected = [pairs[n - 1] for n in sorted(ROUNDS)]
+    replies = {p["turn"] for p in selected}
+    run.update(kind="recorded", study_label="Interview reanalysis", exchanges=selected,
+               default_blocks=["exchanges", "conversation"], source=archive["source"],
+               population=archive["population"], limitations=archive["limitations"],
+               description="A new reading of selected questions and answers from the archived interview; no new respondent.",
+               turns=[t for t in archive["turns"] if t["id"] in replies],
+               model_settings={"model_free": True, "source": "Offline selection from the recorded notebook"})
+    publish()

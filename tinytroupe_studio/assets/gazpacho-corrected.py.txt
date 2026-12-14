@@ -1,0 +1,59 @@
+"""Reanalyse archived purchase intent, without interviewing anyone or calling a model.
+
+Edit MINIMUM_RATING to compare a different cutoff on the original 1–5 scale.
+For example, 4 counts likely or certain buyers; 5 counts only certain buyers.
+Keep inputs/recording.json unchanged so the results retain their source identity.
+"""
+
+from collections import Counter
+import json
+from pathlib import Path
+
+
+MINIMUM_RATING = 4
+
+
+def study(run, publish):
+    """Recount named simulated ratings and compare them with the archived survey totals."""
+    if type(MINIMUM_RATING) is not int or not 1 <= MINIMUM_RATING <= 5:
+        raise ValueError("MINIMUM_RATING must be a whole number from 1 to 5.")
+    run.update(kind="recorded", study_label="Recorded-data analysis · Bottled gazpacho with behavior correction",
+               model_settings={"model_free": True, "source": "Offline reanalysis of archived evidence"})
+    publish.plan("Read archived shopper responses", "Compare purchase intent")
+    archive = json.loads((Path(__file__).parent / "inputs/recording.json").read_text(encoding="utf-8"))
+    for key in ("question", "source", "population", "sample", "stimuli", "turns", "findings", "limitations",
+                "default_blocks", "rating_reference", "rating_scale", "rating_control", "comparison_caption"):
+        run[key] = archive[key]
+    members = run["sample"]["members"]
+    publish.units(len(members), len(members))
+    publish.next_step()
+
+    scale, survey = run["rating_scale"], run["rating_control"]
+    shoppers, = (group for group in archive["comparison"] if group != survey)
+    ratings = Counter(member["outcome"] for member in members)
+    if ratings.keys() - {*scale, "N/A"} or len({m["name"] for m in members}) != len(members):
+        raise ValueError("Each archived simulated shopper must have one rating on the scale or N/A.")
+    counts = {score: ratings[score] for score in scale}
+    simulated_n = {"answered": sum(counts.values()), "asked": len(members)}
+    if counts != archive["comparison"][shoppers] or simulated_n != archive["denominators"][shoppers]:
+        raise ValueError("The archived shopper ratings do not reproduce the notebook comparison.")
+    run["comparison"] = {shoppers: counts, survey: archive["comparison"][survey]}
+    run["denominators"] = {shoppers: simulated_n, survey: archive["denominators"][survey]}
+    summaries = []
+    for group, distribution in run["comparison"].items():
+        valid = sum(distribution.values())
+        n = run["denominators"][group]
+        if valid != n["answered"] or valid > n["asked"]:
+            raise ValueError(f"{group}: archived counts do not match response coverage.")
+        selected = sum(count for score, count in distribution.items() if int(score) >= MINIMUM_RATING)
+        share = f"{selected} of {valid} valid ratings ({selected / valid:.0%})" if valid else "no valid ratings"
+        summaries.append(f"{group}: {share}; {n['asked']} asked.")
+    run["comparison_title"] = f"How many rated purchase intent {MINIMUM_RATING} or higher?"
+    run["comparison_summary"] = " ".join(summaries) + " These are the original responses, not new purchases or interviews."
+    run["procedure_steps"] = [
+        {"title": "Read the archived answers", "detail": "Use the saved public turns and the notebook’s named extracted ratings.",
+         "source": run["source"]},
+        {"title": "Apply the same cutoff to both groups", "detail": f"Count valid ratings of at least {MINIMUM_RATING} in each group separately.",
+         "source": run["rating_reference"]},
+    ]
+    publish.units(2, 2)

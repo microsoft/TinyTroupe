@@ -13,8 +13,8 @@ from tinytroupe.agent import TinyPerson
 
 pytestmark = pytest.mark.core
 ROOT = Path(__file__).resolve().parents[2]
-CHILDREN = "AI-enabled Children Story Telling Market Research 2.ipynb"
-GAZPACHO = "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+CHILDREN = "AI-enabled Children Storytelling Market Research.ipynb"
+GAZPACHO = "Bottled Gazpacho Market Research.ipynb"
 RULES = (
     "Judge the request that was actually made",
     "Separate a current reaction from an existing personal fact",

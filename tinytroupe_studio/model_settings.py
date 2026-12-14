@@ -1,5 +1,7 @@
 """Public, run-scoped model information for both the canvas and offline reports."""
 
+from tinytroupe.model_profiles import DISPATCH_FAILURES, MODEL_FAILURES, configured_parameters as configured_settings
+
 from .theme import e
 
 
@@ -14,14 +16,31 @@ PROVIDERS = {"openai": "OpenAI", "azure": "Azure OpenAI", "openrouter": "OpenRou
              "ollama": "Ollama", "copilot": "GitHub Copilot CLI"}
 
 
-def configured_settings(config):
-    """Snapshot public settings, excluding connection details and unrelated provider options."""
-    if config.get("api_type") == "copilot":
-        return {key: config.get(key) for key in ("reasoning_effort", "reasoning_model", "timeout", "cache_api_calls")
-                if config.get(key) is not None}
-    omitted = ({"reasoning_effort", "max_completion_tokens", "max_tokens"} if config.get("api_type") == "ollama"
-               else {"num_ctx"})
-    return {key: config.get(key) for key in LABELS if key not in omitted and config.get(key) is not None}
+_ACTOR_SOURCE = "Bound participant text profiles"
+
+
+def update_model_settings(run, uses):
+    """Derive a single headline only if the actors agree. Never infer settings from a model label."""
+    if uses:
+        run["model_uses"] = uses
+    meta = run.get("model_settings", {})
+    if meta and meta.get("source") != _ACTOR_SOURCE:
+        return  # Keep deliberately supplied study metadata.
+    actors = [(u["api_type"], u["model"], u["parameters"]) for u in uses if u.get("participant_text")]
+    if not actors:
+        actors = [(v["backend"], v["model"], v["parameters"]) for v in run.get("participant_models", {}).values()
+                  if "parameters" in v]
+    if actors and all(a == actors[0] for a in actors) and actors[0][:2] == (run.get("backend"), run.get("model")):
+        run["model_settings"] = {"source": _ACTOR_SOURCE, "parameters": actors[0][2]}
+    elif meta.get("source") == _ACTOR_SOURCE:
+        del run["model_settings"]
+
+
+def public_error(error):
+    """A saved exception can contain a request body or URL. Only publish known categories."""
+    categories = MODEL_FAILURES | {"ValueError", "RuntimeError", "TypeError", "TimeoutError", "ConnectionError",
+                                  "OSError", "KeyboardInterrupt", "SystemExit", "PermissionError"}
+    return error if isinstance(error, str) and error in categories else "Failure details withheld"
 
 
 def _text(value, key=""):
@@ -58,15 +77,32 @@ def model_panel(run, supplement=None, *, details_id="model-details", compact=Fal
     # Preserve room for the study title; other recorded values remain one disclosure away.
     for key in keys[:2]:
         headline.append((LABELS[key], _text(params[key], key)))
+    per_profile = any("parameters" in v for v in run.get("participant_models", {}).values()) or any(
+        "parameters" in u for u in run.get("model_uses", []))
     if not params and not none_used:
-        headline.append(("Model parameters", "Not recorded"))
+        headline.append(("Model parameters", "See individual profiles" if per_profile else "Not recorded"))
     details = [(label, _text(params[k], k)) for k, label in LABELS.items()
                if k not in keys[:2] and params.get(k) is not None]
     if meta.get("report_model"):
         details.insert(0, ("Report synthesis", meta["report_model"]))
+    configured = set()
+    for participant in run.get("participant_models", {}).values():
+        if "parameters" in participant:
+            configured.add(_profile_description(participant["profile"], participant["backend"],
+                                                participant["model"], participant["parameters"]))
+    details.extend(("Configured participant text", value) for value in sorted(configured))
     for use in run.get("model_uses", []):
-        details.append((f'{use["component"]} · {use["operation"]}',
-                        f'{use["profile"]}: {use["api_type"]} / {use["model"]}'))
+        model = ("Deployment withheld" if use["api_type"] == "azure" and use["operation"] == "embedding"
+                 else use["model"])
+        value = _profile_description(use["profile"], use["api_type"], model, use.get("parameters", {}))
+        if "dispatched" in use:
+            value += f' · {use["dispatched"]} dispatched, {use["completed"]} completed'
+            for category in sorted(DISPATCH_FAILURES):
+                if count := use.get("failures", {}).get(category):
+                    value += f" · {category}: {count}"
+        else:
+            value += " · Dispatch recorded; completion not recorded"
+        details.append((f'{use["component"]} · {use["operation"]}', value))
     for key, label in (("rounds", "Configured rounds"), ("library", "TinyTroupe version"), ("kit", "Study kit")):
         if run.get(key) is not None:
             details.append((label, run[key]))
@@ -76,7 +112,9 @@ def model_panel(run, supplement=None, *, details_id="model-details", compact=Fal
             details.append((label, _text(usage[key])))
     details.append(("Run ID", run["id"]))
     source = meta.get("source") or "Saved run record"
-    note = ("These are configured settings, not a trace of every request." if params
+    note = ("Parameters are profile settings; dispatch and completion count transport calls, not wire attempts."
+            if per_profile else
+            "These are configured settings, not a trace of every request." if params
             else "No inference settings apply to this run." if none_used
             else "No inference settings were preserved for this run.")
     if compact:
@@ -85,3 +123,9 @@ def model_panel(run, supplement=None, *, details_id="model-details", compact=Fal
     return (f'<div class="model-panel">{_facts(headline, "model-facts")}'
             f'<details id="{e(details_id)}"><summary>Technical details</summary>'
             f'{_facts(details, "model-spec")}<p>{e(source)}. {e(note)}</p></details></div>')
+
+
+def _profile_description(profile, provider, model, parameters):
+    entries = [f"{label}: {_text(parameters[key], key)}" for key, label in LABELS.items()
+               if parameters.get(key) is not None]
+    return " · ".join([f"{profile}: {provider} / {model}", *entries])

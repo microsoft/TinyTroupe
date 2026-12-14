@@ -1,4 +1,4 @@
-# TinyTroupe 0.9.0: named model profiles
+# TinyTroupe 0.10.0rc1: named model profiles and route checks
 
 **Breaking change for live programs and notebooks:** `config.ini` no longer
 accepts `[OpenAI]`, even when it named Azure, Ollama, OpenRouter or Copilot.
@@ -136,7 +136,77 @@ provider API versions belong in the relevant model profile, **not** in
 model input. Profile assignment does not imply that a provider supports
 every operation or parameter.
 
-## Check before authorizing a run
+## Preview routes before authorizing a run
+
+From the directory that will run the study:
+
+```shell
+tinytroupe preflight
+tinytroupe preflight --config candidate.ini --local-only
+```
+
+Both print JSON without importing the engine or a provider SDK, checking
+credentials, connecting to a provider, or authorizing a run. Inspect `TinyPerson`
+(generation), `ActionGenerator` (verification), `ResultsExtractor` (extraction)
+and any additional configured component. Each row identifies the operation,
+profile/model, route source, packaged versus project assignment, destination
+category, and whether it is configured, disabled, unsupported or blocked. For example, an
+omitted `EMBEDDING` can still point at the packaged cloud route even when
+`TEXT` is local. `VISION` may inherit `TEXT`. The preview describes INI
+assignments; instance overrides, model installation and server capabilities
+cannot be inferred from them. For private inspection, `--show-destinations`
+also prints hosts, ports and Azure deployments, never URL user information,
+paths or query strings. Azure embedding deployments are withheld by default.
+
+`preflight --local-only` returns exit status 1 for a blocked route. It does
+not change the runtime configuration. To enforce the restriction for Python,
+notebooks, direct embeddings and document indexing, set:
+
+```ini
+[Models.Requests]
+LOCAL_ONLY = True
+```
+
+Alternatively `tinytroupe run --allow-model-calls --local-only` tightens the
+policy for that run. It cannot weaken the INI setting. The resolver checks
+the effective operation, including component/instance overrides, and the
+transport rechecks the destination at use. Local-only currently supports only
+the built-in Ollama client: loopback HTTP(S), no environment proxy or redirects,
+and no explicitly cloud-tagged models. `localhost` connects to `127.0.0.1`
+without DNS; use `[::1]` for an IPv6-only service. A LAN server or even an OpenAI profile
+pointed at localhost is **not** authorized. This is a restriction on TinyTroupe
+model routing, not a network sandbox for arbitrary study Python, document
+readers, or the local server. Operate a trusted local-only Ollama server with
+cloud disabled and models already installed. Leave unavailable operations blank.
+
+## Bound an authorized run
+
+For example, after explicitly approving the program and its profiles:
+
+```shell
+tinytroupe run --allow-model-calls --max-model-calls 12 --max-output-tokens 24000
+```
+
+These are optional, process-wide allowances for one trusted study and its
+joined workers. Generation, verification, extraction and retries share them.
+A cache hit consumes neither. Each **uncached attempt** reserves one call and
+its full requested output limit (times the number of completions) before
+dispatch. Reservations are not refunded on a short reply, timeout or failure.
+Choose a realistic per-profile `MAX_COMPLETION_TOKENS` first: a request over
+the remaining allowance is rejected rather than silently shortened. Embeddings
+reserve a call but no generated text tokens. An output cap refuses image
+generation. Copilot CLI and custom transports cannot run under a call or
+output cap because their internal requests are unknown.
+In Python, `with tinytroupe.clients.model_limits(max_calls=12, max_output_tokens=24000):`
+applies the same policy.
+
+Exhaustion stops further attempts. Studio retains the run and its published
+turns as partial evidence; an empty stopped run is failed, never completed.
+These limits do **not** bound input tokens, provider-side work, wall time or
+money. Consult authorized provider pricing separately; an estimate is not a
+charge, and unavailable pricing is not zero.
+
+## Check an in-process binding
 
 Inspect the migration skill's parser-only check before importing TinyTroupe
 in a separate project. In an already configured engine process, inspect the
@@ -153,3 +223,14 @@ Review the provider, endpoint, model/deployment, data that will leave the
 machine, number of calls and price for **each** enabled operation. Only then
 decide whether to authorize a new run. A kit update, config conversion,
 successful resolution or recorded Studio replay is not that authorization.
+
+For a support report, share the default preflight JSON after reviewing profile
+names/model IDs, the failed operation, exception category and attempt count.
+Keep full INIs, endpoint details, HTTP/debug logs, prompts, response caches and
+participant checkpoints private. Do not share `--show-destinations` output.
+
+Importing `tinytroupe` does not print your INI. In a notebook, explicitly call
+`tinytroupe.utils.pretty_print_config()` for the default text provider, local-only
+setting and public generation parameters. This summary excludes arbitrary application
+sections, model labels, paths and endpoints. The existing logging configuration
+still applies to the host process; treat full console and file logs as private.

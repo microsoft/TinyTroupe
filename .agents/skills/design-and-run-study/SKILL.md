@@ -3,14 +3,22 @@ name: design-and-run-study
 description: Design or operate a TinyTroupe study, from research question and population through a bounded run or follow-up.
 ---
 
-Start at `tinytroupe home` to find the project's studies and shared resources.
+Start with the behavior the researcher wants to observe. For example, two
+colleagues might leave a handoff unfinished, seek clarification, use a tool,
+or do nothing. Record what occurs, including silence, refusal or an unfinished
+task. Don't require everyone to speak, vote, reach consensus or produce a
+number. A sequence of actions or a created artifact can answer the question.
+Use TinyTroupe directly in an existing Python program if that fits; a notebook,
+assistant or Studio project isn't required to use the library.
+
+In a study project, start at `tinytroupe home` to find its studies and shared resources.
 Navigate to Home or open a study in the same connected canvas using the `route`
 returned by `tinytroupe home` or `tinytroupe home --study ID`, relative to the
 bridge's original private URL. For a different project use `tinytroupe project
 switch ID` or `tinytroupe project create "Name"`; add a study with `tinytroupe
 study create "Name" --template NAME`. Work in the returned study directory.
 Read `brief.md`, `simulation.py`, and `tinytroupe context`. Agree on the
-population, sampling limitations, materials, procedure, success measures and
+population, sampling limitations, materials, procedure, useful evidence and
 possible confounds. Put source materials in `inputs/` if useful. Other
 programs and libraries may produce inputs or consume results directly.
 

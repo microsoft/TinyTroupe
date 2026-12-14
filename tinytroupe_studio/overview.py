@@ -1,6 +1,6 @@
 """Small evidence spreads for the overview of a single run or a joint reading."""
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .theme import e
 from .transcript import render_event
@@ -47,7 +47,7 @@ def finding_highlights(run, findings, *, limit, start=0):
         example = ""
         if excerpt:
             tid, text = excerpt
-            if tid not in finding["evidence"]:
+            if tid not in finding.get("evidence", []):
                 raise ValueError("An overview excerpt must cite the finding’s evidence.")
             example = voice(run, tid, text, len(items))
         detail = finding.get("overview") or (finding["detail"] if not example or len(finding["detail"]) <= 280 else "")

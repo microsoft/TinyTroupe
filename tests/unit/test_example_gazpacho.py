@@ -14,7 +14,7 @@ pytestmark = pytest.mark.core
 def score_cell():
     """Load the actual notebook's score statistics, not a copied implementation."""
     path = Path(__file__).resolve().parents[2] / "examples" / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+        "Bottled Gazpacho Market Research.ipynb"
     )
     notebook = json.loads(path.read_text(encoding="utf-8"))
     return next(
@@ -60,7 +60,7 @@ def test_validation_cell_preserves_nonresponses(responses, expected):
     from tinytroupe.validation import SimulationExperimentEmpiricalValidator
 
     path = Path(__file__).resolve().parents[2] / "examples" / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+        "Bottled Gazpacho Market Research.ipynb"
     )
     notebook = json.loads(path.read_text(encoding="utf-8"))
     cell = next(
@@ -95,7 +95,7 @@ def test_control_validation_cell_declares_ordinal_scale(monkeypatch):
 
     examples = Path(__file__).resolve().parents[2] / "examples"
     notebook = json.loads((examples / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+        "Bottled Gazpacho Market Research.ipynb"
     )).read_text(encoding="utf-8"))
     cell = next(
         "".join(cell["source"]) for cell in notebook["cells"]

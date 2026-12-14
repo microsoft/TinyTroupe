@@ -7,6 +7,7 @@ import unicodedata
 
 from . import kit
 from .files import ASSETS, inside, load, write
+from .recordings import EDITIONS, RETIRED_EXAMPLES, matches_replay, recording
 from .workspace import record_path, transaction
 
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -102,7 +103,8 @@ class Catalog:
 
     def home(self, key):
         root = self.project(key)
-        studies = []
+        title = project_info(root).get("title", root.name)
+        studies, previous = [], []
         for sid, path in self.studies(key).items():
             marker = load(inside(path, kit.MARKER))
             with transaction(path) as state:
@@ -110,14 +112,22 @@ class Catalog:
                 count = len(state["runs"])
             with inside(path, "brief.md").open(encoding="utf-8") as brief:
                 question = run.get("question") or brief.readline().lstrip("# ").strip()
-            studies.append({**self.address(key, sid), "title": marker.get("title", path.name),
-                            "question": question, "runs": count, "kind": run.get("kind"),
-                            "status": run.get("status"), "template": run.get("template", marker["template"]),
-                            "label": run.get("study_label")})
+            item = {**self.address(key, sid), "title": marker.get("title", path.name),
+                    "question": question, "runs": count, "kind": run.get("kind"),
+                    "status": run.get("status"), "template": run.get("template", marker["template"]),
+                    "label": run.get("study_label")}
+            example = marker.get("example")
+            if title == "TinyTroupe General Examples" and example in RETIRED_EXAMPLES:
+                previous.append(item)
+            else:
+                if example in EDITIONS and run.get("kind") == "recorded":
+                    item["current_example_selected"] = matches_replay(run, recording(example))
+                studies.append(item)
         shared = inside(root, "shared")
-        return {**self.address(key), "title": project_info(root).get("title", root.name),
+        return {**self.address(key), "title": title,
                 "projects": [{"id": pid, "title": project_info(p).get("title", p.name)} for pid, p in self.projects().items()],
                 "studies": sorted(studies, key=lambda s: s["title"].casefold()),
+                "previous_example_folders": previous,
                 "shared": sorted(p.name for p in shared.iterdir()
                                  if not p.is_symlink() and not p.name.startswith(".")) if shared.is_dir() else []}
 

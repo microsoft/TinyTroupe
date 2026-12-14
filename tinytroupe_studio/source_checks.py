@@ -1,6 +1,6 @@
 """Editorial checks attached to a published result, not new simulation evidence."""
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_public_action, is_speech
 
 from .theme import e
 from .transcript import render_event
@@ -43,15 +43,18 @@ def check_notes(run, block, checks):
     """A self-contained margin note works in narrow canvases and script-free joint reports."""
     if not checks:
         return ""
-    turns = {t["id"]: t for t in run["turns"] if is_speech(t)}
+    turns = {t["id"]: t for t in run["turns"]}
     notes = []
     for index, (claim, finding) in enumerate(checks, 1):
         citations = []
-        for tid in finding["evidence"]:
-            if tid not in turns:
+        for tid in [*finding.get("evidence", []), *finding.get("event_evidence", [])]:
+            t = turns.get(tid)
+            if not t:
                 continue
-            t = turns[tid]
-            citations.append(f'<details id="source-{block}-{index}-{e(tid)}"><summary>Read {e(t["speaker"])}’s words'
+            word = (is_speech(t) and tid in finding.get("evidence", []))
+            if not word and not (is_public_action(t) and tid in finding.get("event_evidence", [])):
+                continue
+            citations.append(f'<details id="source-{block}-{index}-{e(tid)}"><summary>Read {e(t["speaker"])}’s {"words" if word else "action"}'
                              f'</summary>{render_event(t, scope=f"source-{block}-{index}")}</details>')
         notes.append(f'<li id="check-{block}-{index}" tabindex="-1"><q>{e(claim)}</q>'
                      f'<p>{e(finding["detail"])}</p>{"".join(citations)}</li>')

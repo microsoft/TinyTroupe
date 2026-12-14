@@ -4,11 +4,11 @@ from collections import Counter, defaultdict
 import re
 from urllib.parse import urlsplit
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .components import BLOCKS
-from .distribution import rating_samples
-from .model_settings import model_panel
+from .distribution import pending_control, rating_samples
+from .model_settings import model_panel, public_error
 from .theme import e
 from .transcript import render_event
 
@@ -82,16 +82,18 @@ def sampling(runs, note):
             + matrix(runs, "Generated / planned profiles · ✓ on target, ◐ off target", rows) + methods)
 
 
-def source_blocks(runs, names):
+def source_blocks(runs, names, *, exclude=(), section="joint"):
     """Show identical material once with attribution; scope the original block’s local anchors."""
     sections = []
     for name in names:
         grouped = defaultdict(list)
         for r in runs.values():
-            if name in r["visible"] and BLOCKS[name].ready(r):
-                grouped[BLOCKS[name].content(name, r, False)].append(r["number"])
-        for fragment, numbers in grouped.items():
-            scope = f"joint-{name}-{numbers[0]}-"
+            if (r["id"], name) not in exclude and name in r["visible"] and BLOCKS[name].ready(r):
+                # Identical-looking results for different materials are still separate observations.
+                identity = r["id"] if name in ("comparison", "ranking") else None
+                grouped[identity, BLOCKS[name].content(name, r, False)].append(r["number"])
+        for (_, fragment), numbers in grouped.items():
+            scope = f"{section}-{name}-{numbers[0]}-"
             fragment = re.sub(r' (id="|href="#)', lambda m: m[0] + scope, fragment)
             sources = ", ".join(map(str, numbers))
             sections.append(f'<div class="cross-material"><small>Source: run{"s" if len(numbers)>1 else ""} '
@@ -102,6 +104,8 @@ def source_blocks(runs, names):
 def reference_result(run, *, compact=False):
     if not run.get("rating_control"):
         return _mark("neutral", "No control" if compact else "No rating control recorded")
+    if pending_control(run):
+        return _mark("neutral", "Comparison incomplete" if compact else "Counts for both groups were not recorded")
     sim, control, _, a, b = rating_samples(run)
     if not sum(a) or not sum(b):
         return _mark("neutral", "Insufficient ratings" if compact else f'{control} · insufficient valid ratings')
@@ -192,7 +196,7 @@ def diagnostic_sections(runs, review):
         overview += ('<details><summary>Read the notes for each run</summary>'
                      + matrix(runs, "What changed the reading", [("Diagnostic note", {rid: e(v["note"]) for rid, v in entries.items()})])
                      + '</details>')
-    originals = source_blocks(runs, ("ranking", "comparison"))
+    originals = source_blocks(runs, ("ranking", "comparison"), section="diagnostic")
     if originals:
         overview += '<details><summary>Inspect original run distributions</summary>' + originals + '</details>'
     if not realism:
@@ -203,7 +207,7 @@ def diagnostic_sections(runs, review):
     def execution(run):
         stages = [f'<div class="stage-reading">{_outcome(s["status"])}<br>{e(s.get("label", s["id"]))}</div>'
                   for s in run.get("steps", [])]
-        return ("".join(stages) or _outcome(run["status"])) + (f'<p>{e(run["error"])}</p>' if run.get("error") else "")
+        return ("".join(stages) or _outcome(run["status"])) + (f'<p>{e(public_error(run["error"]))}</p>' if run.get("error") else "")
     def fingerprint(run, key):
         if first.get(key) is None or run.get(key) is None:
             return "Not recorded"

@@ -49,6 +49,27 @@ def _moments(scores, counts):
     return mean, sd
 
 
+def choice_coverage(run, group, counts):
+    """Validate a one-choice-per-response instrument. Unknown coverage is not zero missing."""
+    if any(type(n) is not int or n < 0 for n in counts.values()):
+        raise ValueError(f"{group}: choice counts must be nonnegative integers.")
+    valid = sum(counts.values())
+    denominator = run.get("denominators", {}).get(group, {})
+    asked, answered = denominator.get("asked"), denominator.get("answered")
+    if answered is not None and (type(answered) is not int or answered != valid):
+        raise ValueError(f"{group}: answered must equal the number of valid choices.")
+    if asked is not None and (type(asked) is not int or asked < valid):
+        raise ValueError(f"{group}: asked must be an integer at least as large as the valid choice count.")
+    return valid, asked
+
+
+def pending_control(run):
+    """A stopped or live study can have an announced reference but no reference counts yet."""
+    groups = run.get("comparison", {})
+    return (run.get("status") in {"running", "partial", "interrupted", "failed"} and bool(run.get("rating_control"))
+            and (len(groups) < 2 or run["rating_control"] not in groups))
+
+
 def rating_samples(run):
     """Return aligned counts for the simulation and its explicitly named control."""
     groups, control = run["comparison"], run["rating_control"]
@@ -59,8 +80,8 @@ def rating_samples(run):
         raise ValueError("Publish a count for every rating in both groups, including observed zeroes.")
     ratings = sorted(groups[control], key=int)
     a, b = ([groups[name][k] for k in ratings] for name in (sim, control))
-    if any(type(n) is not int or n < 0 for n in a + b):
-        raise ValueError("Rating counts must be nonnegative integers.")
+    for group in (sim, control):
+        choice_coverage(run, group, groups[group])
     return sim, control, ratings, a, b
 
 
@@ -69,8 +90,16 @@ def rating_comparison(run):
     sim, control, ratings, a, b = rating_samples(run)
     scores = list(map(int, ratings))
     na, nb = sum(a), sum(b)
+    totals = []
+    for group, valid in ((sim, na), (control, nb)):
+        asked = run.get("denominators", {}).get(group, {}).get("asked")
+        totals.append(f'{e(group)}: {valid}' + (f' of {e(asked)}' if asked is not None else "") + ' valid')
+    coverage = " · ".join(totals)
+    reference = (f'<p class="dist-note">Declared reference: {e(run["rating_reference"])}</p>'
+                 if run.get("rating_reference") else "")
     if not na or not nb:
-        return "<h2>Rating distributions</h2><p>Waiting for valid ratings in both groups.</p>"
+        return (f'<h2>Rating distributions</h2><p>{coverage}. '
+                f'A distribution comparison needs valid ratings in both groups.</p>{reference}')
     gaps = [100 * (x / na - y / nb) for x, y in zip(a, b)]
     tv = sum(abs(g) for g in gaps) / 2
     rows = []
@@ -82,10 +111,6 @@ def rating_comparison(run):
                     f'<i class="{side}" style="width:{abs(gap)/2:.4f}%"></i></div></td></tr>')
     mean_a, sd_a = _moments(scores, a)
     mean_b, sd_b = _moments(scores, b)
-    totals = []
-    for group, valid in ((sim, na), (control, nb)):
-        asked = run.get("denominators", {}).get(group, {}).get("asked")
-        totals.append(f'{e(group)}: {valid}' + (f' of {e(asked)}' if asked is not None else "") + ' valid')
     def pair(x, y):
         return " vs ".join("—" if v is None else f"{v:.2f}" for v in (x, y))
     tests = run.get("comparison_test_note")
@@ -96,7 +121,7 @@ def rating_comparison(run):
             f'<h2>{e(run.get("comparison_title", "Rating distributions"))}</h2>'
             f'<p>{e(run.get("comparison_summary", ""))}</p></div>{plot}</div>'
             f'<table><caption>{e(run.get("comparison_caption", "Rating distribution"))}<small>'
-            f'{" · ".join(totals)}</small></caption><thead><tr><th scope="col">Rating</th>'
+            f'{coverage}</small></caption><thead><tr><th scope="col">Rating</th>'
             f'<th scope="col">{e(sim)}</th><th scope="col">{e(control)}</th><th scope="col">Share error</th>'
             f'</tr></thead><tbody>{"".join(rows)}</tbody></table>'
             '<p class="dist-note">Share of valid responses (count). Error = simulation minus control, in percentage '
@@ -106,4 +131,4 @@ def rating_comparison(run):
             f'<div><h3>Average rating</h3><strong>{pair(mean_a, mean_b)}</strong>'
             f'<p>Simulation vs. control, in rating points.</p></div>'
             f'<div><h3>Spread of ratings</h3><strong>{pair(sd_a, sd_b)}</strong>'
-            '<p>Sample standard deviation, in rating points. Smaller means less variation.</p></div></div>' + notes)
+            '<p>Sample standard deviation, in rating points. Smaller means less variation.</p></div></div>' + reference + notes)

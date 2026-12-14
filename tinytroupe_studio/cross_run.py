@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .blocks import excerpt_html
 from .components import reading_band, report_header, stylesheet
@@ -132,14 +132,17 @@ def _recorded_joint(runs):
 
 
 def _joint_sections(runs, review, offline):
-    pooled = pooled_results(runs, review)
+    included = set()
+    pooled = pooled_results(runs, review, included=included)
+    originals = source_blocks(runs, ("ranking", "comparison"), exclude=included)
     if review:
         runs = {rid: r for rid, r in runs.items() if rid in review["runs"]}
     overview = (f'<div class="study-takeaway"><h2>{e(review["headline"])}</h2><p>{e(review["summary"])}</p></div>' if review else
                 '<h2>The study across runs</h2><p>Read results on their original scales. Repeated records '
                 'of one source are not independent evidence.</p>')
-    results = pooled + source_blocks(runs, ("validation", "draft", "concepts") if pooled else
-                                     ("ranking", "comparison", "validation", "draft", "concepts"))
+    results = (pooled + ('<p>Run-specific results. These measures or materials have not been established '
+                         'as comparable for pooling.</p>' + originals if originals else '')
+               + source_blocks(runs, ("exchanges", "rank-comparison", "validation", "draft", "concepts")))
     overview = results + overview if pooled else overview + results
     population = sampling(runs, (review or {}).get("sampling_note"))
     materials = source_blocks(runs, ("creatives", "stimuli"))

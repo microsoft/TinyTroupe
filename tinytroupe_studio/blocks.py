@@ -1,10 +1,19 @@
 """Study content blocks. Each renders a fragment, independent of the page layout."""
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_public_action, is_speech
 
-from .distribution import rating_comparison
+from .distribution import choice_coverage, pending_control, rating_comparison
+from .overview import highlight, spread, voice
 from .source_checks import annotated_text, check_notes, checks_for
 from .theme import e, sticker
+
+
+def interview_exchanges(run, interactive):
+    """Pair published interviewer questions with excerpts of attributed spoken answers."""
+    items = [highlight(pair["question"], f'Interviewer · {pair["source"]}',
+                       voice(run, pair["turn"], pair["excerpt"], f"exchange-{i}"))
+             for i, pair in enumerate(run["exchanges"])]
+    return spread(items, title="From the interview")
 
 
 def excerpt_html(text, phrases):
@@ -29,6 +38,7 @@ def _brief_details(item, anchor, label, css=""):
 
 def findings(run, interactive):
     turns = {t["id"]: t for t in run["turns"] if is_speech(t)}
+    actions = {t["id"]: t for t in run["turns"] if is_public_action(t)}
     sample = run.get("sample", {})
     outcomes = {}
     for member in sample.get("members", []):
@@ -50,21 +60,26 @@ def findings(run, interactive):
     ideas = []
     checked_titles = {f["title"] for _, f in checks_for(run, "draft")} if run.get("draft") else set()
     for index, finding in enumerate(run["findings"], 1):
-        refs = " ".join(citation(t, show_id=True)
-                        for t in finding["evidence"] if t in turns and t not in finding.get("excerpts", {}))
+        refs = [citation(t, show_id=True)
+                for t in finding.get("evidence", []) if t in turns and t not in finding.get("excerpts", {})]
+        for tid in finding.get("event_evidence", []):
+            if tid not in actions:
+                raise ValueError("Action evidence must reference a recorded public action.")
+            action = actions[tid]
+            refs.append(f'<a href="#{e(tid)}">{e(action["speaker"])} · {e(action["type"])} · {e(tid)} ↗</a>')
         excerpts = []
         emphasis = finding.get("excerpt_emphasis", {})
         if not isinstance(emphasis, dict) or emphasis.keys() - finding.get("excerpts", {}).keys():
             raise ValueError("Excerpt emphasis must refer to this finding’s quoted excerpts.")
         for tid, text in finding.get("excerpts", {}).items():
-            if tid not in finding["evidence"] or tid not in turns or not text or text not in turns[tid]["text"]:
+            if tid not in finding.get("evidence", []) or tid not in turns or not text or text not in turns[tid]["text"]:
                 raise ValueError("Finding excerpt must occur verbatim in a cited spoken turn.")
             quote = excerpt_html(text, emphasis.get(tid, []))
             excerpts.append(f'<figure><blockquote>“{quote}”</blockquote><figcaption>{citation(tid)}</figcaption></figure>')
         voices = f'<div class="insight-voices">{"".join(excerpts)}</div>' if excerpts else ""
         probe = (f'<p class="insight-probe"><b>Question to test</b> {e(finding["next_question"])}</p>'
                  if finding.get("next_question") else "")
-        evidence = refs or ("" if voices else "No linked quotation.")
+        evidence = " ".join(refs) or ("" if voices else "No linked evidence.")
         brief = (_brief_details(run["draft"], f"finding-brief-{index}", "Compare with the original brief")
                  if finding["title"] in checked_titles else "")
         ideas.append(f'<article class="idea"><div><h3>{e(finding["title"])}</h3>'
@@ -86,7 +101,7 @@ def comparison(run, interactive):
     groups = run.get("comparison", {})
     if not groups:
         return "<h2>Comparison</h2><p>No comparable responses yet.</p>"
-    if "rating_control" in run:
+    if "rating_control" in run and not pending_control(run):
         return rating_comparison(run)
     options = dict.fromkeys(option for group in groups.values() for option in group)
     def cell(group, choice, index):
@@ -100,9 +115,17 @@ def comparison(run, interactive):
 
     rows = "".join(f"<tr><th>{e(k)}</th>" + "".join(cell(group, k, i) for i, group in enumerate(groups.values()))
                    + "</tr>" for k in options)
-    ns = " · ".join(f"{e(group)}: {e(n['answered'])} of {e(n['asked'])} answered"
-                    for group, n in run.get("denominators", {}).items())
+    coverage = []
+    for group, n in run.get("denominators", {}).items():
+        if (run.get("rating_scale") or run.get("rating_control")) and group in groups:
+            choice_coverage(run, group, groups[group])
+        known = n.get("answered") is not None and n.get("asked") is not None
+        coverage.append(f"{e(group)}: " + (f"{e(n['answered'])} of {e(n['asked'])} answered" if known else
+                                           "response coverage unknown"))
+    ns = " · ".join(coverage)
     summary = f'<p>{e(run["comparison_summary"])}</p>' if run.get("comparison_summary") else ""
+    if pending_control(run):
+        summary += '<p>Comparison incomplete: counts for both groups were not recorded.</p>'
     table = (f'<table class="survey-chart">'
             f'<caption>{e(run.get("comparison_caption", "Number of responses per choice"))}</caption><tr><th>Choice</th>' +
             "".join(f"<th>{e(k)}</th>" for k in groups) + f"</tr>{rows}</table><p>{ns}</p>")

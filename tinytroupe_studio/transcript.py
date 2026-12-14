@@ -3,7 +3,7 @@
 from html import escape
 from itertools import groupby
 
-from tinytroupe_events import is_speech, turn_style
+from tinytroupe.events import is_speech, turn_style
 
 
 def render_event(turn, *, interactive=False, scope=""):
@@ -48,11 +48,11 @@ def conversation(run, interactive):
     turns = run["turns"]
     heading = "<h2>Conversation</h2>"
     if not turns:
-        return heading + ("<p>No simulation events recorded yet.</p>" if interactive else "<p>No cited speech.</p>")
+        return heading + ("<p>No simulation events recorded yet.</p>" if interactive else "<p>No cited events.</p>")
     speech = sum(map(is_speech, turns))
     subtitle = "Selected notebook excerpts" if run.get("kind") == "recorded" else "Simulation transcript"
     if not interactive:
-        subtitle = "Cited speech"
+        subtitle = "Cited speech" if speech == len(turns) else "Cited events"
     count = f'{len(turns)} {"event" if len(turns) == 1 else "events"}'
     toolbar = ""
     if interactive and 0 < speech < len(turns):

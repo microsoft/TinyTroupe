@@ -4,13 +4,14 @@ from dataclasses import dataclass
 import json
 from typing import Callable
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_public_action, is_speech
 
 from . import blocks
 from .charts import ad_results
 from .execution_view import execution_view, participant_inspector
 from .files import ASSETS
 from .population import population, sample_inspector
+from .rankings import rank_comparison
 from .source_checks import checks_for, check_notes
 from .theme import artwork, e
 from .transcript import conversation, render_event
@@ -40,10 +41,12 @@ class Block:
 BLOCKS = {
     "findings": Block("Insights", blocks.findings, "findings", "Insights"),
     "conversation": Block("Conversation", conversation, "turns", "Insights"),
+    "exchanges": Block("Interview exchanges", blocks.interview_exchanges, "exchanges", "Overview"),
     "cast": Block("Cast", blocks.cast, "population", "Overview"),
     "population": Block("Population", population, "sample", "Sampling"),
     "comparison": Block("Results", blocks.comparison, "comparison", "Overview"),
     "ranking": Block("Vote ranking", ad_results, "comparison.Simulated", "Overview"),
+    "rank-comparison": Block("Rank comparisons", rank_comparison, "rank_comparison", "Overview"),
     "stimuli": Block("Materials", blocks.stimuli, "stimuli", "Materials"),
     "creatives": Block("Creative lineup", blocks.creative_lineup, "stimuli", "Materials"),
     "validation": Block("Persona checks", blocks.validation, "validation.verdicts", "Overview"),
@@ -98,12 +101,15 @@ def interview_dock(ctx):
 
 
 class StudyComponents:
-    """Build a layout from one run. Read-only reports expose cited speech, not the full transcript."""
+    """Build a layout from one run. Read-only reports expose cited evidence, not the full transcript."""
 
     def __init__(self, run, *, interactive=False):
         self._interactive = interactive
-        refs = {t for f in run["findings"] for t in f["evidence"]}
-        self._cited = [t for t in run["turns"] if t["id"] in refs and is_speech(t)]
+        speech = {t for f in run["findings"] for t in f.get("evidence", [])}
+        speech.update(pair["turn"] for pair in run.get("exchanges", []))
+        actions = {t for f in run["findings"] for t in f.get("event_evidence", [])}
+        self._cited = [t for t in run["turns"] if (t["id"] in speech and is_speech(t))
+                       or (t["id"] in actions and is_public_action(t))]
         self._run = run if interactive else {**run, "turns": self._cited}
 
     def block(self, name):

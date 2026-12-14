@@ -1,11 +1,13 @@
 """Pool comparable published observations, not rendered charts or run averages."""
 
 from collections import Counter, defaultdict
+import json
+import re
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .charts import ad_results
-from .distribution import rating_comparison
+from .distribution import choice_coverage, pending_control, rating_comparison, rating_samples
 from .theme import e
 
 
@@ -16,6 +18,7 @@ def _ballots(run, recovered, scale):
     if len(additions) != len(recovered):
         raise ValueError("Duplicate recovered ballot citation.")
     original, extra = Counter(), Counter()
+    cited = set()
     for slot in run.get("fieldwork", []):
         ballot = slot.get("ballot")
         reviews = [additions.pop(t) for t in slot.get("turns", []) if t in additions]
@@ -23,110 +26,147 @@ def _ballots(run, recovered, scale):
             raise ValueError("A slot cannot contribute two ratings to the aggregate.")
         for b in ([ballot] if ballot else reviews):
             turn = speech.get(b["turn"])
+            if b["turn"] in cited:
+                raise ValueError("A ballot turn cannot count for more than one interview slot.")
             if (not turn or b["turn"] not in slot.get("turns", []) or turn["speaker"] != slot.get("name")
                     or not b.get("quote") or b["quote"] not in turn["text"] or b["score"] not in scale):
                 raise ValueError("A pooled ballot must cite its own speaker, public turn, exact quote and scale.")
             (original if ballot else extra)[b["score"]] += 1
+            cited.add(b["turn"])
     if additions:
         raise ValueError("A recovered ballot must belong to a recorded interview slot.")
     return original, extra
 
 
-def pooled_results(runs, review=None):
-    """Render separate pools per question, response scale and set of alternatives."""
+def _replay_source(run):
+    """A second Git revision containing the same notebook blob is not a second observation."""
+    source = run.get("source") if run.get("kind") == "recorded" else None
+    return re.sub(r"(\bGit blob [0-9a-f]{40,64}) at revision [0-9a-f]{40,64}\b", r"\1", source) if source else None
+
+
+def _materials(run, keys=()):
+    stimuli = run.get("stimuli")
+    if stimuli and all(stimuli.values()) and all(k in stimuli for k in keys):
+        return "materials", json.dumps(stimuli, sort_keys=True)
+    if source := _replay_source(run):
+        return "recording", source
+    return "unidentified", run["id"]
+
+
+def _choice_groups(runs):
+    """Only records declaring the same question, measure and conditions may share a pool."""
     groups = defaultdict(list)
-    for run in runs.values():
-        if run.get("status") != "running":
-            groups[run["question"]].append(run)
-    parts = []
-    for question, records in groups.items():
-        scales = set()
-        for r in records:
-            comp = r.get("comparison", {})
-            control = r.get("rating_control")
-            if control in comp and len(comp) == 2:
-                sim = next(k for k in comp if k != control)
-                if comp[sim].keys() == comp[control].keys():
-                    scales.add((sim, control, tuple(sorted(comp[sim], key=int))))
-        for sim, control, scale in sorted(scales):
-            total, references, notes, seen = Counter(), set(), [], {}
-            recovered_count = 0
-            for r in records:
-                comp = r.get("comparison", {})
-                if comp and (set(comp) != {sim, control} or set(comp[sim]) != set(scale)
-                             or set(comp[control]) != set(scale) or r.get("rating_control", control) != control):
-                    continue
-                if not comp and len(scales) != 1:
-                    continue  # Without a declared scale this record cannot identify its pool.
-                added = (review or {}).get("runs", {}).get(r["id"], {}).get("recovered_ballots", [])
-                original, extra = _ballots(r, added, scale)
-                if comp:
-                    if any(type(n) is not int or n < 0 for counts in comp.values() for n in counts.values()):
-                        raise ValueError("Pooled counts must be nonnegative integers.")
-                    if original and original != Counter(comp[sim]):
-                        raise ValueError("Published counts and recorded ballots disagree.")
-                    original = Counter(comp[sim])
-                    references.add(tuple(comp[control][k] for k in scale))
-                label = f'Run {r["number"]}'
-                source = r.get("source") if r.get("kind") == "recorded" else None
-                if source and source in seen:
-                    number, counts = seen[source]
-                    if counts != original:
-                        raise ValueError("Replays of one source disagree on the published counts.")
-                    note = f"Replay of run {number}; not counted again."
-                else:
-                    if source:
-                        seen[source] = r["number"], original
-                    total.update(original)
-                    total.update(extra)
-                    recovered_count += sum(extra.values())
-                    note = f"{sum(original.values())} original" + (f" + {sum(extra.values())} recovered" if extra else "")
-                notes.append(f'<li><b>{label}</b> · {e(note)}</li>')
-            if not sum(total.values()):
-                continue
-            name = "Pooled simulated responses"
-            counts = {k: total[k] for k in scale}
-            n = sum(counts.values())
-            lead = (f'{n} responses: {n - recovered_count} original ballots'
-                    + (f' and {recovered_count} recovered from cited public answers' if recovered_count else '')
-                    + '. Each response has equal weight. Replays add no new responses.')
-            if len(references) == 1 and sum(next(iter(references))):
-                ref = dict(zip(scale, next(iter(references))))
-                chart = rating_comparison(dict(comparison={name: counts, control: ref}, rating_control=control,
-                    comparison_title="Pooled rating distribution", comparison_summary=lead,
-                    comparison_caption=question + " · Reference distribution shown once."))
-                chart = chart.replace(' id="full-distribution"', '')
+    for r in runs.values():
+        if r.get("status") == "running":
+            continue
+        comp, control = r.get("comparison", {}), r.get("rating_control")
+        instrument = (r["question"], r.get("choice_question"))
+        if (control and not pending_control(r)) or (r.get("rating_scale") and (comp or r.get("fieldwork"))):
+            if control and not pending_control(r):
+                sim, _, scale, _, _ = rating_samples(r)
             else:
-                rows = "".join(f'<tr><th scope="row">{e(k)}</th><td>{v} ({100*v/n:.1f}%)</td></tr>'
-                               for k, v in counts.items())
-                chart = (f'<h2>Pooled rating distribution</h2><p>{e(question)}</p><p>{e(lead)}</p>'
-                         f'<table><caption>No common reference distribution</caption><thead><tr><th>Rating</th>'
-                         f'<th>{name}</th></tr></thead><tbody>{rows}</tbody></table>')
-            parts.append('<div class="cross-material pooled-results">' + chart +
-                         '<details><summary>How the runs contributed</summary><ul>' + "".join(notes) +
-                         '</ul></details></div>')
-        alternatives = defaultdict(list)
-        for r in records:
-            votes = r.get("comparison", {}).get("Simulated")
-            if votes and "ranking" in r.get("default_blocks", r.get("visible", ())):
-                labels = r.get("choice_labels", {})
-                key = tuple(sorted((k, labels.get(k, f"Ad {k}")) for k in votes))
-                alternatives[key].append(r)
-        for choices, records_with_votes in alternatives.items():
-            votes, seen = Counter(), {}
-            for r in records_with_votes:
-                counts = r["comparison"]["Simulated"]
-                if any(type(v) is not int or v < 0 for v in counts.values()):
-                    raise ValueError("Pooled first choices must be nonnegative integers.")
-                source = r.get("source") if r.get("kind") == "recorded" else None
-                if source and source in seen:
-                    if seen[source] != counts:
-                        raise ValueError("Replays of one source disagree on first choices.")
-                    continue
+                sim, scale = "Simulated", r["rating_scale"]
+                if comp and set(comp.get(sim, {})) != set(scale):
+                    raise ValueError("Published ratings do not match the declared rating scale.")
+            groups["comparison", instrument, _materials(r), tuple(scale)].append((r, sim, None))
+        votes = comp.get("Simulated")
+        if votes and not (control or r.get("rating_scale")) and "ranking" in r.get("visible", r.get("default_blocks", ())):
+            measure = r.get("first_choice_measure")
+            if measure is not None:
+                if not isinstance(measure, dict):
+                    raise ValueError("A first-choice measure must name the measure and its categories.")
+                label, mapping = measure.get("label"), measure.get("categories")
+                if (not isinstance(label, str) or not label.strip() or not isinstance(mapping, dict) or set(mapping) != set(votes)
+                        or any(not isinstance(v, str) or not v.strip() for v in mapping.values())):
+                    raise ValueError("A first-choice measure must name the measure and map every option to a category.")
+                condition = "measure", label
+                labels = {v: v for v in mapping.values()}
+            else:
+                condition, mapping = _materials(r, votes), None
+                labels = {k: r.get("choice_labels", {}).get(k, f"Ad {k}") for k in votes}
+            groups["ranking", instrument, condition, tuple(sorted(labels.items()))].append((r, "Simulated", mapping))
+    return groups
+
+
+def pooled_results(runs, review=None, *, included=None):
+    """Render supported pools and leave unmatched measurements on their original run cards."""
+    parts = []
+    for (block, (question, _), condition, scale), records in _choice_groups(runs).items():
+        if len(records) < 2:
+            continue
+        total, seen, references, notes = Counter(), {}, set(), []
+        asked, unknown, recovered_count, partial = 0, False, 0, False
+        for r, group, mapping in records:
+            comp = r.get("comparison", {})
+            published = comp.get(group)
+            keys = tuple(published) if published is not None else scale
+            added = (review or {}).get("runs", {}).get(r["id"], {}).get("recovered_ballots", [])
+            original, extra = _ballots(r, added, keys)
+            if published is not None:
+                if (original or extra) and original != Counter(published):
+                    raise ValueError("Published counts and recorded ballots disagree.")
+                original = Counter(published)
+            valid, denominator = choice_coverage(r, group, original)
+            recovered = sum(extra.values())
+            if denominator is not None and valid + recovered > denominator:
+                raise ValueError("Recovered choices would exceed the number asked.")
+            if (control := r.get("rating_control")) and not pending_control(r):
+                identity = (r.get("rating_reference") or _replay_source(r) or r.get("source") or r["id"],
+                            r.get("inputs_sha256", {}).get("inputs/survey.csv"))
+                _, reference_asked = choice_coverage(r, control, comp[control])
+                references.add((control, identity, tuple(comp[control][k] for k in scale), reference_asked))
+            source = _replay_source(r)
+            observation = original, denominator, extra, mapping
+            if source and source in seen:
+                number, previous = seen[source]
+                if previous != observation:
+                    raise ValueError("Replays of one source disagree on the measurement, counts or coverage.")
+                note = f"Replay of run {number}; not counted again."
+            else:
                 if source:
-                    seen[source] = counts
-                votes.update(counts)
-            chart = ad_results(dict(comparison={"Simulated": votes}, choice_labels=dict(choices), status="completed"))
-            parts.append(f'<div class="cross-material pooled-results"><h2>Pooled first choices</h2>'
-                         f'<p>{e(question)} · Each recorded vote counts once.</p>{chart}</div>')
+                    seen[source] = r["number"], observation
+                for counts in (original, extra):
+                    for k, n in counts.items():
+                        total[mapping[k] if mapping else k] += n
+                recovered_count += recovered
+                partial |= r["status"] != "completed"
+                unknown |= denominator is None
+                asked += denominator or 0
+                note = (f"{r['status']}; {valid} originally published"
+                        + (f" + {recovered} recovered" if recovered else "")
+                        + (f"; {denominator} asked, {denominator-valid-recovered} missing." if denominator is not None
+                           else "; asked and missing unknown."))
+            notes.append(f'<li><b>Run {r["number"]}</b> · {e(note)}</li>')
+        n = sum(total.values())
+        coverage = ("Total asked and missing unknown." if unknown else f"{asked} asked · {n} valid · {asked-n} missing.")
+        note = (f'{n} responses: {n-recovered_count} originally published'
+                + (f' and {recovered_count} recovered from cited public answers' if recovered_count else '')
+                + '. Each response has equal weight. Replays add no new responses.'
+                + (' Includes incomplete runs.' if partial else ''))
+        if block == "ranking":
+            labels = dict(scale)
+            chart = ad_results(dict(comparison={"Simulated": {k: total[k] for k in labels}},
+                                    denominators={"Simulated": {"asked": None if unknown else asked}},
+                                    choice_labels=labels, status="partial" if partial else "completed"))
+            level = f" · {condition[1]}" if condition[0] == "measure" else ""
+            chart = f'<h2>Pooled first choices{e(level)}</h2><p>{e(question)} · {e(note)}</p>{chart}'
+        else:
+            name, counts = "Pooled simulated responses", {k: total[k] for k in scale}
+            lead = f"{note} {coverage}"
+            if n and len(references) == 1 and sum(next(iter(references))[2]):
+                control, _, ref, ref_asked = next(iter(references))
+                chart = rating_comparison(dict(comparison={name: counts, control: dict(zip(scale, ref))},
+                    denominators={name: {"asked": None if unknown else asked}, control: {"asked": ref_asked}},
+                    rating_control=control, comparison_title="Pooled rating distribution", comparison_summary=lead,
+                    comparison_caption=question + " · Reference distribution shown once.")).replace(' id="full-distribution"', '')
+            else:
+                rows = "".join(f'<tr><th scope="row">{e(k)}</th><td>{v}'
+                               + (f' ({100*v/n:.1f}%)' if n else '') + '</td></tr>' for k, v in counts.items())
+                chart = (f'<h2>Pooled rating distribution</h2><p>{e(question)}</p><p>{e(lead)}</p>'
+                         f'<table><caption>No comparable shares against a common reference</caption><thead><tr><th>Rating</th>'
+                         f'<th>{name}</th></tr></thead><tbody>{rows}</tbody></table>')
+        if included is not None:
+            included.update((r["id"], block) for r, _, _ in records)
+        parts.append('<div class="cross-material pooled-results">' + chart +
+                     '<details><summary>How the runs contributed</summary><ul>' + "".join(notes) + '</ul></details></div>')
     return "".join(parts)

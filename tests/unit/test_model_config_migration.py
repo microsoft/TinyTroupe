@@ -11,7 +11,7 @@ import venv
 
 import pytest
 
-from tinytroupe_models import ModelProfiles
+from tinytroupe.model_profiles import ModelProfiles
 
 
 pytestmark = pytest.mark.core
@@ -135,9 +135,8 @@ def test_wheel_installs_portable_offline_kit_and_upgrades_existing_project(tmp_p
     # Build a clean source tree: no editable install, build/ leftovers, network or engine deps.
     source = tmp_path / "source"
     source.mkdir()
-    for name in ("pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "tinytroupe_events.py",
-                 "tinytroupe_models.py", "tinytroupe", "tinytroupe_studio", ".agents/skills",
-                 ".github/extensions/tinytroupe-studio"):
+    for name in ("pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "tinytroupe", "tinytroupe_studio",
+                 ".agents/skills", ".github/extensions/tinytroupe-studio"):
         if (ROOT / name).is_dir():
             shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns("__pycache__"))
         else:
@@ -182,7 +181,29 @@ def test_wheel_installs_portable_offline_kit_and_upgrades_existing_project(tmp_p
     run(python, "-I", "-S", project / SCRIPT, legacy, "--output", candidate, cwd=project)
     assert legacy.read_bytes() == original
     run(python, "-Ic",
-        "import sys; from configparser import ConfigParser; from tinytroupe_models import ModelProfiles; "
+        "import sys; from configparser import ConfigParser; from tinytroupe.model_profiles import ModelProfiles; "
         "c=ConfigParser(); c.read(sys.argv[1]); p=ModelProfiles(c); "
         "assert p.resolve('vision').api_type == 'copilot' and not c['Models']['EMBEDDING']; "
-        "assert 'tinytroupe' not in sys.modules", candidate)
+        "assert 'tinytroupe.utils' not in sys.modules", candidate)
+
+    # The same wheel carries notebook recordings, components and editable procedures,
+    # even with no checkout, notebook kernel or provider dependencies available.
+    run(*cli, "project", "examples")
+    shelf = json.loads(run(*cli, "home"))
+    featured = {"focus-group", "customer-interview", "advertising", "market-research", "storytelling-devices"}
+    exported = set()
+    for item in shelf["studies"]:
+        directory = Path(item["directory"])
+        key = json.loads((directory / ".tinytroupe/kit.json").read_bytes())["example"]
+        if key in featured:
+            assert item["runs"] == 1
+            report = Path(json.loads(run(*cli, "export", cwd=directory))["report"]).read_text(encoding="utf-8")
+            assert "Recorded excerpt" in report and "<script" not in report
+            # A wheel with no inference dependencies can still execute these
+            # five trusted, model-free study programs against their own inputs.
+            rid = json.loads(run(*cli, "run", "--allow-model-calls", cwd=directory))["run"]
+            reading = json.loads((directory / "outputs" / rid / "run.json").read_bytes())
+            assert reading["model_settings"]["model_free"] and reading["kind"] == "recorded"
+            assert reading["status"] == "completed" and not reading.get("model_uses")
+            exported.add(key)
+    assert exported == featured

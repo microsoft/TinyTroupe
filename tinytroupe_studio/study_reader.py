@@ -1,6 +1,7 @@
 """Compose a study's reading views from its selected report blocks."""
 
 from .components import BLOCKS
+from .model_settings import public_error
 from .overview import finding_highlights, highlight, spread, voice
 from .theme import e
 
@@ -31,7 +32,7 @@ def study_reader(ctx, components, interactive):
     run, blocks = ctx["run"], ctx["blocks"]
     ready = {b for b in blocks if BLOCKS[b].ready(run)}
     limits = f'<aside class="limits"><b>Reading this study</b> {e(run["limitations"])}</aside>'
-    alert = (f'<p role="alert">Run interrupted: {e(run["error"])}. Inspect the saved results before retrying.</p>'
+    alert = (f'<p role="alert">Run interrupted: {e(public_error(run["error"]))}. Inspect the saved results before retrying.</p>'
              if run.get("error") else "")
     sources = components.sources() if "findings" in ready and "conversation" not in ready else ""
     rows = [[b for b in row if b in ready] for row in ctx["rows"]]

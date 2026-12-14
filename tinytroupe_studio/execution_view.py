@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from hashlib import sha256
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .theme import e
 from .transcript import render_event

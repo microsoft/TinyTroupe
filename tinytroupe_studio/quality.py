@@ -1,10 +1,11 @@
 """Interpret one run's evidence without inferring quality from model identity."""
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_public_action, is_speech
 
 from .cross_sections import reference_result
+from .distribution import choice_coverage
 from .theme import e
-from .model_settings import model_panel
+from .model_settings import model_panel, public_error
 from .transcript import render_event
 
 
@@ -40,17 +41,30 @@ def single_quality(run, review=None, model_supplement=None):
     findings = run.get("findings", [])
     if run.get("rating_control"):
         checks.append(("Agreement with the control", reference_result(run)))
+    elif run.get("rank_comparison"):
+        checks.append(("Rank comparison", "First-place or shortlist shares measure placement; Borda points use the whole "
+                       "order. Read each group against its own denominator in the rank comparison. Agreement on one "
+                       "measure does not establish agreement on the other."))
     else:
         checks.append(("Agreement with a reference", "No matched rating control recorded. "
                        "A plausible answer is not a measured match to real behavior."))
     for name, n in (run.get("denominators") or {}).items():
+        single_choice = (run.get("choice_question") or run.get("rating_control")
+                         or (name == "Simulated" and "ranking" in run.get("default_blocks", [])))
+        if single_choice and name in run.get("comparison", {}):
+            choice_coverage(run, name, run["comparison"][name])
         if n.get("asked") is not None and n.get("answered") is not None:
             checks.append((f"Response coverage · {name}", f'<b>{e(n["answered"])} of {e(n["asked"])} answered.</b> '
                            'Coverage does not establish that the response was in role or accurate.'))
+        elif single_choice and n.get("answered") is not None:
+            checks.append((f"Response coverage · {name}", f'{e(n["answered"])} valid; total asked and missing unknown.'))
     if spoken or findings:
         linked = sum(any(t in spoken for t in f.get("evidence", [])) for f in findings)
+        actions = {t["id"] for t in run["turns"] if is_public_action(t)}
+        linked_actions = sum(any(t in actions for t in f.get("event_evidence", [])) for f in findings)
         checks.append(("Traceability", f'{len(spoken)} public spoken turns from {len({t["speaker"] for t in spoken.values()})} '
                        f'speakers. {linked} of {len(findings)} published findings link to public speech. '
+                       + (f'{linked_actions} link to recorded public actions. ' if linked_actions else '') +
                        'A citation lets you inspect an interpretation; it does not confirm it.'))
     sample = run.get("sample") or {}
     if sample.get("target") is not None:
@@ -60,7 +74,7 @@ def single_quality(run, review=None, model_supplement=None):
     state = "Recorded excerpt" if run.get("kind") == "recorded" else "Simulation"
     checks.append(("Execution", f'{state} · <b>{e(run["status"])}</b>. '
                    + (f'Interrupted stage: {e(", ".join(stopped))}. ' if stopped else "")
-                   + (f'Recorded error: {e(run["error"])}.' if run.get("error") else
+                   + (f'Recorded error: {e(public_error(run["error"]))}.' if run.get("error") else
                       'This is a record of the procedure, not a realism score.')))
     lead = (_assessed(run, review) if review is not None else
             '<h2>What can this run establish?</h2><p>These checks use the saved run. '

@@ -37,10 +37,10 @@ def test_llm_trial_lifecycle(pytester, monkeypatch):
             with open("fixture-paths", "a") as out:
                 print(tmp_path, file=out)
             client = OllamaClient(cache_api_calls=True, cache_file_name="trial-cache.json")
-            def respond(endpoint, method, json, timeout):
+            def respond(endpoint, method="POST", *, json, timeout):
                 prompt = json["messages"][0]["content"]
                 calls.append(prompt)
-                return {"choices": [{"message": {"role": "assistant", "content": prompt}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": prompt}}]}
             monkeypatch.setattr(client, "_make_request", respond)
             def ask(prompt):
                 answer = client.send_message([{"role": "user", "content": prompt}], waiting_time=0)
@@ -57,6 +57,9 @@ def test_llm_trial_lifecycle(pytester, monkeypatch):
             calls.clear()
             Path("fixture-paths").unlink()
 
+        # Declare a model dependency here solely to exercise the retry policy
+        # without sending a real request. The marker is not a usage receipt.
+        @pytest.mark.real_llm
         def test_recover(responder):
             with ThreadPoolExecutor(1) as pool:
                 replies = list(pool.map(responder, ("first", "last", "first")))
@@ -67,7 +70,8 @@ def test_llm_trial_lifecycle(pytester, monkeypatch):
         def test_exhausted():
             assert False, "exhausted"
 
-        def test_ordinary_failure():
+        def test_ordinary_failure(responder):
+            responder("unrelated")  # Traverses the provider API but hits an offline fixture/cache.
             with open("ordinary", "a") as out:
                 print("once", file=out)
             assert False, "ordinary"
@@ -78,15 +82,18 @@ def test_llm_trial_lifecycle(pytester, monkeypatch):
     """)
     run = pytester.runpytest_subprocess("-q", "--tb=line", "--junitxml=report.xml")
     run.assert_outcomes(passed=2, failed=2, skipped=1)
-    run.stdout.fnmatch_lines(["*pass@1: 1/3 *", "*pass@2: 2/3 *", "*pass@5: 2/3 *",
+    run.stdout.fnmatch_lines(["*Declared model-dependent test trials*", "*not counts of fresh responses or paid inference*",
+                              "*pass@1: 0/2 *", "*pass@2: 1/2 *", "*pass@5: 1/2 *",
                               "*5 trials (failed): *test_exhausted", "*2 trials (passed): *test_recover",
                               "*5 rerun*"])
     cases = {case.get("name"): case for case in ElementTree.parse(pytester.path / "report.xml").iter("testcase")}
     assert cases["test_recover"].find("properties/property[@name='llm_trials']").get("value") == "2"
     assert cases["test_exhausted"].find("properties/property[@name='llm_trials']").get("value") == "5"
     assert cases["test_ordinary_failure"].find("properties/property[@name='llm_trials']") is None
+    assert cases["test_seed"].find("properties/property[@name='llm_trials']") is None
+    assert "inference not measured" in cases["test_recover"].find("properties/property[@name='llm_trial_basis']").get("value")
     assert (pytester.path / "ordinary").read_text().splitlines() == ["once"]
-    assert len(set((pytester.path / "fixture-paths").read_text().splitlines())) == 2
+    assert len(set((pytester.path / "fixture-paths").read_text().splitlines())) == 3
     cache = json.loads((pytester.path / "trial-cache.json").read_text())
     assert sorted(value["choices"][0]["message"]["content"] for value in cache.values()) == [
         "first", "last", "untouched",

@@ -1,6 +1,7 @@
 """TinyTroupe studio's portable command interface."""
 
 import argparse
+import configparser
 import json
 import os
 from pathlib import Path
@@ -12,19 +13,37 @@ from .cross_run import render_cross_run
 from .examples import general_examples
 from .files import ASSETS, inside, load, write
 from .render import render
-from .runner import RECORDINGS, execute, replay
+from .recordings import EDITIONS
+from .runner import execute, replay
 from .server import server
+
+
+def _allowance(value):
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("must be nonnegative")
+    return number
 
 
 def parser():
     cli = argparse.ArgumentParser(prog="tinytroupe", description="Design, run and inspect TinyTroupe simulation studies.",
                                   epilog="Start: tinytroupe project init my-study. In it: tinytroupe replay; tinytroupe serve.")
     commands = cli.add_subparsers(dest="command", required=True)
+    preview = commands.add_parser(
+        "preflight", help="Preview effective model routes as JSON, without credentials or network",
+        description="Print configured routes and their source as JSON on stdout. No engine import, credentials or network.",
+        epilog="Examples: tinytroupe preflight; tinytroupe preflight --config candidate.ini --local-only",
+    )
+    preview.add_argument("--config", type=Path, help="Override file to overlay on packaged defaults (default: ./config.ini)")
+    preview.add_argument("--local-only", action="store_true", help="Exit 1 if any enabled route is not loopback Ollama")
+    preview.add_argument("--show-destinations", action="store_true", help="Include private hosts, ports and Azure deployments; do not share")
     projects = commands.add_parser("project", help="Initialize or maintain a portable study kit").add_subparsers(
         dest="operation", required=True)
     init = projects.add_parser("init", help="Set up a new study without overwriting existing files")
     init.add_argument("path", type=Path)
-    init.add_argument("--template", choices=load(ASSETS / "templates.json"), default="focus-group")
+    starter = init.add_mutually_exclusive_group()
+    starter.add_argument("--template", choices=load(ASSETS / "templates.json"), default="focus-group")
+    starter.add_argument("--example", choices=EDITIONS, help="Materialize a specific notebook edition and its study brief")
     init.add_argument("--source", help=f"Optional local TinyTroupe clone or {kit.GITHUB}")
     init.add_argument("--preview", action="store_true", help="List additions and conflicts without writing")
     create = projects.add_parser("create", help="Start a named multi-study project in this repository")
@@ -32,7 +51,7 @@ def parser():
     create.add_argument("--source", help="Optional local TinyTroupe clone or official repository for kit updates")
     switch = projects.add_parser("switch", help="Choose the repository's default project Home")
     switch.add_argument("id")
-    projects.add_parser("examples", help="Create TinyTroupe General Examples with five notebook replays; no model calls")
+    projects.add_parser("examples", help="Add or select the latest saved notebook editions; preserve local study files and run history")
     home = commands.add_parser("home", help="List project studies, shared resources and Studio navigation paths")
     home.add_argument("--project", help="Project ID (default: enclosing project or repository selection)")
     home.add_argument("--study", help="Return one study's address instead of its project's Home")
@@ -46,9 +65,12 @@ def parser():
     update.add_argument("--revision", required=True)
     commands.add_parser("context", help="Read current study, requests, revision, and available canvas blocks as JSON")
     demo = commands.add_parser("replay", help="Open a recorded notebook example without model calls")
-    demo.add_argument("--example", choices=RECORDINGS, help="Defaults to the project’s matching example, otherwise focus-group")
+    demo.add_argument("--example", choices=EDITIONS, help="Defaults to the project’s matching example, otherwise focus-group")
     run = commands.add_parser("run", help="Execute the project's trusted simulation.py from the project root")
     run.add_argument("--allow-model-calls", action="store_true", required=True)
+    run.add_argument("--local-only", action="store_true", help="Refuse nonlocal model routes at dispatch")
+    run.add_argument("--max-model-calls", type=_allowance, help="Cap uncached model attempts, including retries")
+    run.add_argument("--max-output-tokens", type=_allowance, help="Cap total requested completion tokens, reserved per attempt")
     run.add_argument("--request", help="Run a pending follow-up from its selected parent turn")
     select = commands.add_parser("select", help="Select a saved run")
     select.add_argument("id")
@@ -70,8 +92,18 @@ def parser():
 
 
 def dispatch(args):
+    if args.command == "preflight":
+        from tinytroupe.model_profiles import ModelProfiles, read_model_config
+
+        project = Path.cwd() / "config.ini"
+        try:
+            config, overrides = read_model_config(args.config if args.config is not None else
+                                                  project if project.exists() else None)
+            return ModelProfiles(config).preview(overrides, local_only=args.local_only, show_destinations=args.show_destinations)
+        except configparser.Error:
+            raise ValueError("Invalid INI configuration; check section names and setting syntax.") from None
     if args.command == "project" and args.operation == "init":
-        return kit.initialize(args.path.resolve(), args.template, args.source, args.preview)
+        return kit.initialize(args.path.resolve(), args.template, args.source, args.preview, example=args.example)
     here = Path.cwd()
     creating = args.command == "project" and args.operation in ("create", "examples")
     catalog, pid, sid = locate(here, allow_empty=creating)
@@ -116,7 +148,8 @@ def dispatch(args):
     if args.command == "run":
         os.chdir(root)
         sys.path.insert(0, str(root))
-        return {"run": execute(root, args.request)["id"]}
+        return {"run": execute(root, args.request, local_only=args.local_only,
+                               max_calls=args.max_model_calls, max_output_tokens=args.max_output_tokens)["id"]}
     if args.command == "compose":
         workspace.compose(root, [row.split("+") for row in args.blocks], args.revision)
     elif args.command == "answer":
@@ -148,6 +181,8 @@ def main():
         return 130
     if result is not None:
         print(json.dumps(result, ensure_ascii=False, indent=2))
+        if args.command == "preflight" and not result["ok"]:
+            return 1
     return 0
 
 

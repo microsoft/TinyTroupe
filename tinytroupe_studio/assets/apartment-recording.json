@@ -1,19 +1,17 @@
 {
   "backend": "openai",
-  "model": "gpt-4.1-mini",
+  "model": "gpt-6-luna",
   "model_settings": {
-    "source": "examples/Create Ad for Apartment.ipynb · saved configuration, cell 1, output 0",
+    "source": "Notebook cell 1, output 0 records the model and backend. Cell 1 sets reasoning effort to low after the startup configuration is printed.",
     "parameters": {
-      "temperature": 1.5,
-      "reasoning_effort": "high",
-      "max_tokens": 32000,
-      "reasoning_model": "o3-mini",
-      "presence_penalty": 0.1,
-      "timeout": 480,
+      "reasoning_effort": "low",
+      "max_completion_tokens": 128000,
+      "timeout": 1200,
       "max_attempts": 5,
       "cache_api_calls": false
     }
   },
+  "rounds": 3,
   "template": "focus-group",
   "study_label": "Creative production",
   "default_blocks": [
@@ -23,11 +21,11 @@
   ],
   "question": "From apartment brief to rental ad",
   "procedure_steps": [
-    {"title":"Supply the brief","detail":"Start with the recorded facts about the apartment.","source":"Notebook cell 3"},
-    {"title":"Discuss the listing","detail":"Three simulated collaborators develop the pitch over three rounds.","source":"Cell 7"},
-    {"title":"Extract the draft","detail":"Read the resulting ad alongside the original brief and the suggestions that shaped it.","source":"Cells 8–9 and saved extraction"}
+    {"title":"Give Paulo’s friends the brief","detail":"Three simulated friends receive the property description and the same task: “Discuss the best way to advertise the appartment, so that Paulo can find a good tenant.”","source":"Cells 2–3; cell 5, outputs 0–8"},
+    {"title":"Discuss the listing","detail":"All three speak in the first round. Lisa and Oscar respond in the second. There are no public remarks in the third.","source":"Cell 7, outputs 2, 5, 8, 20 and 23"},
+    {"title":"Compare the ad with the brief","detail":"The extractor composes one ad from the group’s ideas. Its copy is reproduced below, separate from the friends’ words and the original property description.","source":"Cell 8, output 1; saved to JSON in cell 9"}
   ],
-  "description": "Lisa, Oscar and Marcos spent three rounds discussing the listing. Read the extractor’s final copy against the facts they were given.",
+  "description": "Should the ad target medical students or lead with a quiet place to live and work? Follow that discussion into the final ad, then check its claims against the brief.",
   "population": [
     "Lisa Carter",
     "Oscar",
@@ -39,65 +37,92 @@
     "Marcos Almeida": "Brazilian neurologist working at two clinics in São Paulo. He specializes in diagnosing and treating neurological conditions."
   },
   "draft": {
-    "brief_summary": "One bedroom and a dedicated home office. The renovated apartment is furnished, sits at the back of the building, and is close to a medical school and public transport.",
+    "brief_summary": "A furnished, renovated apartment at the quiet rear of a main-avenue building. There is one bedroom, a home office in the former second bedroom, and two bathrooms. A supermarket, transit and a medical school are nearby.",
     "title": "The extracted rental ad",
-    "text": "Discover a spacious, modern apartment with integrated living spaces and a dedicated home office—perfect for remote work or study. Recently renovated and fully furnished with quality appliances and tasteful decor, this quiet retreat is located at the back of a main avenue building. Enjoy proximity to the country's top Medicine School, supermarkets, gyms, public transport, and popular dining spots. Ideal for medical students and young professionals seeking convenience and comfort. High-quality photos and a virtual tour are available. Find us on university bulletin boards, social media groups, local community boards, and popular rental websites in São Paulo. Move in hassle-free and experience the perfect blend of style and practicality.",
-    "source": "cell 8 · ad_copy",
+    "text": "Enjoy a quiet, move-in-ready home with space to live and work. Thoughtfully renovated and furnished, this bright apartment features an open kitchen and living area, one bedroom plus a separate home office, and two bathrooms. Set at the rear of a main-avenue building, it offers a peaceful interior close to supermarkets, a bakery, a gym, restaurants, bus and subway connections, and the medical school.",
+    "source": "cell 8, output 1 · ad_copy; cell 9 saves the same text to data/extractions/appartment_rent_ad.extraction.json",
     "brief": "The appartment has the following characteristics:\n  - It is in an old building, but was completely renovated and remodeled by an excellent architect. \n    There are almost no walls, so it is very spacious, mostly composed of integrated spaces. \n  - It was also recently repainted, so it looks brand new.\n  - 1 bedroom. Originally, it had two, but one was converted into a home office.\n  - 1 integrated kitchen and living room. The kitchen is very elegant, with a central eating wood table,\n    with 60s-style chairs. The appliances are in gray and steel, and the cabinets are in white, the wood\n    is light colored.\n  - Has wood-like floors in all rooms, except the kitchen and bathroom, which are tiled.  \n  - 2 bathrooms. Both with good taste porcelain and other decorative elements.\n  - 1 laundry room. The washing machine is new and also doubles as a dryer.\n  - Is already furnished with a bed, a sofa, a table, a desk, a chair, a washing machine, a refrigerator, \n    a stove, and a microwave.\n  - It has a spacious shelf for books and other objects.\n  - It is close to: a very convenient supermarket, a bakery, a gym, a bus stop, and a subway station. \n    It is also close to a great argentinian restaurant, and a pizzeria.\n  - It is located at a main avenue, but the appartment is in the back of the building, so it is very quiet.\n  - It is near of the best Medicine School in the country, so it is a good place for a medical student.",
-    "brief_source": "cell 3 · original property description"
+    "brief_source": "cell 3 · apartment_description; broadcast in cell 5"
   },
   "turns": [
     {
       "id": "t1",
-      "speaker": "Lisa Carter",
-      "text": "Given the apartment's features and location, I think we should highlight its spacious, modern design with integrated spaces and the home office, which is perfect for remote work or study.",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Oscar",
+      "text": "I’d make a polished listing with bright, well-composed photos and a clear floor plan. Lead with the complete renovation, furnished setup, spacious integrated kitchen and living area, and the quiet rear-facing position despite the main-avenue location. The two bathrooms, washer-dryer, and nearby supermarket, bakery, gym, bus and subway connections are all useful selling points too. Since it’s close to the medical school, medical students could be a good audience—but be explicit that it has one bedroom plus a home office, not two bedrooms. That should attract the right tenant without creating a mismatch at the viewing.",
       "round": 1,
-      "source": "cell 7, output 5 (excerpt)"
+      "source": "cell 7, output 2"
     },
     {
       "id": "t2",
-      "speaker": "Oscar",
-      "text": "Maybe offering a virtual tour or video walkthrough could attract more interest, especially from busy students or professionals who can't visit in person easily.",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Marcos Almeida",
+      "text": "I’d advertise it broadly as a quiet, move-in-ready home, rather than aiming mainly at medical students. Use bright, attractive photos to show the open layout, renovated finishes, furnished bedroom and living area, and the home office. Then keep the listing concise and practical: one bedroom plus an office, two bathrooms, furnished kitchen and laundry with a washer-dryer, and easy access to the supermarket, bakery, gym, bus, and metro. The location near the medical school is still worth mentioning as one advantage, but the quiet interior and convenience will appeal to a wider range of renters.",
       "round": 1,
-      "source": "cell 7, output 9 (excerpt)"
+      "source": "cell 7, output 5"
     },
     {
       "id": "t3",
-      "speaker": "Marcos Almeida",
-      "text": "We could advertise on university bulletin boards, social media groups related to students and professionals in São Paulo, and popular real estate websites.",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Lisa Carter",
+      "text": "I’d lead with what makes the apartment distinctive: the architect-led renovation, bright open integrated spaces, and especially that elegant kitchen. Then highlight the quiet rear position despite being on a main avenue, plus the nearby supermarket, bakery, gym, transit, and restaurants. Strong, well-lit photos will do a lot of work here—show the kitchen and living area, both bathrooms, the office, and the furnished spaces. I’d be very clear that it’s one bedroom plus a separate home office, rather than presenting it as a two-bedroom; that helps set expectations and attract someone who’ll genuinely value the layout. We could also tailor the headline toward professionals or medical students without making the ad feel too narrow.",
       "round": 1,
-      "source": "cell 7, output 6 (excerpt)"
+      "source": "cell 7, output 8"
+    },
+    {
+      "id": "t4",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Lisa Carter",
+      "text": "I agree—positioning it broadly as a quiet, move-in-ready home should reach more of the right renters. The medical school is worth mentioning as one nearby advantage, alongside the transit and everyday amenities. And yes, keeping the listing explicit about one bedroom plus a home office, with bright photos that show the layout and finishes, should help set clear expectations.",
+      "round": 2,
+      "source": "cell 7, output 20"
+    },
+    {
+      "id": "t5",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Oscar",
+      "text": "I agree—“quiet, move-in-ready” gives it broader appeal, and the medical school can still be one useful location advantage. The photos and concise details should make the furnished layout easy to understand; just keep “one bedroom plus a home office” unmistakable.",
+      "round": 2,
+      "source": "cell 7, output 23"
     }
   ],
   "findings": [
     {
-      "title": "The home office came from the property brief",
-      "detail": "The second bedroom had already been converted into an office. Lisa connects that feature to remote work or study, and the idea opens the ad.",
-      "evidence": [
-        "t1"
-      ]
+      "title": "The medical school became a location detail, not the target audience",
+      "detail": "Marcos argues for opening with a quiet, move-in-ready home. Lisa and Oscar agree in the next round. The ad uses that opening and mentions the medical school last, without specifying who should rent.",
+      "evidence": ["t2", "t4", "t5"],
+      "excerpts": {"t2": "I’d advertise it broadly as a quiet, move-in-ready home, rather than aiming mainly at medical students."}
     },
     {
-      "title": "A suggested tour became a promise",
-      "detail": "Oscar proposes offering a tour. The extracted ad says one is available. The brief does not establish that a tour or photos exist; verify both before publishing.",
-      "evidence": [
-        "t2"
-      ]
+      "title": "One bedroom and an office, not two bedrooms",
+      "detail": "The brief says the second bedroom was converted into a home office. Oscar and Lisa want that distinction clear to prospective tenants. The draft specifies one bedroom plus a separate home office.",
+      "evidence": ["t1", "t3"],
+      "excerpts": {"t1": "be explicit that it has one bedroom plus a home office, not two bedrooms."}
     },
     {
-      "title": "Suggested channels are not confirmed placements",
-      "detail": "Marcos proposes places to advertise. The extracted ad says “Find us on” those channels; the notebook does not record a posting.",
-      "evidence": [
-        "t3"
-      ]
+      "title": "The brief describes the layout, not the light",
+      "detail": "Lisa calls the integrated spaces bright. The brief describes few walls, fresh paint and light-colored wood, but not how much light the rooms receive. Confirm that description before using it in a listing.",
+      "evidence": ["t3"],
+      "excerpts": {"t3": "bright open integrated spaces"}
+    },
+    {
+      "title": "The brief mentions one supermarket",
+      "detail": "Oscar lists a nearby supermarket, as does the brief. The draft changes that to the plural. Verify another nearby supermarket or keep the singular.",
+      "evidence": ["t1"],
+      "excerpts": {"t1": "nearby supermarket, bakery, gym, bus and subway connections"}
     }
   ],
   "source_checks": {
     "draft": [
-      {"claim": "High-quality photos and a virtual tour are available.", "finding": "A suggested tour became a promise"},
-      {"claim": "Find us on university bulletin boards, social media groups, local community boards, and popular rental websites in São Paulo.", "finding": "Suggested channels are not confirmed placements"}
+      {"claim": "bright apartment", "finding": "The brief describes the layout, not the light"},
+      {"claim": "supermarkets", "finding": "The brief mentions one supermarket"}
     ]
   },
-  "limitations": "This is a recorded creative exercise, not a published listing or a test of tenant demand. The copy is reproduced as extracted; ideas from the discussion are not independently verified property facts.",
-  "source": "examples/Create Ad for Apartment.ipynb · cells 3, 7–9 (zero-based) · data/extractions/appartment_rent_ad.extraction.json"
+  "limitations": "Three synthetic friends discussed one supplied description. The notebook does not independently verify the property, publish the listing or measure tenant interest. The source checks compare the extracted copy with the brief; they are not participant statements.",
+  "source": "examples/Create Ad for Apartment.ipynb · Git blob d630a582e849860b1290722fbfc16a51042815a6 at revision 8449140d1fef6be67660baff49eb4f68dead0782 · saved November 19, 2026. Zero-based: setup and brief in cells 1–3; broadcasts in cell 5, outputs 0–8; public TALK in cell 7, outputs 2, 5, 8, 20 and 23; extracted ad_copy in cell 8, output 1."
 }

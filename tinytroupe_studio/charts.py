@@ -1,12 +1,13 @@
 """First-choice results for advertising studies. All labels also work in print."""
 
 from html import escape
+from .distribution import choice_coverage
 
 
 def ad_headline(run):
     """Name a winner only when the published votes support one."""
     counts = run.get("comparison", {}).get("Simulated", {})
-    total = sum(counts.values())
+    total, _ = choice_coverage(run, "Simulated", counts)
     ranked = sorted(counts, key=counts.get, reverse=True)
     leaders = [key for key in ranked if total and counts[key] == counts[ranked[0]]]
     label = lambda key: escape(str(run.get("choice_labels", {}).get(key, f"Ad {key}")))
@@ -31,8 +32,7 @@ def ad_headline(run):
 def ad_results(run, interactive=False):
     """Rank categorical votes, keeping missing responses out of the shares."""
     counts = run.get("comparison", {}).get("Simulated", {})
-    total = sum(counts.values())
-    asked = run.get("denominators", {}).get("Simulated", {}).get("asked")
+    total, asked = choice_coverage(run, "Simulated", counts)
     colors = {key: i % 4 for i, key in enumerate(counts)}
     ranked = sorted(counts, key=counts.get, reverse=True)
     def label(key):
@@ -42,7 +42,7 @@ def ad_results(run, interactive=False):
         missing = asked - total
         response = f"{asked} asked · {total} valid · {missing} missing"
     else:
-        response = f"{total} valid first choices"
+        response = f"{total} valid first choices · total asked and missing unknown"
 
     bars = []
     for key in ranked:
@@ -50,7 +50,7 @@ def ad_results(run, interactive=False):
         share = 100 * count / total if total else 0
         bars.append(
             f'<li class="series shade-{colors[key]}"><div class="bar-label"><strong>{label(key)}</strong>'
-            f'<span>{count} vote{"s" if count != 1 else ""} <b>{share:.1f}%</b></span></div>'
+            f'<span>{count} vote{"s" if count != 1 else ""} <b>{f"{share:.1f}%" if total else "—"}</b></span></div>'
             f'<div class="track" aria-hidden="true"><i style="width:{share:.5f}%"></i></div></li>'
         )
     board = (f'<div class="scoreboard"><h2>{headline}</h2><p>{caption}</p>'

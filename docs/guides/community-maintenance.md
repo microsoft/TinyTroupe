@@ -126,6 +126,118 @@ limited to repository test filenames, not commands supplied by the agent.
   Branch deletion cannot undo public comments, notifications, retargets,
   charges, exposed data, or previous promotions.
 
+## What needs me? Read first, authorize a frozen set
+
+The `maintainer-status` and `maintainer-intake` skills use **one trusted
+TinyTroupe checkout** and the same CLI. Provision it from reviewed official
+`microsoft/TinyTroupe` `main`; never run programs from a contributor branch,
+fork, study, issue attachment, or an unverified working directory with
+maintainer credentials. A local branch named `main` is not a trust check.
+Use Python 3.10+ and authenticated `gh` for `github.com`. Status and preview
+need read access to repository metadata, issues, PRs and Actions; apply
+needs permission to dispatch the official intake workflow. Do not give the
+plugin an App key, merge permission, or a way to bypass protection.
+
+Run these examples from the **trusted checkout root**. Commands print JSON
+to stdout, diagnostics to stderr. Read operations do not start a workflow.
+
+```sh
+python -I .github/community/maintainer.py status
+python -I .github/community/maintainer.py status --ids 7 12
+python -I .github/community/maintainer.py status --filter held --limit 5
+```
+
+Default status examines up to ten open items, **holds first**, then lowest
+ID. It includes the number matching the selection, candidate actions and
+blockers, snapshot comparison, and active/unsuccessful runs among the last
+five `main` runs of each community workflow. Check a specific ID if it is
+outside that window. Workflow state is not proof of installation, enabled
+billing, the `COMMUNITY_ACTIVE` setting or effective App permissions.
+When the installation is missing, paused or unreadable, status still prints
+the evidence it could read and exits nonzero. Read `admin_gate` for the
+administrator's next action and `unavailable` for the affected sections.
+An unavailable listing is `null`, not an empty, healthy queue.
+
+**Freeze.** Create the plan in a private local directory, outside Git.
+Set `plan` and `receipt` to **new** file paths there; use `umask 077`. Choose
+one preview:
+
+```sh
+python -I .github/community/maintainer.py preview backfill --ids 7 > "$plan"
+python -I .github/community/maintainer.py preview backfill --ids 7 12 19 > "$plan"
+python -I .github/community/maintainer.py preview backfill --filter prs --limit 4 > "$plan"
+python -I .github/community/maintainer.py preview promotion > "$plan"
+```
+
+Only distinct numeric IDs or an allowlisted filter (`all`, `issues`, `prs`,
+`held`), **1–10** selected items. A filter freezes the lowest matching open
+IDs before checking eligibility. Exclusions count against its explicit
+limit; nothing is substituted. For each item inspect `effect`, `reason` and
+`evidence`: the issue/conversation revision, holds, and, for PRs, head,
+current base and intended `community-next` revision. Backfill requests triage
+of unowned issues, review of ready community PRs, or retarget plus review
+of eligible external PRs. Planned intake checks the complete worker listing
+for the frozen policy SHA and does not restart a matching active/successful
+run. Promotion is a separate single action bound to both branch
+tips, with a comparison link; an existing snapshot PR, even closed, is not
+reopened. It is not approval of any contribution.
+
+The CLI never prints titles, bodies or comments. Known private-report signals
+in public issue/PR text, issue comments or labels are conservatively excluded
+without copying that evidence to a plan or workflow. This screen can miss an
+unmarked report or exclude an innocuous one. If anything is suspected
+private, stop; use `SECURITY.md` / MSRC, not public intake or an agent worker.
+Do not retrieve a private advisory to build a batch.
+
+**Authorize once.** Show the entire frozen set, exclusions, policy SHA,
+digest, expiry and effects before asking. An eligible dispatch can spend
+Actions/Copilot budget and start normal public downstream actions. One
+explicit decision covers only the exact displayed set. **Never generate
+consent from the plan itself.** After the maintainer authorizes:
+
+```sh
+python -I .github/community/maintainer.py apply --plan "$plan" --authorize "$authorized_digest" --receipt "$receipt"
+python -I .github/community/maintainer.py reconcile --plan "$plan" --receipt "$receipt"
+```
+
+Apply **does not rerun the filter**. It compares current evidence locally,
+then requests at most one official `community-intake.yml` dispatch on `main`
+per eligible item. Inputs contain the target ID (or promotion), expiry basis,
+digest and commitments, never report text or the IDs of excluded items.
+Trusted Actions verifies the authorization membership, policy tip, activation,
+branch protections, item eligibility and expected revisions, and refuses
+workflow reruns or older matching requests. It uses the same router or draft
+promotion operation as ordinary intake. Plans expire after **one hour**,
+including queue delay. The integration gate, required checks and human
+promotion review remain independent.
+
+**Receipts are not transaction guarantees.** Preserve the plan and the
+owner-only, write-ahead JSONL receipt. Each result names the ID, effect and
+expected evidence fingerprint. `submitted` acknowledges the dispatch call
+only. Reconcile returns official run links; `intake-finished` requires the
+guarded step itself to have succeeded on the expected policy, **not** just a
+green or skipped workflow. Inspect its step summary for the route, remaining
+hold, or draft PR; downstream review and release have their own evidence.
+A nonzero exit can still include successful items.
+
+| Result | Next action |
+|---|---|
+| `excluded`, `stale`, `not-submitted` | No dispatch by this invocation for that item. Inspect and, if appropriate, preview the remaining exact IDs again. |
+| `uncertain`, `unconfirmed-do-not-repeat`, `multiple-runs-inspect`, `not-confirmed` | Do **not** retry. Inspect the official run(s), public work and snapshot refs for partial effects. |
+| `submitted`, `already-requested`, `pending` | Reconcile later; do not start another worker. |
+
+Reusing the receipt with `apply` is read-only reconciliation. Do not delete
+or rename it to force a retry. Job cancellation or a lost response can
+leave earlier work intact, including a retarget hold or an immutable ref
+without a PR. Absence of a run is not proof that no write happened. The
+receipt lookup and planned worker checks fail closed on missing pages,
+changing counts, duplicate run IDs or a saturated 1,000-result GitHub
+search. Ordinary automatic event routing retains its recent-run check.
+GitHub has
+no atomic precondition for changing a PR base or opening a draft against
+a moving base: trusted intake rechecks revisions, retains a retarget hold on
+a mismatch, and never grants merge authority.
+
 ## Verifying changes to the automation
 
 Author the three `community-*.md` workflow sources, never the generated locks.

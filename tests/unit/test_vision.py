@@ -211,7 +211,7 @@ class TestSeeWithImages:
         """Share descriptions only for matching images, viewer context and vision profile."""
         from tinytroupe import config_manager
         from tinytroupe.clients import client
-        from tinytroupe_models import ModelProfile
+        from tinytroupe.model_profiles import ModelProfile
 
         settings = config_manager.resolve_model("vision").settings
         monkeypatch.setitem(config_manager.profiles.definitions, "second-vision", ModelProfile(

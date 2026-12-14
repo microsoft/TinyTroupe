@@ -38,7 +38,7 @@ KERNEL_NAME = "python3"  # "py310"
 def test_dnd_requires_a_response_after_the_final_reveal(after_reveal):
     """Receiving every image is not enough if the notebook ends before a reaction."""
     notebook = nbformat.read(
-        Path(NOTEBOOK_FOLDER) / "DnD Adventure with Vision (image modality).ipynb", as_version=4,
+        Path(NOTEBOOK_FOLDER) / "DnD Adventure with Vision.ipynb", as_version=4,
     )
     source = next(c.source for c in notebook.cells if "expected_images =" in c.source)
     guard = "expected_images =" + source.split("expected_images =", 1)[1]

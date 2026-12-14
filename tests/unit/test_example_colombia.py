@@ -10,7 +10,7 @@ import pytest
 
 def notebook_sources():
     """Read the maintained notebook's analysis cells."""
-    path = Path(__file__).parents[2] / "examples/Tendencia de Compra en eComerce Colombia (Spanish).ipynb"
+    path = Path(__file__).parents[2] / "examples/Tendencia de Compra en eCommerce Colombia.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     return ["".join(cell["source"]) for cell in notebook["cells"] if cell["cell_type"] == "code"]
 

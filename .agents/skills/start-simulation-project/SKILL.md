@@ -3,7 +3,10 @@ name: start-simulation-project
 description: Start a separate TinyTroupe simulation project or integrate the study kit into an existing folder.
 ---
 
-Ask what question the researcher wants to explore and offer a separate folder
+If the programmer only wants to import TinyTroupe into an application, use the
+normal Python installation and public library; don't scaffold a study,
+install a plugin or start Studio on their behalf. For a study project,
+ask what question the researcher wants to explore and offer a separate folder
 first. Agree on a destination, template (`focus-group`, `market-research`,
 `advertising`, or `custom`), and optionally a local TinyTroupe clone or the
 official GitHub repository for updates. For a new multi-study workspace, agree on

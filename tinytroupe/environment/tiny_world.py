@@ -7,7 +7,7 @@ from typing import Any, TypeVar, Union
 
 from rich.console import Console
 from rich.markup import escape
-from tinytroupe_events import emit_event, recording
+from tinytroupe.events import emit_event, recording
 
 import tinytroupe.control as control
 from tinytroupe import config_manager, utils

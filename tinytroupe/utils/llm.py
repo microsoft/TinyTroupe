@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from tinytroupe import utils
 from tinytroupe.utils import logger
 from tinytroupe.utils.rendering import break_text_at_length
+from tinytroupe.model_profiles import ModelRequestError
 
 ################################################################################
 # Model input utilities
@@ -777,6 +778,8 @@ class LLMChat:
                 )
                 return None
 
+        except ModelRequestError:
+            raise
         except ValueError as ve:
             # Re-raise ValueError exceptions (like unsupported output type) instead of catching them
             if "Unsupported output type" in str(ve):
@@ -1361,6 +1364,8 @@ def repeat_on_error(retries: int, exceptions: list):
             for i in range(retries):
                 try:
                     return func(*args, **kwargs)
+                except ModelRequestError:
+                    raise
                 except tuple(exceptions) as e:
                     logger.debug(f"Exception occurred: {e}")
                     # Invalidate the last cache entry so the retry gets a fresh
@@ -1415,7 +1420,7 @@ def add_rai_template_variables_if_enabled(template_variables: dict) -> dict:
         dict: The updated dictionary of template variables.
     """
 
-    from tinytroupe import config  # avoids circular import
+    config = utils.read_config_file()
 
     rai_harmful_content_prevention = config["Simulation"].getboolean(
         "RAI_HARMFUL_CONTENT_PREVENTION", True

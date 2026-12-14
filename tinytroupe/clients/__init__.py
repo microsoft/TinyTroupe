@@ -6,18 +6,20 @@ import json
 import os
 from contextlib import nullcontext
 from threading import RLock, local
+from types import MappingProxyType
 
 from tinytroupe import config_manager
-from tinytroupe_models import record_model_use
+from tinytroupe.model_profiles import (MODEL_FAILURES, ModelProfile, ModelRequestError, effective_endpoint,
+                               finish_model_use, record_model_use)
 from .azure_client import AzureClient
 from .copilot_client import CopilotClient
 from .ollama_client import OllamaClient
 from .openai_client import LLMCacheBase, OpenAIClient
 from .openrouter_client import OpenRouterClient
-from .request_policy import model_call_slot
+from .request_policy import model_call_slot, model_limits
 
 
-class InvalidRequestError(Exception):
+class InvalidRequestError(ModelRequestError):
     """A model request that should not be retried."""
 
 
@@ -81,13 +83,16 @@ def _acquire(profile, profile_key):
 class ProfileClient:
     """A component/operation binding. Its frozen profile travels with each call, even across threads."""
 
-    def __init__(self, profile, profile_key, component, operation, overrides, transport):
+    def __init__(self, profile, profile_key, component, operation, overrides, transport, endpoint, participant):
         self.profile = profile
         self.profile_key = profile_key
         self.component = component
         self.operation = operation
         self._overrides = overrides
         self.transport = transport
+        self._endpoint = endpoint
+        self._participant = participant
+        self._standard_transport = profile.api_type not in _registered and type(transport) is _builtins.get(profile.api_type)
         self._last = local()
 
     def _for_operation(self, operation):
@@ -96,13 +101,17 @@ class ProfileClient:
         return client(self.component, operation, self._overrides)
 
     def _call(self, method, *args, **kwargs):
+        config_manager.check_model_route(self.profile, self.operation)
+        if config_manager.local_only and type(self.transport) is not OllamaClient:
+            raise ModelRequestError(f"Local-only policy refuses a custom transport for {self.operation.upper()}.")
         call = getattr(self.transport, method, None)
         if call is None:
             raise NotImplementedError(f"{self.profile.api_type} does not support {self.operation}.")
         self._last.transport = _last_call.transport = self.transport
         # Built-ins admit each wire attempt; external transports get one slot for their call.
-        slot = model_call_slot() if self.profile.api_type in _registered else nullcontext()
+        slot = model_call_slot(opaque=True) if self.profile.api_type in _registered else nullcontext()
         with config_manager.use_profile(self.profile), slot:
+            receipt = None
             if method != "get_models":
                 model = kwargs.get("model")
                 if model is None and (len(args) > 1 or self.profile.api_type in _registered):
@@ -115,8 +124,19 @@ class ProfileClient:
                             args, kwargs = bound.args, bound.kwargs
                         elif any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
                             kwargs["model"] = self.profile.model
-                record_model_use(self.profile, self.operation, self.component, model=model)
-            return call(*args, **kwargs)
+                receipt = record_model_use(self.profile, self.operation, self.component, model=model,
+                                           participant=self._participant, endpoint=self._endpoint,
+                                           standard_transport=self._standard_transport)
+            try:
+                result = call(*args, **kwargs)
+            except BaseException as exc:
+                category = (type(exc).__name__ if type(exc).__name__ in MODEL_FAILURES else
+                            "Interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit)) else
+                            "Timeout" if isinstance(exc, TimeoutError) else "Transport error")
+                finish_model_use(receipt, category)
+                raise
+            finish_model_use(receipt, "No response" if result is None else None)
+            return result
 
     def send_message(self, current_messages, *args, **kwargs):
         """Send chat or vision input, never a generation request to an embedding/image model."""
@@ -203,18 +223,27 @@ def client(component=None, operation="text", overrides=None):
     # Preserve instance routes, not the actor (which may be unhashable or own a whole world).
     instance_routes = getattr(component, "model_profiles", None) or {}
     overrides = {**instance_routes, **(overrides or {})}
+    participant = None
     if component is not None and not isinstance(component, (type, str)):
+        participant = getattr(component, "model_participant", None)
         component = type(component)
     profile = config_manager.resolve_model(operation=operation, component=component, overrides=overrides)
     endpoint_env = {"openai": "OPENAI_BASE_URL", "azure": "AZURE_OPENAI_ENDPOINT"}.get(profile.api_type)
     endpoint = profile.settings.get("base_url") or (os.environ.get(endpoint_env) if endpoint_env else None)
+    # Keep existing cache namespaces; freeze the actual endpoint separately for lazy SDK construction.
     identity = [profile.name, profile.api_type, profile.model, endpoint, dict(profile.settings)]
     profile_key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
-    key = (profile_key, component, operation, json.dumps(overrides, sort_keys=True))
+    key = (profile_key, component, operation, json.dumps(overrides, sort_keys=True), participant)
     with _lock:
+        if config_manager.local_only and profile.api_type in _registered:
+            raise ModelRequestError(f"Local-only policy refuses a registered transport for {operation.upper()}.")
         if key not in _handles:
+            endpoint = endpoint or effective_endpoint(profile)
+            if endpoint and not profile.settings.get("base_url") and profile.api_type not in _registered:
+                profile = ModelProfile(profile.name, MappingProxyType({**profile.settings, "base_url": endpoint}))
             transport = _acquire(profile, profile_key)
-            _handles[key] = ProfileClient(profile, profile_key, component, operation, overrides, transport)
+            _handles[key] = ProfileClient(profile, profile_key, component, operation, overrides, transport,
+                                          endpoint, participant)
         return _handles[key]
 
 

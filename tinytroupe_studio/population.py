@@ -3,7 +3,7 @@
 from collections import Counter
 import json
 
-from tinytroupe_events import is_speech
+from tinytroupe.events import is_speech
 
 from .theme import e, sticker
 

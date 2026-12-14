@@ -92,7 +92,7 @@ def test_colombia_dimensions_keep_age_as_an_actual_draw_live(setup, monkeypatch)
     """A conditional sentence is not a substitute for sampling an integer age."""
     examples = Path(__file__).resolve().parents[2] / "examples"
     notebook = json.loads(
-        (examples / "Tendencia de Compra en eComerce Colombia (Spanish).ipynb").read_text()
+        (examples / "Tendencia de Compra en eCommerce Colombia.ipynb").read_text()
     )
     monkeypatch.chdir(examples)
     namespace = {

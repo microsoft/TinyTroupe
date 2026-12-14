@@ -13,7 +13,8 @@ from openai.types import ImagesResponse
 from pydantic import BaseModel
 
 from tinytroupe import config_manager, utils
-from .request_policy import model_call_slot, request_with_retry
+from tinytroupe.model_profiles import ModelRequestError
+from .request_policy import ModelLimitExceeded, completion_reservation, model_call_slot, request_with_retry, reserve_attempt
 
 logger = logging.getLogger("tinytroupe")
 
@@ -134,14 +135,14 @@ class LLMCacheBase:
                 )
                 self.cache_api_calls = True
 
-    def _cached_operation(self, key, call, encode, decode):
+    def _cached_operation(self, key, call, encode, decode, *, output_tokens=None):
         """Cache a non-chat operation without serializing unrelated model invocations."""
         self._thread_local.last_cache_key = key
         with self._cache_lock:
             payload = self._cached_payload(key)
             if payload is not None:
                 return decode(payload), True
-        result = request_with_retry(call)
+        result = request_with_retry(call, output_tokens=output_tokens)
         with self._cache_lock:
             if self.cache_api_calls:
                 self.api_cache[key] = encode(result)
@@ -207,6 +208,9 @@ class OpenAIClient(LLMCacheBase):
         """
         Sets up the OpenAI API configurations for this client.
         """
+
+        if config_manager.local_only:
+            raise ModelRequestError("Local-only policy refuses OpenAI-compatible cloud transports; use loopback Ollama.")
 
         # On Sept./Oct. 2025 I noticed that the OpenAI library was randomly hanging during requests,
         # and even the timeout was not being enforced. So after nearly going mad, I found out the
@@ -365,32 +369,25 @@ class OpenAIClient(LLMCacheBase):
                 )
 
                 if should_wait_before_call:
+                    reserve_attempt(completion_reservation(max_completion_tokens, n), check_only=True)
                     logger.info(
                         f"Waiting {waiting_time} seconds before next API request (to avoid throttling)..."
                     )
                     time.sleep(waiting_time)
 
-                with model_call_slot():
-                    response = None
+                with model_call_slot(reserve_on_entry=False) as reserve:
                     cached_response = (
-                        pre_cached_response
-                        if pre_cached_response is not None
-                        else self._get_cached_response(cache_key)
+                        pre_cached_response if pre_cached_response is not None else self._get_cached_response(cache_key)
                     )
-
                     if cached_response is not None:
                         response = cached_response
                     else:
+                        reserve(completion_reservation(max_completion_tokens, n))
                         response = self._raw_model_call(model, chat_api_params)
                         if self.cache_api_calls:
                             with self._cache_lock:
-                                existing = (
-                                    self.api_cache.get(cache_key)
-                                    if hasattr(self, "api_cache")
-                                    else None
-                                )
+                                existing = self.api_cache.get(cache_key)
                                 if existing is None:
-                                    # Convert to cacheable format before storing
                                     cacheable_response = self._to_cacheable_format(response)
                                     if cacheable_response is not None:
                                         self.api_cache[cache_key] = cacheable_response
@@ -399,8 +396,6 @@ class OpenAIClient(LLMCacheBase):
                                     response = self._from_cached_format(existing) or response
 
                     raw_message = self._raw_model_response_extractor(response)
-
-                    # Update cost statistics
                     self._update_cost_stats(response, cached_response is not None)
 
                 logger.debug(f"Got response from API: {response}")
@@ -417,6 +412,8 @@ class OpenAIClient(LLMCacheBase):
                 else:
                     return utils.sanitize_dict(raw_message)
 
+            except ModelLimitExceeded:
+                raise
             except InvalidRequestError as e:
                 logger.error(f"[{i}] Invalid request error, won't retry: {e}")
 
@@ -667,7 +664,7 @@ class OpenAIClient(LLMCacheBase):
         self._setup_from_config()
         response, cached = self._cached_operation(
             json.dumps(["embedding", model, text]), lambda: self._raw_embedding_model_call(text, model),
-            lambda value: value.model_dump(), CreateEmbeddingResponse.model_validate,
+            lambda value: value.model_dump(), CreateEmbeddingResponse.model_validate, output_tokens=0,
         )
         self._update_cost_stats(response, cached)
         return self._raw_embedding_model_response_extractor(response)

@@ -1,6 +1,7 @@
 """Offline worker checks: real TinyPerson cognition; only the model transport is scripted."""
 
 import json
+from configparser import ConfigParser
 import os
 from pathlib import Path
 import subprocess
@@ -10,6 +11,8 @@ from uuid import uuid4
 import pytest
 
 from tinytroupe_studio.interview_engine import checkpoint_people, has_checkpoint
+from tinytroupe_studio.interviews import save_participant_bindings
+from tinytroupe.model_profiles import ModelProfiles, effective_endpoint, text_binding
 
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = "tinytroupe_studio.interview_engine"
@@ -93,7 +96,12 @@ def worker(root, request, *, scripted=True):
     record = root / "outputs" / request["run_id"] / "run.json"
     record.parent.mkdir(parents=True, exist_ok=True)
     if not record.exists():
-        record.write_text(json.dumps({"backend": "openai", "model": "test-model"}), encoding="utf-8")
+        config = ConfigParser()
+        config.read([ROOT / "tinytroupe/config.ini", root / "config.ini"])
+        profile = ModelProfiles(config).resolve("text")
+        run = {"kind": "live", "status": "running", "id": request["run_id"], "backend": "openai", "model": "test-model"}
+        save_participant_bindings(root, run, {request["person"]: text_binding(profile, effective_endpoint(profile), "test-model")})
+        record.write_text(json.dumps({**run, "status": "completed"}), encoding="utf-8")
     driver = root / "test-driver"
     driver.mkdir(exist_ok=True)
     (driver / "sitecustomize.py").write_text(_SCRIPTED if scripted else _BLOCK_NETWORK, encoding="utf-8")
@@ -191,5 +199,5 @@ def test_no_state_or_fabricated_reply_on_failure(tmp_path, updates, error):
 def test_checking_availability_does_not_import_the_engine(tmp_path):
     subprocess.run([sys.executable, "-S", "-c",
                     "import sys; from pathlib import Path; from tinytroupe_studio.interview_engine import has_checkpoint;"
-                    "assert not has_checkpoint(Path.cwd(), 'run', 'Name');assert 'tinytroupe' not in sys.modules"],
+                    "assert not has_checkpoint(Path.cwd(), 'run', 'Name');assert 'tinytroupe.utils' not in sys.modules"],
                    cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)}, check=True)

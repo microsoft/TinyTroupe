@@ -318,7 +318,7 @@ def test_multimodal_context_reaches_proposal_and_realization(monkeypatch, verifi
 def test_actor_and_reviewer_have_independent_operation_profiles(monkeypatch, has_image):
     """Exercise native proposal, distribution check, realization and turn check."""
     from tinytroupe.clients.openai_client import OpenAIClient
-    from tinytroupe_models import ModelProfile, capture_model_use
+    from tinytroupe.model_profiles import ModelProfile, capture_model_use
 
     operation = "vision" if has_image else "text"
     settings = config_manager.resolve_model().settings

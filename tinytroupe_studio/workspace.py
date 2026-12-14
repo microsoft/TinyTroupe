@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from .files import ASSETS, inside, load, save
 from .kit import MARKER
+from .recordings import matches_replay
 from .components import BLOCKS
 
 
@@ -189,6 +190,32 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def _append_run(root, state, data, *, request_id=None, started=None, run_id=None):
+    run_id = run_id or uuid4().hex
+    record = {**data, "id": run_id, "started": started or now(), "request_id": request_id}
+    save(record_path(root, run_id), record)
+    state["active"] = run_id
+    state["runs"].append(run_id)
+    return record
+
+
+def select_packaged_replay(root, data):
+    """Select the exact published edition or append it; do not edit a saved run to update it."""
+    with transaction(root) as state:
+        active = state["active"]
+        if active and load(record_path(root, active))["status"] == "running":
+            return {"status": "running study preserved", "run": active}
+        for rid in dict.fromkeys([active, *reversed(state["runs"])]):
+            if not rid:
+                continue
+            saved = load(record_path(root, rid))
+            if matches_replay(saved, data):
+                state["active"] = rid
+                return {"status": "current" if rid == active else "selected current replay", "run": rid}
+        record = _append_run(root, state, {**data, "kind": "recorded", "status": "completed"})
+        return {"status": "added current replay", "run": record["id"]}
+
+
 def start(root, data, request_id=None, *, started=None):
     run_id = uuid4().hex
     with transaction(root) as state:
@@ -200,11 +227,7 @@ def start(root, data, request_id=None, *, started=None):
             selected = next((t for t in parent["turns"] if t["id"] == item["turn_id"]), None)
             data["follow_up"] = {"parent": parent["id"], "question": item["question"], "turn": selected}
             item.update(status="running", result=run_id)
-        record = {**data, "id": run_id, "started": started or now(), "request_id": request_id}
-        save(record_path(root, run_id), record)
-        state["active"] = run_id
-        state["runs"].append(run_id)
-    return record
+        return _append_run(root, state, data, request_id=request_id, started=started, run_id=run_id)
 
 
 def publish(root, record):

@@ -7,7 +7,7 @@ from threading import Event
 
 import pytest
 
-from tinytroupe_events import emit_event
+from tinytroupe.events import emit_event
 from tinytroupe_studio import kit, runner, workspace
 from tinytroupe_studio.execution_view import execution_view
 from tinytroupe_studio.starters import record_scene

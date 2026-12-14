@@ -10,7 +10,7 @@ pytestmark = pytest.mark.core
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 NOTEBOOKS = {
     "travel": "Travel Product Market Research.ipynb",
-    "colombia": "Tendencia de Compra en eComerce Colombia (Spanish).ipynb",
+    "colombia": "Tendencia de Compra en eCommerce Colombia.ipynb",
 }
 
 

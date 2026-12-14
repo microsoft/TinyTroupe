@@ -1,0 +1,30 @@
+"""Re-read one participant's contribution to the archived Product Brainstorming focus group.
+
+Set FOCAL_SPEAKER to one of the recorded speakers (Oscar, Lisa Carter,
+Marcos Almeida). Keep the co-cited turns so an idea and someone else's
+response to it remain in context. This is not a new group discussion.
+"""
+
+import json
+from pathlib import Path
+
+
+FOCAL_SPEAKER = "Oscar"
+
+
+def study(run, publish):
+    archive = json.loads((Path(__file__).parent / "inputs/recording.json").read_text(encoding="utf-8"))
+    turns = archive["turns"]
+    speakers = {t["speaker"] for t in turns}
+    if FOCAL_SPEAKER not in speakers:
+        raise ValueError(f"Choose one recorded speaker: {', '.join(sorted(speakers))}.")
+    focal = {t["id"] for t in turns if t["speaker"] == FOCAL_SPEAKER}
+    findings = [f for f in archive["findings"] if focal.intersection(f["evidence"])]
+    cited = {tid for f in findings for tid in f["evidence"]}
+    run.update(kind="recorded", study_label="Focus group reanalysis", source=archive["source"],
+               question=f"Which published ideas cite {FOCAL_SPEAKER}, and who else shaped them?",
+               description="A speaker-led reading of the recorded Word workshop, including co-cited contributions.",
+               default_blocks=["findings", "conversation", "cast"], population=archive["population"],
+               turns=[t for t in turns if t["id"] in cited], findings=findings, limitations=archive["limitations"],
+               model_settings={"model_free": True, "source": "Offline selection of cited public workshop turns"})
+    publish()
