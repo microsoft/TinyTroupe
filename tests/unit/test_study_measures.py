@@ -5,12 +5,12 @@ from copy import deepcopy
 import pytest
 
 from tinytroupe.events import emit_event
-from tinytroupe_studio import starters
-from tinytroupe_studio.blocks import comparison
-from tinytroupe_studio.charts import ad_results
-from tinytroupe_studio.cross_totals import pooled_results
-from tinytroupe_studio.quality import single_quality
-from tinytroupe_studio.runner import validate_result
+from tinytroupe.studio import starters
+from tinytroupe.studio.blocks import comparison
+from tinytroupe.studio.charts import ad_results
+from tinytroupe.studio.cross_totals import pooled_results
+from tinytroupe.studio.quality import single_quality
+from tinytroupe.studio.runner import validate_result
 
 pytestmark = pytest.mark.core
 
@@ -33,6 +33,51 @@ class FixturePublisher:
 def _market():
     return {"id": "test-run", "number": 1, "question": "Would you buy it?", "status": "completed",
             "kind": "live", "template": "market-research", "turns": [], "findings": []}
+
+
+def test_discussion_publishes_only_attributed_passages_in_speaking_order():
+    """A proposal and a later objection need separate, inspectable sources."""
+    from tinytroupe.studio.components import StudyComponents
+
+    run = _market()
+    run["turns"] = [
+        dict(id="t5", speaker="A", round=1, text="Attach a note to the claim."),
+        dict(id="t8", speaker="B", round=1, text="Assign someone to review it."),
+        dict(id="t16", speaker="A", round=2, text="The reviewer may never respond."),
+    ]
+    finding = starters._discussion_finding(run, "A", [
+        "The reviewer may never respond.", "Attach a note to the claim.",
+    ])
+    assert finding["evidence"] == ["t5", "t16"]
+    assert finding["detail"] == "“Attach a note to the claim.”"
+    assert finding["excerpts"] == {"t16": "The reviewer may never respond."}
+    run["findings"] = [finding]
+    validate_result(run)
+    report = StudyComponents(run)
+    insights = report.block("findings")
+    transcript = report.block("conversation")
+    for t in (run["turns"][0], run["turns"][2]):
+        assert t["text"] in insights and f'href="#{t["id"]}"' in insights
+        assert f'id="{t["id"]}"' in transcript and t["text"] in transcript
+    assert "Assign someone" not in transcript
+
+
+@pytest.mark.parametrize("quote", ["", "Other speaker", "Private", "Prompt", "Invented", "Ambiguous", "First point."])
+def test_discussion_rejects_a_bad_second_passage(quote):
+    """A good first quote must not smuggle in an unsupported second claim."""
+    run = {"turns": [dict(id="a", speaker="A", text="First point. Ambiguous"),
+                     dict(id="b", speaker="B", text="Other speaker"),
+                     dict(id="c", speaker="A", text="Private", kind="action", type="THINK"),
+                     dict(id="d", speaker="A", text="Prompt", kind="stimulus", type="CONVERSATION"),
+                     dict(id="e", speaker="A", text="Ambiguous")]}
+    with pytest.raises(ValueError, match="public"):
+        starters._discussion_finding(run, "A", ["First point.", quote])
+
+
+def test_discussion_with_no_selected_passage_does_not_claim_a_proposal():
+    """An empty selection is an extraction outcome, not a participant's position."""
+    finding = starters._discussion_finding({"turns": []}, "A", [])
+    assert not finding["evidence"] and "No passage" in finding["detail"]
 
 
 @pytest.mark.parametrize(("events", "quote", "count"), [
@@ -178,8 +223,8 @@ def test_impossible_denominators_are_rejected_only_for_single_choice_measures():
 
 def test_custom_study_interruption_revision_and_artifact_are_distinct_evidence(tmp_path):
     """Two analysis questions can read the same scripted interaction without a universal ballot."""
-    from tinytroupe_studio.components import StudyComponents
-    from tinytroupe_studio.starters import record_scene
+    from tinytroupe.studio.components import StudyComponents
+    from tinytroupe.studio.starters import record_scene
 
     owner = FixtureParticipant("Blair", [])
     run = dict(turns=[], findings=[])
@@ -213,9 +258,9 @@ def test_custom_study_interruption_revision_and_artifact_are_distinct_evidence(t
 
 def test_joint_discussion_compares_sequence_without_pooling(tmp_path):
     """Editorial contrast of labeled fixture records, not an experiment proving an effect."""
-    from tinytroupe_studio import kit, workspace
-    from tinytroupe_studio.cross_run import REVIEW, render_cross_run
-    from tinytroupe_studio.files import save
+    from tinytroupe.studio import kit, workspace
+    from tinytroupe.studio.cross_run import REVIEW, render_cross_run
+    from tinytroupe.studio.files import save
 
     kit.initialize(tmp_path, "custom", None, False)
     objection = ("Casey", "A lost connection could erase the draft.")

@@ -3,7 +3,7 @@
 import re
 
 from tinytroupe.events import is_speech
-from tinytroupe_studio.starters import record_scene
+from tinytroupe.studio.starters import record_scene
 
 
 DESK = "Cedar"

@@ -294,6 +294,13 @@ class _ModelUseCapture:
         with _usage_lock:
             return deepcopy(self._actors)
 
+    def restore_bindings(self, bindings):
+        """Carry verified participant routes across checkpoints, not prior dispatch counts."""
+        with _usage_lock:
+            if self.rows or self._actors:
+                raise ValueError("Restore participant bindings before any model use.")
+            self._actors = deepcopy(bindings)
+
 
 @contextmanager
 def capture_model_use():

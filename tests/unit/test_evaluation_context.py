@@ -55,6 +55,7 @@ def test_complete_evidence_is_independent_of_ui_limit(setup, as_world):
 @pytest.mark.parametrize("proposition", [
     action_persona_adherence, hard_action_persona_adherence,
 ])
+@pytest.mark.real_llm
 def test_conditional_preference_with_complete_context(setup, consistent, proposition):
     """Use real evaluation calls and a contrary-persona control, not a desired-score stub."""
     person = reader()
@@ -112,6 +113,7 @@ def test_optional_timestamp_does_not_discard_valid_evidence(setup, role, simplif
 
 
 @pytest.mark.parametrize("as_world", [False, True])
+@pytest.mark.real_llm
 def test_extraction_preserves_long_public_answer_and_evidence_boundary(setup, as_world):
     """Real extraction must reach the final public fact without using private state."""
     person = TinyPerson("Long Answer Respondent")
@@ -148,6 +150,7 @@ def test_extraction_preserves_long_public_answer_and_evidence_boundary(setup, as
 
 
 @pytest.mark.parametrize("as_world", [False, True])
+@pytest.mark.real_llm
 def test_story_preserves_selected_events_without_display_truncation(setup, as_world):
     person = TinyPerson("Records Analyst")
     person.listen("EVENT_ONE")

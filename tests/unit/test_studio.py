@@ -14,18 +14,19 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from tinytroupe_studio import kit, workspace
-from tinytroupe_studio.charts import ad_results
-from tinytroupe_studio.chat import ChatLink, connected_studio
-from tinytroupe_studio.files import ASSETS
-from tinytroupe_studio.blocks import comparison
-from tinytroupe_studio.components import StudyComponents
-from tinytroupe_studio.cli import dispatch, parser
-from tinytroupe_studio.render import render
-from tinytroupe_studio.runner import execute, replay
-from tinytroupe_studio.server import server
+from notebook_sources import NOTEBOOKS
+from tinytroupe.studio import kit, workspace
+from tinytroupe.studio.charts import ad_results
+from tinytroupe.studio.chat import ChatLink, connected_studio
+from tinytroupe.studio.blocks import comparison
+from tinytroupe.studio.components import StudyComponents
+from tinytroupe.studio.cli import dispatch, parser
+from tinytroupe.studio.render import render
+from tinytroupe.studio.runner import execute, replay
+from tinytroupe.studio.server import server
 
 pytestmark = pytest.mark.core
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -37,14 +38,14 @@ def study(tmp_path):
 
 def test_kit_updates_only_reviewed_untouched_instructions(tmp_path):
     upstream = tmp_path / "upstream"
-    for path in ("tinytroupe_studio/assets", ".agents/skills", ".github/extensions/tinytroupe-studio"):
-        shutil.copytree(ASSETS.parents[1] / path, upstream / path)
+    for path in ("tinytroupe/studio/assets", ".agents/skills", ".github/extensions/tinytroupe-studio"):
+        shutil.copytree(ROOT / path, upstream / path)
     root = tmp_path / "study"
     assert not kit.initialize(root, "advertising", str(upstream), True)["conflicts"]
     assert not root.exists()
     kit.initialize(root, "advertising", str(upstream), False)
     program = (root / "simulation.py").read_bytes()
-    upstream_contract = upstream / "tinytroupe_studio/assets/study.md"
+    upstream_contract = upstream / "tinytroupe/studio/assets/study.md"
     upstream_contract.write_text("Revised study instructions.\n", encoding="utf-8")
     review = kit.update(root)
     assert list(review["changes"]) == ["AGENTS.md"]
@@ -100,8 +101,8 @@ def test_canvas_request_round_trip_and_stale_view(study):
 
 
 def test_model_hero_uses_selected_record_only(study):
-    from tinytroupe_studio.files import save
-    from tinytroupe_studio.model_settings import configured_settings
+    from tinytroupe.studio.files import save
+    from tinytroupe.studio.model_settings import configured_settings
 
     assert "when a run is recorded" in render(workspace.context(study))
     saved = replay(study)
@@ -129,14 +130,14 @@ def test_model_hero_uses_selected_record_only(study):
 def test_source_checks_travel_with_verbatim_results_and_scoped_joint_notes(study):
     from html import unescape
 
-    from tinytroupe_studio.cross_run import render_cross_run
-    from tinytroupe_studio.files import save
-    from tinytroupe_studio.source_checks import annotated_text
+    from tinytroupe.studio.cross_run import render_cross_run
+    from tinytroupe.studio.files import save
+    from tinytroupe.studio.source_checks import annotated_text
 
     first = replay(study, "apartment-ad")
     second = replay(study, "apartment-ad")
     joint = render_cross_run(study, offline=True)
-    cells = json.loads((ASSETS.parents[1] / "examples/Create Ad for Apartment.ipynb").read_bytes())["cells"]
+    cells = json.loads((NOTEBOOKS / "Create Ad for Apartment.ipynb").read_bytes())["cells"]
     ad = ast.literal_eval("".join(cells[8]["outputs"][1]["data"]["text/plain"]))["ad_copy"]
     assert ad in unescape(re.sub(r"<[^>]+>", "", joint))
     assert 'href="#joint-draft-1-check-draft-1"' in joint and 'id="joint-draft-1-check-draft-1"' in joint
@@ -157,7 +158,7 @@ def test_source_checks_travel_with_verbatim_results_and_scoped_joint_notes(study
 
 
 def test_non_draft_check_is_scoped_to_the_selected_result(study):
-    from tinytroupe_studio.files import save
+    from tinytroupe.studio.files import save
     run = replay(study, "advertising")
     ctx = workspace.context(study)
     assert '<div class="source-checks">' not in render(ctx)
@@ -169,7 +170,7 @@ def test_non_draft_check_is_scoped_to_the_selected_result(study):
 
 
 def test_cross_run_navigation_and_export_leave_selection_untouched(study, monkeypatch):
-    from tinytroupe_studio.cross_run import render_cross_run
+    from tinytroupe.studio.cross_run import render_cross_run
 
     first = replay(study)
     assert 'href="cross-run"' not in render(workspace.context(study))
@@ -189,10 +190,72 @@ def test_cross_run_navigation_and_export_leave_selection_untouched(study, monkey
     assert after["runs"] == [first["id"], second["id"]]
 
 
+def test_joint_title_uses_saved_questions_not_the_next_brief(study):
+    """A draft for a future experiment must not relabel saved results."""
+    from html import unescape
+    from tinytroupe.studio.cross_run import render_cross_run
+
+    original = replay(study)
+    replay(study)
+    (study / "brief.md").write_text("# An unexecuted draft")
+    for offline in (True, False):
+        page = unescape(render_cross_run(study, offline=offline))
+        assert f'<h1>{original["question"]}</h1>' in page and "An unexecuted draft" not in page
+    replay(study, "market-research")
+    page = render_cross_run(study)
+    assert "The saved questions differ" in page and "different research questions</h1>" in page
+    assert "An unexecuted draft" not in page
+
+
+@pytest.mark.parametrize("problem", ["missing", "quotation", "emphasis", "action"])
+def test_bad_citation_never_escapes_into_a_report(study, monkeypatch, problem):
+    """Preserve raw partial records but show only supported findings on every surface."""
+    from tinytroupe.studio import runner
+    from tinytroupe.studio.cross_run import render_cross_run
+
+    recorded = replay(study)
+    source = next(t for t in recorded["turns"] if t["id"] == "t1")
+    good = {"title": "Accepted reading", "detail": "Fixture only.", "evidence": ["t1"],
+            "excerpts": {"t1": source["text"]}}
+    bad = dict(good, title="Rejected reading")
+    bad.update({"missing": {"evidence": ["unknown"]},
+                "quotation": {"excerpts": {"t1": "[not the original words]"}},
+                "emphasis": {"excerpt_emphasis": {"t1": ["[not an excerpt phrase]"]}},
+                "action": {"event_evidence": ["t1"]}}[problem])
+
+    def procedure(run, publish):
+        run.update(turns=[source], findings=[good, bad], model_settings={"model_free": True})
+        if problem != "emphasis":
+            publish()
+
+    monkeypatch.setattr(runner.runpy, "run_path", lambda _: {"study": procedure})
+    with pytest.raises(ValueError):
+        execute(study)
+    ctx = workspace.context(study)
+    assert ctx["run"]["status"] == "partial" and ctx["run"]["findings"] == [good]
+    record = workspace.record_path(study, ctx["active"])
+    before = record.read_bytes()
+    assert json.loads(before)["findings"] == [good, bad]
+    pages = [render(ctx), render(ctx, False), render_cross_run(study), render_cross_run(study, offline=True)]
+    with server(study) as http:
+        worker = threading.Thread(target=http.serve_forever)
+        worker.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{http.server_port}/", timeout=5) as response:
+                pages.append(response.read().decode())
+        finally:
+            http.shutdown()
+            worker.join()
+    for page in pages:
+        assert "Accepted reading" in page and "Rejected reading" not in page
+        assert "Finding 2 excluded:" in page
+    assert record.read_bytes() == before
+
+
 def test_cross_run_review_scopes_citations_and_marks_new_runs(study):
     from tinytroupe.events import is_speech
-    from tinytroupe_studio.cross_run import REVIEW, render_cross_run
-    from tinytroupe_studio.files import save
+    from tinytroupe.studio.cross_run import REVIEW, render_cross_run
+    from tinytroupe.studio.files import save
 
     a, b = replay(study), replay(study)
     t = next(t for t in a["turns"] if is_speech(t))
@@ -216,7 +279,7 @@ def test_cross_run_review_scopes_citations_and_marks_new_runs(study):
 
 
 def test_selected_run_quality_precedes_cross_run_analysis(study):
-    from tinytroupe_studio.files import save
+    from tinytroupe.studio.files import save
 
     assert 'name="perspective"' not in render(workspace.context(study))
     run = replay(study, "market-research")
@@ -234,7 +297,7 @@ def test_selected_run_quality_precedes_cross_run_analysis(study):
 
 @pytest.mark.core
 def test_joint_pool_counts_responses_not_runs_and_keeps_original_quality():
-    from tinytroupe_studio.cross_totals import pooled_results
+    from tinytroupe.studio.cross_totals import pooled_results
 
     baseline = dict(question="Would you buy it?", kind="recorded", source="notebook cell 37",
                     stimuli={"Product": "Bottle of tomato soup."},
@@ -262,7 +325,7 @@ def test_joint_pool_counts_responses_not_runs_and_keeps_original_quality():
 
 
 def test_joint_first_choices_add_independent_votes_not_repeated_replays():
-    from tinytroupe_studio.cross_totals import pooled_results
+    from tinytroupe.studio.cross_totals import pooled_results
 
     base = dict(question="Which ad?", status="completed", default_blocks=["ranking"], source="cell 10",
                 stimuli={"A": "Short commute", "B": "Room for a desk"},
@@ -271,9 +334,35 @@ def test_joint_first_choices_add_independent_votes_not_repeated_replays():
     runs["fresh"].update(kind="live", comparison={"Simulated": {"A": 3, "B": 1}})
     result = pooled_results(runs)
     assert "Pooled first choices" in result and "4 of 7 valid first choices" in result
+    runs["continued"] = dict(runs["fresh"], id="continued", number=4, resumed_from="fresh")
+    runs["fresh"]["status"] = "partial"
+    assert "4 of 7 valid first choices" in pooled_results(runs)
 
 
-def test_partial_overview_distinguishes_later_reading_and_verifies_its_public_excerpt(study):
+@pytest.mark.parametrize("status", ["running", "failed", "partial", "completed"])
+def test_only_confirmed_continuation_counts_replace_the_parent(status):
+    """A resumed attempt is neither a new sample nor permission to drop existing ballots."""
+    from tinytroupe.studio.cross_totals import pooled_results
+
+    base = dict(question="Fixture choice", kind="live", default_blocks=["ranking"],
+                stimuli={"A": "First", "B": "Second"}, status="completed")
+    runs = {"a": dict(base, id="a", number=1, comparison={"Simulated": {"A": 3, "B": 1}}),
+            "b": dict(base, id="b", number=2, status="partial", comparison={"Simulated": {"A": 1, "B": 2}})}
+    child = runs["c"] = dict(base, id="c", number=3, status=status, resumed_from="b")
+    assert "4 of 7 valid first choices" in pooled_results(runs)
+    child["comparison"] = {"Simulated": {"A": 2, "B": 2}}
+    page = pooled_results(runs)
+    if status in ("running", "failed"):
+        assert "4 of 7 valid first choices" in page
+    else:
+        assert "5 of 8 valid first choices" in page
+        child["comparison"] = {"Simulated": {"A": 3, "B": 1}}
+        page = pooled_results(runs)
+        assert "4 of 7 valid first choices" in page and "Run 3 excluded" in page
+
+
+@pytest.mark.parametrize("extracted", [False, True])
+def test_partial_overview_distinguishes_later_reading_and_verifies_its_public_excerpt(study, extracted):
     from tinytroupe.events import is_speech
 
     replay(study)
@@ -281,6 +370,8 @@ def test_partial_overview_distinguishes_later_reading_and_verifies_its_public_ex
     ctx = workspace.context(study)
     run = ctx["run"]
     run["status"] = "partial"
+    if not extracted:
+        run["findings"] = []
     t = next(t for t in run["turns"] if is_speech(t))
     reviewed = dict(title="An exception", detail="A later interpretation.",
                     evidence=[t["id"]], excerpts={t["id"]: t["text"]})
@@ -289,14 +380,16 @@ def test_partial_overview_distinguishes_later_reading_and_verifies_its_public_ex
         page = render(ctx, live)
         assert "From the retrospective review" in page and "What survived the interruption." in page
         assert "An exception" in page and "Read source turn" in page
+        if not extracted:
+            assert f'id="{t["id"]}"' in page and not run["findings"]
     reviewed["excerpts"][t["id"]] = "An invented quotation"
     with pytest.raises(ValueError, match="verbatim"):
         render(ctx)
 
 
 def test_visual_scorecard_distinguishes_ties_missing_data_and_editorial_ratings(study):
-    from tinytroupe_studio.cross_sections import diagnostic_sections
-    from tinytroupe_studio.cross_run import _records
+    from tinytroupe.studio.cross_sections import diagnostic_sections
+    from tinytroupe.studio.cross_run import _records
 
     ids = [replay(study)["id"] for _ in range(3)]
     runs = _records(study)
@@ -318,7 +411,7 @@ def test_visual_scorecard_distinguishes_ties_missing_data_and_editorial_ratings(
 
 
 def test_cross_run_diagnostic_table_and_two_section_sets(study):
-    from tinytroupe_studio.cross_run import render_cross_run
+    from tinytroupe.studio.cross_run import render_cross_run
 
     replay(study, "market-research")
     replay(study, "market-research")
@@ -474,7 +567,7 @@ def test_each_demo_supplies_its_own_layout(study, demo):
         sections = re.findall(r'<section id="block-([^"]+)"', page)
         expected = run["default_blocks"]
         if interactive and "cast" in expected:
-            from tinytroupe_studio.components import BLOCKS
+            from tinytroupe.studio.components import BLOCKS
             expected = [*(b for b in expected if b != "cast" and BLOCKS[b].tab == "Overview"), "cast",
                         *(b for b in expected if BLOCKS[b].tab != "Overview")]
         assert sections == expected
@@ -642,12 +735,11 @@ def test_ratings_compare_shares_not_counts_and_use_named_control():
 def test_gazpacho_replay_matches_both_sources(tmp_path):
     kit.initialize(tmp_path, "market-research", None, False)
     record = replay(tmp_path)
-    repo = ASSETS.parents[1]
-    cells = json.loads((repo / "examples/Bottled Gazpacho Market Research.ipynb").read_text(
+    cells = json.loads((NOTEBOOKS / "Bottled Gazpacho Market Research.ipynb").read_text(
         encoding="utf-8"))["cells"]
     printed = "".join(cells[38]["outputs"][0]["data"]["text/plain"])
     sim = Counter({k: int(v) for k, v in re.findall(r"^([1-5])\s+(\d+)$", printed, re.M)})
-    with (repo / "data/empirical/07.19.2025 - Market Research - Bottled Gazpacho - Raw Data.csv").open(
+    with (ROOT / "data/empirical/07.19.2025 - Market Research - Bottled Gazpacho - Raw Data.csv").open(
             encoding="utf-8-sig", newline="") as f:
         survey = Counter(row["Vote"] for row in csv.DictReader(f))
     for group, src in zip(("Simulated shoppers", "Survey respondents"), (sim, survey)):
@@ -666,7 +758,7 @@ def test_gazpacho_replay_matches_both_sources(tmp_path):
 
 
 def test_insight_emphasis_preserves_verbatim_text_and_citation():
-    from tinytroupe_studio.blocks import findings
+    from tinytroupe.studio.blocks import findings
 
     text = "Only if it's < $5 & chilled."
     finding = {"title": "A condition", "detail": "One shopper’s limit.", "evidence": ["t"],
@@ -681,7 +773,7 @@ def test_insight_emphasis_preserves_verbatim_text_and_citation():
 
 
 def test_insight_citations_use_only_the_speakers_recorded_outcome():
-    from tinytroupe_studio.blocks import findings
+    from tinytroupe.studio.blocks import findings
 
     run = {"sample": {"outcome_label": "Choice & rank", "members": [
         {"name": "Iris", "outcome": 0}, {"name": "Alex", "outcome": "A < B"}]},
@@ -710,7 +802,7 @@ def test_gazpacho_export_omits_individual_profile_bios_and_does_not_infer_timing
 def test_population_plan_precedes_generated_profiles(study):
     run = replay(study)
     run["sample"] = {"target":4, "plan":[{"label":"Local readers", "group":"Local", "count":4}]}
-    from tinytroupe_studio.components import BLOCKS
+    from tinytroupe.studio.components import BLOCKS
     assert BLOCKS["population"].ready(run)
     fragment = StudyComponents(run, interactive=True).block("population")
     assert "0 of 4" in fragment and "Local readers" in fragment and "Generation timeline" not in fragment
@@ -765,8 +857,8 @@ def test_validation_replay_preserves_each_judgment_and_its_rubric(study):
 
 def test_interview_transcript_sources_and_evidence_boundary(study):
     from html import unescape
-    from tinytroupe_studio.runner import validate_result
-    from tinytroupe_studio.starters import _evidence
+    from tinytroupe.studio.runner import validate_result
+    from tinytroupe.studio.starters import _evidence
 
     run = replay(study, "persona-validation")
     ctx = workspace.context(study)
@@ -809,7 +901,7 @@ def test_world_capture_preserves_deliveries_with_rich_disabled(monkeypatch):
 def test_rich_and_html_recognize_the_same_events():
     from tinytroupe.utils.rendering import RichTextStyle
     from tinytroupe.events import STYLES, event_style
-    from tinytroupe_studio.transcript import conversation
+    from tinytroupe.studio.transcript import conversation
 
     for kind, subtype in [*STYLES, ("action", "CUSTOM_ACTION")]:
         style = event_style(kind, subtype)
@@ -826,7 +918,7 @@ def test_apartment_replay_keeps_extracted_copy_separate_from_the_brief(study):
     from html import unescape
 
     replay(study, "apartment-ad")
-    cells = json.loads((ASSETS.parents[1] / "examples/Create Ad for Apartment.ipynb").read_bytes())["cells"]
+    cells = json.loads((NOTEBOOKS / "Create Ad for Apartment.ipynb").read_bytes())["cells"]
     inputs = {a.targets[0].id: ast.literal_eval(a.value).strip()
               for a in ast.parse("".join(cells[3]["source"])).body if isinstance(a, ast.Assign)}
     ad = ast.literal_eval("".join(cells[8]["outputs"][1]["data"]["text/plain"]))["ad_copy"]

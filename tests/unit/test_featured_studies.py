@@ -2,7 +2,6 @@
 
 import ast
 from collections import Counter
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -10,20 +9,13 @@ import runpy
 
 import pytest
 
-from tinytroupe_studio import workspace
-from tinytroupe_studio.cli import dispatch, parser
-from tinytroupe_studio.files import ASSETS
-from tinytroupe_studio.recordings import EDITIONS, recording
-from tinytroupe_studio.runner import execute, replay
+from notebook_sources import recorded_cells
+from tinytroupe.studio import workspace
+from tinytroupe.studio.cli import dispatch, parser
+from tinytroupe.studio.recordings import EDITIONS, recording
+from tinytroupe.studio.runner import execute, replay
 
 pytestmark = pytest.mark.core
-
-
-def _notebook(title, record):
-    raw = (ASSETS.parents[1] / "examples" / f"{title}.ipynb").read_bytes().replace(b"\r\n", b"\n")
-    blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
-    assert blob in record["source"]
-    return json.loads(raw)["cells"]
 
 
 def _output(cells, cell, offset):
@@ -39,18 +31,12 @@ def _public(lines):
 
 @pytest.mark.parametrize("edition", EDITIONS)
 def test_current_gallery_source_matches_the_maintained_notebook(edition):
-    source = recording(edition)["source"]
-    citation = re.match(r"^(examples/[^/]+\.ipynb) · Git blob ([0-9a-f]{40})\b", source)
-    assert citation, f"{edition}: cite the maintained notebook path and its Git blob."
-    path, expected = citation.groups()
-    raw = (ASSETS.parents[1] / path).read_bytes().replace(b"\r\n", b"\n")
-    current = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
-    assert current == expected, f"{edition}: {path} changed. Review its saved outputs and refresh the packaged edition."
+    recorded_cells(recording(edition))
 
 
 def test_customer_interview_is_four_ordered_delivered_questions_and_public_answers():
     record = recording("customer-interview")
-    cells = _notebook("Interview with Customer", record)
+    cells = recorded_cells(record, "Interview with Customer.ipynb")
     assert len(record["exchanges"]) == len(record["turns"]) == 4
     for cell, (pair, answer) in enumerate(zip(record["exchanges"], record["turns"]), start=9):
         asking, question = _public(_output(cells, cell, 0))
@@ -65,7 +51,7 @@ def test_customer_interview_is_four_ordered_delivered_questions_and_public_answe
 
 def test_current_tv_has_exact_materials_ordered_votes_and_public_reasons():
     record = recording("advertising")
-    cells = _notebook("Advertisement for TV", record)
+    cells = recorded_cells(record, "Advertisement for TV.ipynb")
     copy = {item.targets[0].id[-1]: ast.literal_eval(item.value).strip()
             for item in ast.parse("".join(cells[3]["source"])).body
             if isinstance(item, ast.Assign) and re.fullmatch(r"tv_ad_[1-3]", item.targets[0].id)}
@@ -85,7 +71,7 @@ def test_current_tv_has_exact_materials_ordered_votes_and_public_reasons():
 
 def test_focus_group_links_speaker_refinements_separately_from_the_extractor_portfolio():
     record = recording("focus-group")
-    cells = _notebook("Product Brainstorming", record)
+    cells = recorded_cells(record, "Product Brainstorming.ipynb")
     for turn in record["turns"]:
         cell, out = map(int, re.findall(r"\d+", turn["source"]))
         header, text = _public(_output(cells, cell, out))
@@ -146,7 +132,7 @@ def test_editable_procedure_reads_original_data_without_claiming_an_independent_
 
 
 def test_reopening_examples_adds_missing_editions_without_rewriting_existing_studies(tmp_path, monkeypatch):
-    from tinytroupe_studio.catalog import Catalog
+    from tinytroupe.studio.catalog import Catalog
 
     monkeypatch.chdir(tmp_path)
     catalog = Catalog(tmp_path)
@@ -165,11 +151,11 @@ def test_reopening_examples_adds_missing_editions_without_rewriting_existing_stu
 
 
 def test_refresh_selects_the_current_edition_and_preserves_history_programs_and_previous_folders(tmp_path, monkeypatch):
-    from tinytroupe_studio.catalog import Catalog
-    from tinytroupe_studio.files import save
-    from tinytroupe_studio.home import render_home
-    from tinytroupe_studio.kit import MARKER
-    from tinytroupe_studio.render import render
+    from tinytroupe.studio.catalog import Catalog
+    from tinytroupe.studio.files import save
+    from tinytroupe.studio.home import render_home
+    from tinytroupe.studio.kit import MARKER
+    from tinytroupe.studio.render import render
 
     monkeypatch.chdir(tmp_path)
     catalog = Catalog(tmp_path)
@@ -214,7 +200,7 @@ def test_refresh_selects_the_current_edition_and_preserves_history_programs_and_
 
 
 def test_repeated_publication_of_identical_notebook_blob_does_not_duplicate_votes():
-    from tinytroupe_studio.cross_totals import pooled_results
+    from tinytroupe.studio.cross_totals import pooled_results
 
     current = dict(recording("advertising"), kind="recorded", status="completed", number=2, id="current")
     old = {**current, "number": 1, "id": "previous",

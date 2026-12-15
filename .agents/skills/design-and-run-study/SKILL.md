@@ -1,6 +1,6 @@
 ---
 name: design-and-run-study
-description: Design or operate a TinyTroupe study, from research question and population through a bounded run or follow-up.
+description: Design or operate a TinyTroupe study, from research question and population through an approved run, checkpoint continuation or follow-up.
 ---
 
 Start with the behavior the researcher wants to observe. For example, two
@@ -64,12 +64,40 @@ Open a connected studio with Copilot's `tinytroupe_open_studio` or Claude's
 TinyTroupe channel `open_studio`. Without one, use `tinytroupe serve`.
 Open the URL in the browser canvas or beside chat. For an offline tour use `tinytroupe replay`; see
 `tinytroupe replay --help` for the available notebook studies. Replays
-present recorded results, not a new simulation. For a real simulation preview the
-configured profiles for participants, verification, extraction and any embedding
-or media operations, plus population, rounds and costs. For a legacy `[OpenAI]`
+present recorded results, not a new simulation. For a real simulation show the
+program, `tinytroupe preflight` routes for participants, verification, extraction
+and any embedding or media operations, plus population, rounds and expected cost.
+Unknown pricing is not zero. For a legacy `[OpenAI]`
 file, follow `migrate-model-config` in a new working folder first. Obtain
-explicit authorization before `tinytroupe run --allow-model-calls`. For a
-selected follow-up inspect the saved request and parent turn; pass its ID with
+explicit authorization before `tinytroupe run --allow-model-calls`.
+
+**Allowances.** Show whether `[Studio] ENFORCE_LIMITS` is on (default off).
+Configured `MAX_MODEL_CALLS` and `MAX_OUTPUT_TOKENS` apply only when on.
+For large, parallel or expensive studies, estimate calls including retries,
+verification, extraction and embeddings. Offer a small pilot and a per-run
+allowance. Help set the INI with permission or add approved `--max-model-calls N`
+and/or `--max-output-tokens N`. Pass the same flags to `tinytroupe preflight`
+and read `effective_limits` and the status of each required route before approval.
+Use the exact `[Studio]` section name. Explicit flags always bind; the tighter limit
+wins. These bound uncached attempts and reserved output, not money. Copilot CLI
+and custom transports cannot enforce them. Explain this before approval; do not
+silently drop a limit or switch providers.
+
+**Continuations.** Before long work, offer `[Studio] PRIVATE_RUN_BUNDLES = True`
+only after checking that copying the program, brief, inputs and private state is
+appropriate. Keep secrets out of those files. For custom work implement
+`resume(run, publish, state)` and `publish.checkpoint(state)` at completed,
+repeat-safe units. Never checkpoint an ambiguous external write. A stopped run
+is not permission to repeat it. Inspect the parent, latest checkpoint and any
+later work; reconcile uncertain effects first. Show what might be repeated
+or billed and obtain fresh approval for `tinytroupe run --resume RUN_ID
+--allow-model-calls` plus applicable limits. Follow `continued_by` rather than
+reusing a consumed parent. By default only two recovery boundaries are kept per
+invocation. Never select an earlier `--checkpoint SHA256` without explaining
+the additional work and obtaining explicit approval. The child includes earlier evidence,
+not a new sample. Do not alter saved files to force compatibility.
+
+For a selected follow-up inspect the saved request and parent turn; pass its ID with
 `--request ID`. A new run is not a continuation of the participants' memory
 unless the project program explicitly restores it. Verify the resulting
 record. Never fabricate results or silently retry a partially completed run.

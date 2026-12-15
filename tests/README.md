@@ -6,7 +6,24 @@
 |-----------|---------|
 | `unit/` | Unit tests for individual components (agents, memory, config, extraction, etc.) |
 | `scenarios/` | End-to-end scenario tests (brainstorming, advertisements, market research) |
+| `browser/studio.py` | Separate Python Playwright gate for the offline canvas; run explicitly with `./dev.sh test tests/browser/studio.py` |
 | `non_functional/` | Non-functional tests (security) |
+
+## Studio release acceptance
+
+See the [host acceptance rubric](../agentic-tests/README.md). A plugin lifecycle
+check is not an assistant session. The separate live pilot is opt-in: review
+the focus-group program and effective routes in a clean study, then authorize
+two participants, two rounds and an allowance **per trial**. The default stays
+at five attempts, so budget for up to five times that allowance. Only after
+approval set `TINY_TROUPE_RUN_LIVE_STUDIO=1` and `TINY_TROUPE_PILOT_MAX_CALLS`
+to a positive approved integer, then run `./dev.sh test tests/scenarios/test_studio_pilot.py`.
+Use the same clean environment and provider defaults you reviewed. Report
+every attempt; do not treat a skipped test as evidence of release readiness.
+The live focus-group check requires public speech and at least one linked
+passage. It checks every selected passage against the cited speaker's words.
+A silent group may be a valid study outcome, but it cannot demonstrate that
+the citation workflow worked.
 
 ## LLM Testing Philosophy
 
@@ -25,7 +42,14 @@ bypasses its previous response once; the new response replaces it when caching i
 enabled. Other request keys are left alone. Checkpoints written in a previous trial
 are not replayed on a retry. This is separate from transport or model-output retries
 inside one operation. An unmarked test does not gain retries by calling a
-provider method.
+provider method. `-m "not real_llm"` alone is **not an offline guarantee**.
+For the offline core run, use `./dev.sh test tests --offline -m "core and not slow"`.
+`--offline` excludes declared real-model tests and rejects non-loopback Python
+socket connections and lookups. It does not isolate native tools or subprocesses;
+[release CI](../.github/workflows/release-checks.yml) additionally disables
+container networking. Provision `cl100k_base` and `o200k_base` tokenizer data
+before disconnecting (`python -c 'import tiktoken; tiktoken.get_encoding("cl100k_base"); tiktoken.get_encoding("o200k_base")'`).
+This may download tokenizer tables, not model responses.
 
 The terminal reports **empirical pass@k**: the fraction of executed, marked test
 cases that passed within the first `k` trials. Each parameter case counts once;
@@ -52,7 +76,10 @@ notebooks, not a new simulation. Tests read the notebooks directly, checking
 their Git blobs, zero-based cell/output citations, public speech, extracted
 artifacts and aggregate counts. For gazpacho the reference is the maintained
 **Bottled Gazpacho Market Research** notebook (with behavior correction) plus
-the separate survey’s rating column.
+the separate survey’s rating column. The [notebook source checks](notebook_sources.py)
+pair the original seven recording hashes with the reviewed hashes of the
+files in `examples/notebooks/` after rebasing paths. The saved outputs and
+published citations did not change. A different current file fails validation.
 If the source changes, review and refresh the packaged edition. Never use an
 older blob to pass a current-edition check, or rewrite an existing user’s `run.json`.
 

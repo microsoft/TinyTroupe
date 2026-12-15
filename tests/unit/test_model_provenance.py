@@ -13,9 +13,9 @@ from tinytroupe import ConfigManager, clients, config_manager, utils
 from tinytroupe.agent import TinyPerson
 from tinytroupe.model_profiles import (ModelProfiles, capture_model_use, effective_endpoint, finish_model_use,
                                record_model_use, text_binding)
-from tinytroupe_studio import interview_engine, interviews, kit, runner, workspace
-from tinytroupe_studio.files import save
-from tinytroupe_studio.render import render
+from tinytroupe.studio import interview_engine, interviews, kit, runner, workspace
+from tinytroupe.studio.files import save
+from tinytroupe.studio.render import render
 
 pytestmark = pytest.mark.core
 DEFAULTS = Path(__file__).resolve().parents[2] / "tinytroupe/config.ini"

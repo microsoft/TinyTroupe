@@ -223,6 +223,7 @@ def test_generation_exhaustion_is_explicit_and_restores_sample(
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_generate_person(setup):
     """Test basic single person generation with simple context."""
     bank_spec = """
@@ -242,6 +243,7 @@ def test_generate_person(setup):
     ), f"Proposition is false according to the LLM."
 
 
+@pytest.mark.real_llm
 def test_generate_person_with_different_temperatures(setup):
     """Test person generation with different temperature settings.
     Note: This test only runs for models that contain 'gpt-4' in their name,
@@ -274,6 +276,7 @@ def test_generate_person_with_different_temperatures(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_generate_person_with_post_processing(setup):
     """Test person generation with post-processing function."""
     context = "A consulting firm."
@@ -292,6 +295,7 @@ def test_generate_person_with_post_processing(setup):
     assert consultant.get("certification") == "PMP"
 
 
+@pytest.mark.real_llm
 def test_generate_people(setup):
     """Test basic multiple people generation."""
     general_context = "We are performing some market research, and in that examining the whole of the American population."
@@ -327,6 +331,7 @@ def test_generate_people(setup):
         assert person.name is not None
 
 
+@pytest.mark.real_llm
 def test_generate_people_2(setup):
     """Test generating people equal to population size."""
     general_context = "We are performing some market research, and in that examining the whole of the American population."
@@ -360,6 +365,7 @@ def test_generate_people_2(setup):
         assert person.name is not None
 
 
+@pytest.mark.real_llm
 def test_generate_people_with_different_particularities(setup):
     """Test generating people with different agent particularities."""
     context = "A diverse urban community."
@@ -395,6 +401,7 @@ def test_generate_people_with_different_particularities(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_generate_people_with_post_processing(setup):
     """Test generating multiple people with post-processing function."""
     context = "A research institution."
@@ -417,6 +424,7 @@ def test_generate_people_with_post_processing(setup):
         assert researcher.get("security_clearance") == "Level 2"
 
 
+@pytest.mark.real_llm
 def test_create_factory_from_demography_file(setup):
     """Test creating factory from demographic JSON file."""
     # Create a temporary demographic file
@@ -450,6 +458,7 @@ def test_create_factory_from_demography_file(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_create_factory_from_demography_dict(setup):
     """Test creating factory from demographic dictionary."""
     demography_data = {
@@ -473,6 +482,7 @@ def test_create_factory_from_demography_dict(setup):
         assert person.name is not None
 
 
+@pytest.mark.real_llm
 def test_multiple_factories_sequentially(setup):
     """Test creating and using multiple factories one after another."""
     # First factory for investment firm
@@ -510,6 +520,7 @@ def test_multiple_factories_sequentially(setup):
     assert len(set(names)) == len(names)  # All names should be unique
 
 
+@pytest.mark.real_llm
 def test_multiple_factories_same_context_different_particularities(setup):
     """Test multiple factories with same context but different agent particularities."""
     context = "A large university with diverse academic departments."
@@ -556,6 +567,7 @@ def test_multiple_factories_same_context_different_particularities(setup):
         )
 
 
+@pytest.mark.real_llm
 def test_factory_with_sampling_plan_initialization(setup):
     """Test factory that uses sampling plan initialization."""
     sampling_space_description = """
@@ -590,6 +602,7 @@ def test_factory_with_sampling_plan_initialization(setup):
     assert len(more_people) == 3
 
 
+@pytest.mark.real_llm
 def test_factory_population_size_constraints(setup):
     """Test population size constraints and error handling."""
     factory = TinyPersonFactory(
@@ -611,6 +624,7 @@ def test_factory_population_size_constraints(setup):
     assert len(res) == 0
 
 
+@pytest.mark.real_llm
 def test_factory_name_uniqueness_across_factories(setup):
     """Test that names remain unique across multiple factory instances."""
     context1 = "Technology startup in Silicon Valley."
@@ -637,6 +651,7 @@ def test_factory_name_uniqueness_across_factories(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_factory_pipeline_with_set_in_sampling_dimensions(setup, caplog):
     """Regression test: debug logging must not crash when sampling_dimensions contains sets.
 
@@ -736,6 +751,7 @@ def test_factory_error_handling(setup):
         factory.generate_people(5)
 
 
+@pytest.mark.real_llm
 def test_factory_complex_market_research_scenario(setup):
     """Test complex scenario similar to travel market research notebook."""
     # Create multiple factories for different market segments
@@ -784,6 +800,7 @@ def test_factory_complex_market_research_scenario(setup):
 
 
 @pytest.mark.slow
+@pytest.mark.real_llm
 def test_large_scale_generation_multiple_industries(setup):
     """Test generating large numbers of people (100 per factory) across multiple industry factories."""
     # Create factories for different industries
@@ -863,6 +880,7 @@ def test_large_scale_generation_multiple_industries(setup):
     ), f"Total people generated {total_generated} outside expected range of 360-440"
 
 
+@pytest.mark.real_llm
 def test_large_scale_generation_geographic_regions(setup):
     """Test generating large numbers of people across different geographic regions."""
     # Create factories for different geographic regions
@@ -962,6 +980,7 @@ def test_large_scale_generation_geographic_regions(setup):
     ), "Names should be unique across all geographic regions"
 
 @pytest.mark.slow
+@pytest.mark.real_llm
 def test_large_scale_generation_performance_and_consistency(setup):
     """Test performance and consistency of large-scale generation across multiple runs."""
     # Create a factory with a well-defined sampling space

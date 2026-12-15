@@ -94,6 +94,7 @@ class TestProfiler:
 
     @pytest.mark.core
     @pytest.mark.parametrize("representation", ["legacy_dict", "nested_dict", "tiny_person"])
+    @pytest.mark.real_llm
     def test_profile_persona_preferences(self, setup, representation):
         """Canonical preferences and legacy flat dictionaries retain all profile facets."""
         preferences = {
@@ -156,6 +157,7 @@ class TestProfiler:
         }
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_likes_dislikes_use_real_shared_topics(self, setup, contrasting_preferences):
         """Use a real semantic partition without fixing its choice of category labels."""
         profiler = Profiler(normalization_max_clusters=2)
@@ -198,6 +200,7 @@ class TestProfiler:
 
     @pytest.mark.core
     @pytest.mark.parametrize("as_person", [False, True])
+    @pytest.mark.real_llm
     def test_structured_persona_facets_reach_real_normalization(self, setup, as_person):
         """Structured fields must survive extraction, real clustering and coverage counting."""
         definition = {

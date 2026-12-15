@@ -17,6 +17,7 @@ from testing_utils import *
 from tinytroupe.enrichment.tiny_styler import TinyStyler
 
 
+@pytest.mark.real_llm
 def test_apply_style():
     """Test the basic functionality of apply_style using the actual LLM."""
     content_to_style = textwrap.dedent(
@@ -89,6 +90,7 @@ def test_apply_style():
     logger.debug(f"Styling result: {result}")
 
 
+@pytest.mark.real_llm
 def test_apply_style_with_different_styles():
     """Test applying different styles to the same content."""
     content_to_style = "We need to improve our customer retention strategies to boost quarterly performance."
@@ -139,6 +141,7 @@ def test_apply_style_with_different_styles():
     for style, result in results.items():
         logger.debug(f"{style} styling result: {result}")
 
+@pytest.mark.real_llm
 def test_context_cache_usage():
     """Test that context cache is properly used when enabled."""
     # Create styler with context caching enabled
@@ -170,6 +173,7 @@ def test_context_cache_usage():
     assert len(styler.context_cache) == 3, "Context cache should now contain 3 entries"
 
 
+@pytest.mark.real_llm
 def test_temperature_parameter():
     """Test that temperature parameter works with gpt-5-mini (which only supports temperature=1.0)."""
     content_to_style = "The product launch is scheduled for next month."

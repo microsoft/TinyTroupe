@@ -5,19 +5,20 @@ import shutil
 
 import pytest
 
-from tinytroupe_studio import kit
-from tinytroupe_studio.files import ASSETS, load, save
+from tinytroupe.studio import kit
+from tinytroupe.studio.files import load, save
 
 
 pytestmark = pytest.mark.core
-INVENTORY = Path("tinytroupe_studio/assets/version.json")
+ROOT = Path(__file__).resolve().parents[2]
+INVENTORY = Path("tinytroupe/studio/assets/version.json")
 
 
 @pytest.fixture
 def linked(tmp_path):
     source, project = tmp_path / "source", tmp_path / "project"
-    for path in ("tinytroupe_studio/assets", ".agents/skills", ".github/extensions/tinytroupe-studio"):
-        shutil.copytree(ASSETS.parents[1] / path, source / path)
+    for path in ("tinytroupe/studio/assets", ".agents/skills", ".github/extensions/tinytroupe-studio"):
+        shutil.copytree(ROOT / path, source / path)
     kit.initialize(project, "custom", str(source), False)
     return project, source
 

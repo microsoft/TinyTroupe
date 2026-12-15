@@ -8,9 +8,9 @@ from threading import Event
 import pytest
 
 from tinytroupe.events import emit_event
-from tinytroupe_studio import kit, runner, workspace
-from tinytroupe_studio.execution_view import execution_view
-from tinytroupe_studio.starters import record_scene
+from tinytroupe.studio import kit, runner, workspace
+from tinytroupe.studio.execution_view import execution_view
+from tinytroupe.studio.starters import record_scene
 
 pytestmark = pytest.mark.core
 
@@ -341,6 +341,8 @@ def test_builtin_preparation_and_actual_stimuli(tmp_path, monkeypatch, template,
 
     kit.initialize(tmp_path, template, None, False)
     monkeypatch.chdir(tmp_path)
+    if template == "focus-group":
+        (tmp_path / "brief.md").write_text("Review the memo in front of you now.", encoding="utf-8")
     monkeypatch.setattr(TinyPerson, "all_agents", {})
     monkeypatch.setattr(TinyWorld, "all_environments", {})
     monkeypatch.setattr(TinyPerson, "act", stop_before_model)
@@ -357,5 +359,68 @@ def test_builtin_preparation_and_actual_stimuli(tmp_path, monkeypatch, template,
     assert run["agent_details"]["Iris"] == {"Role": "Data scientist",
                                             "Goals": "Make analyses reusable without losing provenance."}
     assert run["agent_details"]["Oscar"]["Role"] == "Architect"
+    if template == "focus-group":
+        assert {t["text"] for t in run["turns"]} == {run["brief"]}
     if template == "advertising":
         assert run["agent_details"]["Copywriter"] == {"Role": "Copywriter"}
+
+
+@pytest.mark.parametrize("template", ["focus-group", "advertising", "market-research"])
+def test_pilot_restores_preparation_without_replaying_published_stimuli(tmp_path, monkeypatch, template):
+    """Exercise actual participant serialization and restore; stop before any model work."""
+    from tinytroupe.agent import TinyPerson
+    from tinytroupe.environment import TinyWorld
+
+    def stop(*args, **kwargs):
+        raise KeyboardInterrupt()
+
+    kit.initialize(tmp_path, template, None, False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.ini").write_text("[Studio]\nPRIVATE_RUN_BUNDLES=True\n")
+    monkeypatch.setattr(TinyPerson, "act", stop)
+    monkeypatch.setattr(TinyWorld, "run", stop)
+    original = None
+    for _ in range(2):
+        monkeypatch.setattr(TinyPerson, "all_agents", {})
+        monkeypatch.setattr(TinyWorld, "all_environments", {})
+        with pytest.raises(KeyboardInterrupt):
+            runner.execute(tmp_path, resume=original["id"] if original else None)
+        saved = workspace.context(tmp_path)["run"]
+        assert saved["checkpoint_sha256"] and saved["turns"]
+        if original:
+            assert saved["resumed_from"] == original["id"]
+            assert statuses(saved) == statuses(original)
+            assert [t["text"] for t in saved["turns"]] == [t["text"] for t in original["turns"]]
+        original = saved
+
+
+def test_continued_world_skips_a_finished_round(tmp_path, monkeypatch):
+    """Use real world and memory serialization; no generated participant behavior."""
+    from tinytroupe.agent import TinyPerson
+    from tinytroupe.environment import TinyWorld
+
+    kit.initialize(tmp_path, "focus-group", None, False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "config.ini").write_text("[Studio]\nPRIVATE_RUN_BUNDLES=True\n")
+    rounds = []
+
+    def stop_on_second_round(world, steps, *, return_actions):
+        """Exercise only the pilot's real broadcasts, not a model-backed turn."""
+        assert steps == 1 and return_actions
+        rounds.append(len(world.agents[0].episodic_memory.retrieve_all("stimulus")))
+        if len(rounds) > 1:
+            raise KeyboardInterrupt()
+        return [{person.name: [] for person in world.agents}]
+
+    monkeypatch.setattr(TinyWorld, "run", stop_on_second_round)
+    parent = None
+    for _ in range(2):
+        monkeypatch.setattr(TinyPerson, "all_agents", {})
+        monkeypatch.setattr(TinyWorld, "all_environments", {})
+        with pytest.raises(KeyboardInterrupt):
+            runner.execute(tmp_path, resume=parent)
+        run = workspace.context(tmp_path)["run"]
+        assert run["steps"][1]["done"] == 1
+        parent = run["id"]
+    assert rounds == [1, 2, 2]
+    assert run["steps"][1]["carried_units"] == 1

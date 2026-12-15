@@ -21,6 +21,7 @@ from tinytroupe.enrichment import TinyEnricher
 from tinytroupe.tools import TinyWordProcessor
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_enrich_content():
 
     content_to_enrich = textwrap.dedent(\
@@ -73,6 +74,7 @@ def test_enrich_content():
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_enrich_document_with_embedded_code():
     """Enrichment preserves document sections before and after an embedded code block."""
     content = textwrap.dedent("""\
@@ -109,6 +111,7 @@ def test_enrich_document_with_embedded_code():
 
 @pytest.mark.core
 @pytest.mark.parametrize("acknowledged", [False, True])
+@pytest.mark.real_llm
 def test_enrichment_preserves_action_status_live(setup, acknowledged):
     """Actual expansion preserves both unresolved and genuinely completed request stages."""
     content = "# Review handoff\n\nLeah delivered the inspection report to the archive.\n"
@@ -248,6 +251,7 @@ def test_word_processor_enrichment_minimum():
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_enrichment_preserved_fivefold_failure():
     """Exercise the actual retained consultant source with a real model call."""
     path = Path(__file__).parents[1] / "data" / "enrichment_regression.json"

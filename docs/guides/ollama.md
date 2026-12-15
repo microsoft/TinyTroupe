@@ -1,4 +1,4 @@
-# Ollama support in TinyTroupe 0.10.0rc1
+# Ollama support in TinyTroupe 0.10
 
 Ollama support is experimental. Choose a model that supports the operations
 and response formats your study needs. A successful route check does not

@@ -38,13 +38,15 @@ class TinyStyler(JsonSerializableRegistry):
     the original information.
     &#34;&#34;&#34;
 
-    def __init__(self, use_past_results_in_context=False) -&gt; None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -&gt; None:
         &#34;&#34;&#34;
         Initialize the TinyStyler.
 
         Args:
             use_past_results_in_context (bool): Whether to use past styling results in the context.
+            model_profiles: Optional operation-to-profile assignments for this styler.
         &#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
         self.context_cache = []
 
@@ -79,6 +81,7 @@ class TinyStyler(JsonSerializableRegistry):
 
         # Initialize the LLMChat with appropriate templates
         chat = LLMChat(
+            component=self,
             system_template_name=&#34;styler.system.mustache&#34;,
             user_template_name=&#34;styler.user.mustache&#34;,
             base_module_folder=&#34;enrichment&#34;,
@@ -126,7 +129,7 @@ class TinyStyler(JsonSerializableRegistry):
 <dl>
 <dt id="tinytroupe.enrichment.tiny_styler.TinyStyler"><code class="flex name class">
 <span>class <span class="ident">TinyStyler</span></span>
-<span>(</span><span>use_past_results_in_context=False)</span>
+<span>(</span><span>use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A class for applying a specified writing or speaking style to content while preserving
@@ -136,6 +139,8 @@ the original information.</p>
 <dl>
 <dt><strong><code>use_past_results_in_context</code></strong> :&ensp;<code>bool</code></dt>
 <dd>Whether to use past styling results in the context.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Optional operation-to-profile assignments for this styler.</dd>
 </dl></div>
 <details class="source">
 <summary>
@@ -147,13 +152,15 @@ the original information.</p>
     the original information.
     &#34;&#34;&#34;
 
-    def __init__(self, use_past_results_in_context=False) -&gt; None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -&gt; None:
         &#34;&#34;&#34;
         Initialize the TinyStyler.
 
         Args:
             use_past_results_in_context (bool): Whether to use past styling results in the context.
+            model_profiles: Optional operation-to-profile assignments for this styler.
         &#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
         self.context_cache = []
 
@@ -188,6 +195,7 @@ the original information.</p>
 
         # Initialize the LLMChat with appropriate templates
         chat = LLMChat(
+            component=self,
             system_template_name=&#34;styler.system.mustache&#34;,
             user_template_name=&#34;styler.user.mustache&#34;,
             base_module_folder=&#34;enrichment&#34;,
@@ -291,6 +299,7 @@ the original information.</p>
 
     # Initialize the LLMChat with appropriate templates
     chat = LLMChat(
+        component=self,
         system_template_name=&#34;styler.system.mustache&#34;,
         user_template_name=&#34;styler.user.mustache&#34;,
         base_module_folder=&#34;enrichment&#34;,

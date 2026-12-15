@@ -44,6 +44,8 @@ class Normalizer:
         verbose: bool = False,
         max_length: Optional[int] = None,
         chunk_size: int = 240,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;Create up to n themes; large collections use frozen themes and bounded batches.
 
@@ -53,6 +55,7 @@ class Normalizer:
             verbose: Whether to print progress counts.
             max_length: Positive label-length ceiling, defaulting to 40 characters.
             chunk_size: Maximum items per assignment call, between 1 and 240.
+            model_profiles: Optional operation-to-profile assignments, including the initial partition.
 
         Invalid responses raise ValueError rather than rewriting, dropping or
         assigning unmatched source text to an arbitrary fallback category.
@@ -65,6 +68,7 @@ class Normalizer:
             raise ValueError(&#34;max_length must be a positive integer or None.&#34;)
         if type(chunk_size) is not int or not 1 &lt;= chunk_size &lt;= 240:
             raise ValueError(&#34;chunk_size must be an integer between 1 and 240.&#34;)
+        self.model_profiles = dict(model_profiles or {})
         self.elements = list(elements)
         self.n = n
         self.verbose = verbose
@@ -146,7 +150,7 @@ class Normalizer:
             base_module_folder=&#34;extraction&#34;,
             rendering_configs={&#34;payload&#34;: json.dumps(payload, ensure_ascii=False)},
         )
-        response = client().send_message(messages, response_format={
+        response = client(component=self).send_message(messages, response_format={
             &#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
                 &#34;name&#34;: template.replace(&#34;.&#34;, &#34;_&#34;), &#34;strict&#34;: True, &#34;schema&#34;: schema,
             },
@@ -230,7 +234,7 @@ class Normalizer:
 <dl>
 <dt id="tinytroupe.extraction.normalizer.Normalizer"><code class="flex name class">
 <span>class <span class="ident">Normalizer</span></span>
-<span>(</span><span>elements: List[str], n: int, verbose: bool = False, max_length: int | None = None, chunk_size: int = 240)</span>
+<span>(</span><span>elements: List[str], n: int, verbose: bool = False, max_length: int | None = None, chunk_size: int = 240, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Partition text semantically while reconstructing exact source occurrences.</p>
@@ -247,6 +251,8 @@ class Normalizer:
 <dd>Positive label-length ceiling, defaulting to 40 characters.</dd>
 <dt><strong><code>chunk_size</code></strong></dt>
 <dd>Maximum items per assignment call, between 1 and 240.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Optional operation-to-profile assignments, including the initial partition.</dd>
 </dl>
 <p>Invalid responses raise ValueError rather than rewriting, dropping or
 assigning unmatched source text to an arbitrary fallback category.</p></div>
@@ -264,6 +270,8 @@ assigning unmatched source text to an arbitrary fallback category.</p></div>
         verbose: bool = False,
         max_length: Optional[int] = None,
         chunk_size: int = 240,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;Create up to n themes; large collections use frozen themes and bounded batches.
 
@@ -273,6 +281,7 @@ assigning unmatched source text to an arbitrary fallback category.</p></div>
             verbose: Whether to print progress counts.
             max_length: Positive label-length ceiling, defaulting to 40 characters.
             chunk_size: Maximum items per assignment call, between 1 and 240.
+            model_profiles: Optional operation-to-profile assignments, including the initial partition.
 
         Invalid responses raise ValueError rather than rewriting, dropping or
         assigning unmatched source text to an arbitrary fallback category.
@@ -285,6 +294,7 @@ assigning unmatched source text to an arbitrary fallback category.</p></div>
             raise ValueError(&#34;max_length must be a positive integer or None.&#34;)
         if type(chunk_size) is not int or not 1 &lt;= chunk_size &lt;= 240:
             raise ValueError(&#34;chunk_size must be an integer between 1 and 240.&#34;)
+        self.model_profiles = dict(model_profiles or {})
         self.elements = list(elements)
         self.n = n
         self.verbose = verbose
@@ -366,7 +376,7 @@ assigning unmatched source text to an arbitrary fallback category.</p></div>
             base_module_folder=&#34;extraction&#34;,
             rendering_configs={&#34;payload&#34;: json.dumps(payload, ensure_ascii=False)},
         )
-        response = client().send_message(messages, response_format={
+        response = client(component=self).send_message(messages, response_format={
             &#34;type&#34;: &#34;json_schema&#34;, &#34;json_schema&#34;: {
                 &#34;name&#34;: template.replace(&#34;.&#34;, &#34;_&#34;), &#34;strict&#34;: True, &#34;schema&#34;: schema,
             },

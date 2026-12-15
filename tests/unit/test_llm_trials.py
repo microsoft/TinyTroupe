@@ -11,6 +11,32 @@ pytest_plugins = ["pytester"]
 
 
 @pytest.mark.core
+def test_offline_selection_and_connection_guard(pytester, monkeypatch):
+    """Explicit live cases are deselected; an accidental external connection fails before DNS."""
+    tests_dir = Path(__file__).resolve().parents[1]
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(map(str, (tests_dir, tests_dir.parent))),
+                       prepend=os.pathsep)
+    pytester.makeconftest((tests_dir / "conftest.py").read_text(encoding="utf-8"))
+    pytester.makepyfile("""
+        import sys
+        import pytest
+
+        @pytest.mark.real_llm
+        def test_live():
+            pytest.fail('live case selected')
+
+        def test_local():
+            sys.audit('socket.connect', None, ('127.0.0.1', 80))
+
+        def test_missed_marker():
+            sys.audit('socket.getaddrinfo', 'example.invalid', 443, 0, 0, 0)
+    """)
+    run = pytester.runpytest_subprocess("-q", "--offline", "--tb=short")
+    run.assert_outcomes(passed=1, failed=1, deselected=1)
+    run.stdout.fnmatch_lines(["*External connection attempted under --offline*"])
+
+
+@pytest.mark.core
 def test_llm_trial_lifecycle(pytester, monkeypatch):
     tests_dir = Path(__file__).resolve().parents[1]
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(map(str, (tests_dir, tests_dir.parent))),

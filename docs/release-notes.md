@@ -1,17 +1,40 @@
 # Release notes
 
 This is the TinyTroupe news archive, newest first. The [README](../README.md#latest-news)
-summarizes the three latest announcements. Each entry describes its own
+summarizes the latest release. Each entry describes its own
 revision; use the [installation instructions](../README.md#installation) for the current checkout.
 
-## 0.10.0rc1: agentic study projects and named models
+## 0.10: agentic study projects and named models
 
-The Python library remains usable directly or in notebooks. The candidate
-also adds [portable study projects, Studio and recorded examples](guides/studio.md).
-The Python package and project kit have separate versions; this candidate
-ships kit 1.22. The [local marketplace](guides/plugins.md) provides separate
-study and maintainer plugins (`0.10.0-rc.1` in host manifests). See
+TinyTroupe 0.10 adds [portable study projects, Studio and recorded examples](guides/studio.md).
+You can still use the Python library directly or in notebooks.
+The repository is also an [optional skills marketplace](guides/plugins.md#install-from-github)
+for Copilot CLI, Claude Code and Codex CLI. Install the study or maintainer
+plugin without changing your Python environment. The Python package and
+plugins use version `0.10.0`. The project kit has its own version, `1.25`. See
 [the README](../README.md#choose-how-to-work) for the three ways to start.
+
+**Upgrading a Studio preview:** reinstall TinyTroupe to refresh the `tinytroupe`
+command. In a working copy of your study program, change `tinytroupe_studio`
+imports to `tinytroupe.studio` (for example, `from tinytroupe.studio.starters import record_scene`).
+Kit updates leave `simulation.py` alone. Saved runs need no edits.
+
+The [examples catalog](../examples/) now groups [apps](../examples/apps/),
+[notebooks](../examples/notebooks/) and [Studio studies](../examples/studio/).
+Notebook kernels use the settings in `examples/notebooks/`; existing runs,
+archived notebooks and caches have not been relocated.
+
+Studio separates JSON results from diagnostics, detects abandoned local
+workers and offers [opt-in private checkpoint continuation](guides/studio-reference.md#resume-a-study).
+Configured [per-run limits](guides/model-profiles.md#bound-an-authorized-run)
+are off by default; explicit flags still bind. Recordings no longer invite
+participants into unavailable live chats. [Community automation](guides/community-maintenance.md)
+has its own administrator switch, independent of installing the package.
+Reports now exclude invalid citations with diagnostics and retain the questions
+actually studied. Resumptions preserve request history and avoid double-counting.
+Private checkpoints default to two per invocation; fallback is always explicit.
+The focus-group starter opens with the study brief instead of assuming a past
+experience. Its report links each selected passage to its speaker's public turn.
 
 **Breaking configuration change from 0.9.0:** `config.ini` now assigns named
 provider/model profiles to operations. The old `[OpenAI]` section (including
@@ -28,11 +51,11 @@ The disclaimer, version banner and logging start when an engine module such as
 `tinytroupe.config` parser was removed; use `config_manager`, or
 `tinytroupe.utils.read_config_file()` for the parsed files.
 
-## 0.9.0: GPT-6 Luna is the default model
+## 0.9.0: GPT-6 Luna became the default model
 
 The [shipped 0.9.0 revision](https://github.com/microsoft/TinyTroupe/tree/v0.9.0)
 changed model and sampling defaults. It still used `[OpenAI]` configuration;
-the named-profile migration belongs to the later release candidate.
+TinyTroupe 0.10 introduced named model profiles.
 
 - GPT-6 Luna is the default model for generation, evaluation and analysis, with `medium` reasoning effort; selected straightforward notebooks explicitly use `low`.
 - A normal sampled TinyPerson turn now uses two model calls: one to propose possible actions and their probabilities, and one to realize the externally sampled choice. Memory work, retries and optional checks can add calls.
@@ -48,7 +71,7 @@ package does not replace them. Start a fresh kernel and select a new simulation
 cache path when changing models, reasoning effort or sampling behavior; preserve
 old caches as historical evidence. To use semantic verification, explicitly set
 `ENABLE_QUALITY_CHECKS=True` and select its subchecks. Existing model/API access
-requirements still apply. See the [examples guide](../examples/README.md) for the
+requirements still apply. See the [notebook guide](../examples/notebooks/README.md) for the
 current effort profiles and execution provenance.
 
 Remove `REASONING_MODEL` from local configurations and `use_reasoning_model`
@@ -68,7 +91,7 @@ It still used GPT-5 Mini.
 <details>
 <summary><b>[2026-03-28] Release 0.7.0: support for vision modality.</b></summary>
 
-  - Take a look one example [Vision for Product, Diagnosis and Appreciation Feedback](../examples/Vision%20for%20Product%2C%20Diagnosis%20and%20Appreciation%20Feedback.ipynb) notebook.
+  - Take a look one example [Vision for Product, Diagnosis and Appreciation Feedback](../examples/notebooks/Vision%20for%20Product%2C%20Diagnosis%20and%20Appreciation%20Feedback.ipynb) notebook.
   - LLM API caching now uses JSON instead of pickle.
 
 </details>
@@ -119,7 +142,7 @@ Mostly just changes the default model, which is now set to GPT-4.1-mini. It seem
 
   - Personas have deeper specifications now, including  personality traits, preferences, beliefs, and more. It is likely we'll further expand this in the future.
   - `TinyPerson`s can now be defined as JSON files as well, and loaded via the `TinyPerson.load_specification()`, for greater convenience. After loading the JSON file, you can still modify the agent programmatically. See the [examples/agents/](../examples/agents) folder for examples.
-  - Introduces the concept of *fragments* to allow the reuse of persona elements across different agents. See the [examples/fragments/](../examples/fragments) folder for examples, and the notebook [Political Compass with Persona Fragments](<../examples/Political Compass with Persona Fragments.ipynb>) for a demonstration.
+  - Introduces the concept of *fragments* to allow the reuse of persona elements across different agents. See the [examples/fragments/](../examples/fragments) folder for examples, and the notebook [Political Compass with Persona Fragments](<../examples/notebooks/Political Compass with Persona Fragments.ipynb>) for a demonstration.
   - Introduces LLM-based logical `Proposition`s, to facilitate the monitoring of agent behavior.
   - Introduces `Intervention`s, to allow the specification of event-based modifications to the simulation.
   - Submodules have their own folders now, to allow better organization and growth.

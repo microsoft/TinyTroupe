@@ -2,7 +2,22 @@
 
 ## What is TinyTroupe?
 
-*TinyTroupe* is an experimental Python library that allows us to **simulate** people with specific personalities, interests, and goals. These artificial agents - `TinyPerson`s - can listen to us and one another, reply back, and go about their lives in simulated `TinyWorld` environments. This is achieved by leveraging the power of Language Models (LLMs), notably GPT-4, to generate realistic simulated behavior. This allow us to investigate a wide range of **realistic interactions** and **consumer types**, with **highly customizable personas**, under **conditions of our choosing**. The focus is thus on *understanding* human behavior and not on directly *supporting it* (like, say, AI assistants do) -- this results in, among other things, specialized mechanisms and design choices that make sense only in a simulation setting. This has impact for Resonsible AI aspects as described in the rest of this FAQ.
+*TinyTroupe* is an experimental Python library for **simulating** people with
+specified personalities, interests and goals. Language models generate the
+behavior of `TinyPerson` agents in `TinyWorld` environments. These simulations
+help researchers explore hypotheses; they are not observations of real people.
+
+In Studio, an assistant helps the researcher plan and operate a study. It must
+not invent participant responses. Asking about recorded evidence is different
+from interviewing a simulated participant: a new interview uses a model and
+creates new material, not evidence from the original run. Even plausible
+responses can be inaccurate, stereotyped or inappropriate.
+
+Review programs and provider routes before approving model work. Usage limits
+are optional and do not guarantee a spending cap. Minimize personal data and
+review what each provider receives. Optional private bundles include source,
+inputs and potentially sensitive participant state. They are not encrypted;
+protect the workspace and share only reviewed exports.
 
 TinyTroupe's approach is programmatic: simulations are specified as Python programs using TinyTroupe elements, and then executed. Inputs to the simulation include
 the description of personas (e.g., age, nationality, location, interests, job, etc.) and conversations (e.g., the programmer can "talk" to agents). Outputs
@@ -10,13 +25,12 @@ include the thoughts and words of agents, as well as structured extractions from
 
 ## What can TinyTroupe do?
 
-TinyTroupe itself is _not_ an Artificial Intelligence (AI) or Machine Learning (ML) model. Instead, it relies on external APIs to power its intelligent capabilities. With that, 
-TinyTroupe provide elements mainly to:
+TinyTroupe itself is _not_ an Artificial Intelligence (AI) or Machine Learning (ML) model. It uses configured model providers, which may be local or remote. TinyTroupe provides elements mainly to:
   
   - simulate agent personas, including their thoughts and words;
   - simulate environments in which agents interact;
-  - extract structured output from simulations, for downstrea use (e.g., a JSON with various items extracted);
-  - enrich simulation artifacts, to make them more realistc;
+  - extract structured output from simulations for downstream use (e.g., JSON);
+  - enrich simulation artifacts to make them more realistic;
   - provide help with storytelling to make the simulation more interesting.
 
 ## What is/are TinyTroupe’s intended use(s)?
@@ -28,7 +42,7 @@ TinyTroupe is intended for:
   - allow the research of various possibilities of computational cognitive architectures, which might or might not reflect actual human cognition.
   
 TinyTroupe IS NOT intended for:
-  - direct interaction with users. Rather, programmers relying on TinyTroupe for products should create their own layer of responsible AI to ensure simulation results are suitable.
+  - deploying simulated participants directly as end-user assistants. Researcher-operated interviews are experimental. Programmers using TinyTroupe in products must provide their own responsible AI safeguards.
   - policy or any consequential decision making. Rather, any decision made using TinyTroupe simulations should consider that the simulation results might not reflect reality and as such must be used very carefully for anything that has real world impact.
 
 ## How was TinyTroupe evaluated? What metrics are used to measure performance?

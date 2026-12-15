@@ -1,4 +1,4 @@
-# TinyTroupe 0.10.0rc1: named model profiles and route checks
+# TinyTroupe 0.10: named model profiles and route checks
 
 **Breaking change for live programs and notebooks:** `config.ini` no longer
 accepts `[OpenAI]`, even when it named Azure, Ollama, OpenRouter or Copilot.
@@ -145,6 +145,10 @@ tinytroupe preflight
 tinytroupe preflight --config candidate.ini --local-only
 ```
 
+Inside a Studio study, the default preview reads the study root's `config.ini`,
+just like `run`, even from a subfolder. An explicit `--config` path is relative
+to the current directory and only changes the preview.
+
 Both print JSON without importing the engine or a provider SDK, checking
 credentials, connecting to a provider, or authorizing a run. Inspect `TinyPerson`
 (generation), `ActionGenerator` (verification), `ResultsExtractor` (extraction)
@@ -180,6 +184,34 @@ readers, or the local server. Operate a trusted local-only Ollama server with
 cloud disabled and models already installed. Leave unavailable operations blank.
 
 ## Bound an authorized run
+
+The study's `config.ini` can hold per-invocation defaults. `tinytroupe preflight`
+shows them under `studio` even when **not enforced**. Omit either numeric value
+to leave that resource unlimited. With enforcement on, provide at least one
+nonnegative integer. Zero prevents new attempts or reservations for that resource.
+
+```ini
+[Studio]
+ENFORCE_LIMITS = False
+MAX_MODEL_CALLS = 100
+MAX_OUTPUT_TOKENS = 500000
+```
+
+Switch `ENFORCE_LIMITS` to `True` to enforce these values for `tinytroupe run`,
+including follow-ups and resumptions. Explicit CLI limits **always** apply;
+when both specify a limit the smaller wins. Leaving enforcement off prioritizes
+completion. It does not disable `LOCAL_ONLY`, change model retries, authorize
+a run or control arbitrary Python, separate interviews or a provider account.
+For large studies, estimate cost from a pilot and include extraction, embeddings
+and retries. Use provider-side billing controls for a financial ceiling.
+
+Use exactly `[Studio]`, not `[studio]`. Preview the **same overrides** as
+the run, for example `tinytroupe preflight --max-model-calls 12`. The `studio`
+field describes the configuration; `effective_limits` reports the tighter
+limits after flags. A blocked route includes a reason when the provider cannot
+count attempts or image generation cannot reserve output tokens. Review the
+operations your program actually uses. Preflight describes configured routes;
+runtime overrides and registered clients still need dispatch-time checks.
 
 For example, after explicitly approving the program and its profiles:
 

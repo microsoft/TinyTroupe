@@ -2,31 +2,25 @@
 
 import ast
 from configparser import ConfigParser
-import hashlib
 from html import unescape
-import json
-from pathlib import Path
 import re
 
 import pytest
 
-from tinytroupe_studio.recordings import recording
-from tinytroupe_studio.runner import validate_result
+from notebook_sources import recorded_cells
+from tinytroupe.studio.recordings import recording
+from tinytroupe.studio.runner import validate_result
 
 
 pytestmark = pytest.mark.core
-ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = "examples/Creating and Validating Agents.ipynb"
+NOTEBOOK = "Creating and Validating Agents.ipynb"
 REVISION = "8449140d1fef6be67660baff49eb4f68dead0782"
 
 
 @pytest.fixture(scope="module")
 def saved():
     record = recording("persona-validation")
-    data = (ROOT / NOTEBOOK).read_bytes().replace(b"\r\n", b"\n")
-    blob = hashlib.sha1(f"blob {len(data)}\0".encode() + data).hexdigest()
-    assert f"{NOTEBOOK} · Git blob {blob} at revision {REVISION}" in record["source"]
-    return record, json.loads(data)["cells"]
+    return record, recorded_cells(record, NOTEBOOK, revision=REVISION)
 
 
 def _output(cell):

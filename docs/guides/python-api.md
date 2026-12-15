@@ -9,7 +9,8 @@ which backend handles each operation in Python, notebooks and Studio. Alongside
 OpenAI (the default), Azure OpenAI and Ollama, TinyTroupe supports
 [OpenRouter](openrouter.md) and [GitHub Copilot CLI](copilot.md).
 
-For a minimal application, start with the [shift-handoff example](../../README.md#use-tinytroupe-in-your-own-python-program).
+For a small working application, see [Shelf Test](../../examples/apps/). For a
+simulation in a study folder, see the [shift handoff](../../examples/studio/shift_handoff/).
 The sections below cover persona definitions, group interactions, extraction and validation.
 Relative paths to example data assume the repository root as the working directory.
 Unlike the model-free handoff setup, operations such as `listen_and_act` and `generate_people` can call the configured providers.

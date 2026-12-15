@@ -81,6 +81,7 @@ def test_results_reducer_reduce_agent_empty(setup):
     assert isinstance(result, list)
     assert len(result) == 0
 
+@pytest.mark.real_llm
 def test_results_reducer_reduce_agent_with_rules(setup):
     """Test reducing an agent with defined rules."""
     
@@ -124,6 +125,7 @@ def test_results_reducer_reduce_agent_with_rules(setup):
         assert "type" in item
         assert item["type"] in ["talk", "conversation"]
 
+@pytest.mark.real_llm
 def test_results_reducer_reduce_agent_to_dataframe(setup):
     """Test converting reduced agent data to DataFrame."""
     
@@ -218,6 +220,7 @@ def test_results_reducer_rule_returns_none(setup):
         assert "important" in item
         assert item["important"] == True
 
+@pytest.mark.real_llm
 def test_results_reducer_multiple_event_types(setup):
     """Test reducer with multiple types of events."""
     
@@ -276,6 +279,7 @@ def test_results_reducer_agent_name_resolution(setup):
         assert "focus_name" in item
         assert item["focus_name"] == oscar.name
 
+@pytest.mark.real_llm
 def test_results_reducer_system_message_handling(setup):
     """Test that system messages are properly skipped."""
     

@@ -16,8 +16,8 @@ from llama_index.core import Document, Settings
 from tinytroupe import ConfigManager, clients, config_manager, utils
 from tinytroupe.agent.grounding import BaseSemanticGroundingConnector
 from tinytroupe.clients.request_policy import ModelLimitExceeded, model_limits
-from tinytroupe_studio import kit, workspace
-from tinytroupe_studio.cli import dispatch, parser
+from tinytroupe.studio import kit, workspace
+from tinytroupe.studio.cli import dispatch, parser
 
 
 pytestmark = pytest.mark.core
@@ -55,6 +55,74 @@ def configure(monkeypatch):
     return install
 
 
+def test_studio_configured_limits_are_opt_in_and_explicit_caps_always_apply(tmp_path, monkeypatch):
+    """Exercise the shared admission path without sending a provider request."""
+    from tinytroupe.clients.request_policy import ModelLimitExceeded
+    from tinytroupe.studio.runner import execute
+
+    kit.initialize(tmp_path, "custom", None, False)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "simulation.py").write_text(
+        "from tinytroupe.clients.request_policy import reserve_attempt\n"
+        "def study(run, publish): reserve_attempt(4)\n")
+    config = tmp_path / "config.ini"
+    config.write_text("[Studio]\nMAX_MODEL_CALLS=0\n")
+    assert not dispatch(parser().parse_args(["preflight"]))["studio"]["enforce_limits"]
+    assert execute(tmp_path)["status"] == "completed"
+    with pytest.raises(ModelLimitExceeded):
+        execute(tmp_path, max_calls=0)
+    config.write_text("[Studio]\nENFORCE_LIMITS=True\nMAX_MODEL_CALLS=0\n")
+    with pytest.raises(ModelLimitExceeded):
+        execute(tmp_path, max_calls=10)
+    config.write_text("[Studio]\nENFORCE_LIMITS=True\nMAX_OUTPUT_TOKENS=3\n")
+    with pytest.raises(ModelLimitExceeded):
+        execute(tmp_path)
+    config.write_text("[Studio]\nENFORCE_LIMITS=True\n")
+    with pytest.raises(ValueError, match="MAX_MODEL_CALLS"):
+        execute(tmp_path)
+
+
+def test_preflight_uses_enclosing_study_unless_config_is_explicit(tmp_path, monkeypatch):
+    """Preview the same limits as run, even when invoked from the input directory."""
+    kit.initialize(tmp_path, "custom", None, False)
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    monkeypatch.chdir(inputs)
+    for folder, cap in ((tmp_path, 7), (inputs, 0)):
+        (folder / "config.ini").write_text(f"[Studio]\nENFORCE_LIMITS=True\nMAX_MODEL_CALLS={cap}\n")
+    assert dispatch(parser().parse_args(["preflight"]))["effective_limits"]["max_calls"] == 7
+    explicit = dispatch(parser().parse_args(["preflight", "--config", "config.ini"]))
+    assert explicit["effective_limits"]["max_calls"] == 0
+
+
+def test_preflight_rejects_ambiguous_policy_and_reports_effective_caps(tmp_path, monkeypatch):
+    """A preview cannot approve an opaque route with a hard call allowance."""
+    from tinytroupe.studio.runner import execute
+
+    kit.initialize(tmp_path, "custom", None, False)
+    monkeypatch.chdir(tmp_path)
+    config = tmp_path / "config.ini"
+    for section in ("studio", "STUDIO", " Studio ", "Stuido"):
+        config.write_text(f"[{section}]\nENFORCE_LIMITS=True\nMAX_MODEL_CALLS=0\n")
+        with pytest.raises(ValueError, match="exactly"):
+            dispatch(parser().parse_args(["preflight"]))
+        with pytest.raises(ValueError, match="exactly"):
+            execute(tmp_path)
+    text = "[Models]\nVISION=\nEMBEDDING=\n[Model:main]\nAPI_TYPE=copilot\nMODEL=example\n"
+    config.write_text(text)
+    assert dispatch(parser().parse_args(["preflight"]))["ok"]
+    config.write_text(text + "[Studio]\nENFORCE_LIMITS=True\nMAX_MODEL_CALLS=8\n")
+    for options, cap in (([], 8), (["--max-model-calls", "12"], 8), (["--max-model-calls", "0"], 0)):
+        result = dispatch(parser().parse_args(["preflight", *options]))
+        assert not result["ok"] and result["effective_limits"]["max_calls"] == cap
+        assert all(r["status"] == "blocked" and "cannot be bounded" in r["reason"]
+                   for r in result["routes"] if r["operation"] == "text")
+    config.write_text("[Models]\nIMAGE_GENERATION=main\n")
+    result = dispatch(parser().parse_args(["preflight", "--max-output-tokens", "100"]))
+    assert not result["ok"]
+    assert {r["operation"] for r in result["routes"] if r["status"] == "blocked"} == {"image_generation"}
+
+
 def test_preflight_has_no_sdk_or_network_and_identifies_sources(tmp_path):
     ini = tmp_path / "study.ini"
     ini.write_text(LOCAL + """
@@ -75,7 +143,7 @@ EMBEDDING=azure-vector
 def allow(event, args):
     if event.startswith(('socket.', 'subprocess.')): raise AssertionError(event)
 sys.addaudithook(allow)
-from tinytroupe_studio.cli import main
+from tinytroupe.studio.cli import main
 status = main()
 assert not {'tinytroupe.utils', 'openai', 'requests'} & sys.modules.keys()
 sys.exit(status)

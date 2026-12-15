@@ -170,7 +170,7 @@ change verification or sampling settings in the middle of a pending turn.
 
 The library, repository-root and shared examples configurations use `medium`
 reasoning effort. Selected straightforward notebooks explicitly use `low`; see
-the [examples profiles](../../examples/README.md#reasoning-effort-profiles).
+the [examples profiles](../../examples/notebooks/README.md#reasoning-effort-profiles).
 Restart the kernel and rerun setup after changing configuration; existing
 generators retain their action-verification settings.
 

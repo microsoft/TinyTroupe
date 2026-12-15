@@ -46,7 +46,12 @@ from tinytroupe.utils.validation import *
 from tinytroupe.utils.semantics import *
 from tinytroupe.utils.behavior import *
 from tinytroupe.utils.parallel import *
-from tinytroupe.utils.concurrency import *</code></pre>
+from tinytroupe.utils.concurrency import *
+
+# The engine depends on these utilities, so importing them is where it starts.
+from tinytroupe import runtime as _runtime
+
+_runtime.start()</code></pre>
 </details>
 </section>
 <section>
@@ -63,6 +68,10 @@ from tinytroupe.utils.concurrency import *</code></pre>
 <dt><code class="name"><a title="tinytroupe.utils.config" href="config.html">tinytroupe.utils.config</a></code></dt>
 <dd>
 <div class="desc"></div>
+</dd>
+<dt><code class="name"><a title="tinytroupe.utils.embedding" href="embedding.html">tinytroupe.utils.embedding</a></code></dt>
+<dd>
+<div class="desc"><p>LlamaIndex embeddings through the same configured transport as direct calls.</p></div>
 </dd>
 <dt><code class="name"><a title="tinytroupe.utils.json" href="json.html">tinytroupe.utils.json</a></code></dt>
 <dd>
@@ -125,6 +134,7 @@ from tinytroupe.utils.concurrency import *</code></pre>
 <li><code><a title="tinytroupe.utils.behavior" href="behavior.html">tinytroupe.utils.behavior</a></code></li>
 <li><code><a title="tinytroupe.utils.concurrency" href="concurrency.html">tinytroupe.utils.concurrency</a></code></li>
 <li><code><a title="tinytroupe.utils.config" href="config.html">tinytroupe.utils.config</a></code></li>
+<li><code><a title="tinytroupe.utils.embedding" href="embedding.html">tinytroupe.utils.embedding</a></code></li>
 <li><code><a title="tinytroupe.utils.json" href="json.html">tinytroupe.utils.json</a></code></li>
 <li><code><a title="tinytroupe.utils.llm" href="llm.html">tinytroupe.utils.llm</a></code></li>
 <li><code><a title="tinytroupe.utils.media" href="media.html">tinytroupe.utils.media</a></code></li>

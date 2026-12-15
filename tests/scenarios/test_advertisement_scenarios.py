@@ -26,6 +26,7 @@ from testing_utils import *
 class TestAdvertisementScenarios:
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_ad_evaluation_scenario(self, setup):
         # user search query: "europe travel package"
 
@@ -163,6 +164,7 @@ class TestAdvertisementScenarios:
         print("Agents choices:", choices)
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_ad_creation_scenario(self, setup, focus_group_world):
 
         situation = """
@@ -211,6 +213,7 @@ class TestAdvertisementScenarios:
             f"The following contains ideas for an apartment advertisement: '{res}'"
         ), "Proposition is false according to the LLM."
 
+    @pytest.mark.real_llm
     def test_consumer_profiling_scenario(self, setup):
 
         remove_file_if_exists("test_consumer_profiling_scenario.cache.json")

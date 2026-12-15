@@ -1,14 +1,14 @@
 """Eligibility propagation and rejection controls for the two purchaser surveys."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from notebook_sources import NOTEBOOKS
+
 pytestmark = pytest.mark.core
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-NOTEBOOKS = {
+SURVEYS = {
     "travel": "Travel Product Market Research.ipynb",
     "colombia": "Tendencia de Compra en eCommerce Colombia.ipynb",
 }
@@ -18,16 +18,16 @@ NOTEBOOKS = {
 def population_setup(request, monkeypatch):
     """Execute actual briefing cells, without constructing factories or calling models."""
     slug = request.param
-    notebook = json.loads((EXAMPLES / NOTEBOOKS[slug]).read_text(encoding="utf-8"))
+    notebook = json.loads((NOTEBOOKS / SURVEYS[slug]).read_text(encoding="utf-8"))
     cells = ["".join(cell["source"]) for cell in notebook["cells"]]
     cache_paths = []
     namespace = {
         "json": json, "control": SimpleNamespace(begin=cache_paths.append),
         "population_size": 3, "total_population_size": 3,
     }
-    reference = EXAMPLES / "information/populations" / ("usa.json" if slug == "travel" else "colombia.json")
+    reference = NOTEBOOKS.parent / "information/populations" / ("usa.json" if slug == "travel" else "colombia.json")
     original = reference.read_bytes()
-    monkeypatch.chdir(EXAMPLES)
+    monkeypatch.chdir(NOTEBOOKS)
     if slug == "travel":
         exec(cells[3], namespace)
         exec(cells[8], namespace)

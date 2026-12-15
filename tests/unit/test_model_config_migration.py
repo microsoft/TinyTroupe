@@ -135,7 +135,7 @@ def test_wheel_installs_portable_offline_kit_and_upgrades_existing_project(tmp_p
     # Build a clean source tree: no editable install, build/ leftovers, network or engine deps.
     source = tmp_path / "source"
     source.mkdir()
-    for name in ("pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "tinytroupe", "tinytroupe_studio",
+    for name in ("pyproject.toml", "README.md", "MANIFEST.in", "LICENSE", "tinytroupe",
                  ".agents/skills", ".github/extensions/tinytroupe-studio"):
         if (ROOT / name).is_dir():
             shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns("__pycache__"))
@@ -154,9 +154,12 @@ def test_wheel_installs_portable_offline_kit_and_upgrades_existing_project(tmp_p
     venv.create(environment, with_pip=False)
     python = environment / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     run(sys.executable, "-Im", "pip", "--python", python, "install", "--no-deps", wheel)
-    cli = [python, "-Im", "tinytroupe_studio.cli"]
+    cli = [python, "-Im", "tinytroupe.studio.cli"]
     project = tmp_path / "new-study"
     run(*cli, "project", "init", project, "--source", source)
+    # A fresh starter must load from the wheel alone, without starting the engine.
+    run(python, "-Ic", "import runpy, sys; runpy.run_path('simulation.py'); "
+        "assert 'tinytroupe.clients' not in sys.modules", cwd=project)
     for entry in ("AGENTS.md", ".github/copilot-instructions.md", ".claude/skills/troupe/SKILL.md"):
         assert "migrate-model-config" in (project / entry).read_text(encoding="utf-8")
     assert (project / SCRIPT).read_bytes() == (source / SCRIPT).read_bytes()

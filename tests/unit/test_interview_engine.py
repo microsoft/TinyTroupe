@@ -10,12 +10,12 @@ from uuid import uuid4
 
 import pytest
 
-from tinytroupe_studio.interview_engine import checkpoint_people, has_checkpoint
-from tinytroupe_studio.interviews import save_participant_bindings
+from tinytroupe.studio.interview_engine import checkpoint_people, has_checkpoint
+from tinytroupe.studio.interviews import save_participant_bindings
 from tinytroupe.model_profiles import ModelProfiles, effective_endpoint, text_binding
 
 ROOT = Path(__file__).resolve().parents[2]
-MODULE = "tinytroupe_studio.interview_engine"
+MODULE = "tinytroupe.studio.interview_engine"
 
 
 @pytest.fixture
@@ -160,7 +160,7 @@ def test_recorded_profile_cannot_restore_simulation_memories(tmp_path):
 
 def test_builtin_pilot_checkpoints_the_actual_respondents(tmp_path, monkeypatch):
     from tinytroupe.agent import TinyPerson
-    from tinytroupe_studio import starters
+    from tinytroupe.studio import starters
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(TinyPerson, "all_agents", {})
@@ -198,6 +198,6 @@ def test_no_state_or_fabricated_reply_on_failure(tmp_path, updates, error):
 
 def test_checking_availability_does_not_import_the_engine(tmp_path):
     subprocess.run([sys.executable, "-S", "-c",
-                    "import sys; from pathlib import Path; from tinytroupe_studio.interview_engine import has_checkpoint;"
+                    "import sys; from pathlib import Path; from tinytroupe.studio.interview_engine import has_checkpoint;"
                     "assert not has_checkpoint(Path.cwd(), 'run', 'Name');assert 'tinytroupe.utils' not in sys.modules"],
                    cwd=tmp_path, env={**os.environ, "PYTHONPATH": str(ROOT)}, check=True)

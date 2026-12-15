@@ -1,0 +1,18 @@
+{
+  "interviewer_introduction": "\n    We are performing some market research and need to know you more. \n    Can you please present yourself and also list your top-10 interests?\n    ",
+  "interviewer_main_question": " \n    Gazpacho is a cold, blended vegetable soup originally from Spain, made mainly with tomatoes, cucumbers, peppers, and olive oil. \n    We are considering offering it in supermarkets near you.\n\n    Would you consider purchasing ready-to-drink bottled gazpacho if it was available at your local supermarket? How much do you like this idea? \n\n    Please rate your propensity of purchasing it (from 1 to 5), where:\n       - 1: would NEVER buy it. Note that IT IS OK to give this extreme and impulsive answer if it is how you feel, as it is part of the human experience.\n       - 2: very unlikely, but not impossible.\n       - 3: maybe I would buy it, not sure.\n       - 4: it is very likely.\n       - 5: would CERTAINLY buy it. Note that IT IS OK to give this extreme and impulsive answer if it is how you feel, as it is part of the human experience.\n    \n    Please just give your number and justification, and then you are done. Giving a number helps us compile the data, so use it please.\n    ",
+  "inner_monologue": "I will answer the interviewer's question honestly.",
+  "context": "Market research about ready-to-consume savory foods; generate ordinary consumers, not food researchers.",
+  "extraction": {
+    "extraction_objective": "Find whether the person would buy the product. A person rate his/her propensity from 1 (would NEVER buy) to 5 (would CERTAINLY buy it).",
+    "situation": "Agent was asked to rate their interest in a bottled Gazpacho. They can respond with a propensity score from 1 (would NEVER buy) to 5 (would CERTAINLY buy it).",
+    "fields": [
+      "name",
+      "response",
+      "justification"
+    ],
+    "fields_hints": {
+      "response": "Must be a string formatted exactly as '1', '2', '3', '4', '5' or 'N/A'(if there is no response or you cannot determine the precise response)."
+    }
+  }
+}

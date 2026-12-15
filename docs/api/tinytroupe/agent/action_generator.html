@@ -46,6 +46,7 @@ from tinytroupe.agent.action_sampler import (
 class ActionGenerator(JsonSerializableRegistry):
 
     serializable_attributes = [
+        &#34;model_profiles&#34;,
         &#34;max_attempts&#34;, &#34;enable_quality_checks&#34;, &#34;enable_regeneration&#34;,
         &#34;enable_direct_correction&#34;, &#34;enable_quality_check_for_persona_adherence&#34;,
         &#34;enable_quality_check_for_selfconsistency&#34;, &#34;enable_quality_check_for_fluency&#34;,
@@ -79,12 +80,16 @@ class ActionGenerator(JsonSerializableRegistry):
         enable_action_sampling=True,
         action_sampler=None,
         enable_distribution_checks=True,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Initializes the ActionGenerator.
 
         Args:
             max_attempts (int): The maximum number of attempts to generate an action.
+            model_profiles: Operation-to-profile assignments for this generator&#39;s private
+                grounding checks and repairs. Actor proposals and realizations belong to TinyPerson.
             enable_quality_checks (bool): Master switch for semantic action verification:
               enabled quality scores, distribution grounding, and turn/selection checks.
               If False, only deterministic structural validation runs; sampling uses
@@ -120,6 +125,7 @@ class ActionGenerator(JsonSerializableRegistry):
               and switches; failure leaves the sampler&#39;s random state unchanged.
         &#34;&#34;&#34;
 
+        self.model_profiles = dict(model_profiles or {})
         self.max_attempts = max_attempts
         self.regeneration_attempts = 0
         self.direct_correction_attempts = 0
@@ -169,6 +175,8 @@ class ActionGenerator(JsonSerializableRegistry):
         self.action_suitability = propositions.action_suitability.copy()
 
     def _post_deserialization_init(self, **kwargs):
+        if not hasattr(self, &#34;model_profiles&#34;):
+            self.model_profiles = {}
         self._initialize_quality_propositions()
 
     # New public API returning the full sequence of actions for the turn
@@ -241,7 +249,7 @@ class ActionGenerator(JsonSerializableRegistry):
             copy.deepcopy(agent._mental_state) if check_turn else None
         )
         if self.enable_action_sampling:
-            selected_option = self._prepare_selection(current_messages)
+            selected_option = self._prepare_selection(current_messages, actor=agent)
         else:
             self._pending_selection = None
             selected_option = None
@@ -294,6 +302,7 @@ class ActionGenerator(JsonSerializableRegistry):
                     ),
                     selected_option=selected_option,
                     check_grounding=self.enable_grounding_checks,
+                    component=self,
                 )
                 all_negative_feedbacks.extend(
                     json.dumps(report, ensure_ascii=False) for report in grounding_feedback
@@ -460,7 +469,7 @@ class ActionGenerator(JsonSerializableRegistry):
             return CognitiveActionsModelWithReasoning if self.enable_reasoning_step else CognitiveActionsModel
         return CognitiveActionModelWithReasoning if self.enable_reasoning_step else CognitiveActionModel
 
-    def _prepare_selection(self, messages):
+    def _prepare_selection(self, messages, *, actor=&#34;TinyPerson&#34;):
         &#34;&#34;&#34;Keep one private choice across repeated requests for the same uncommitted turn.&#34;&#34;&#34;
         from tinytroupe.agent import logger
         from pydantic import ValidationError
@@ -478,6 +487,7 @@ class ActionGenerator(JsonSerializableRegistry):
             )
             response = self._send_actor_messages(
                 [*messages, {&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: prompt}], ActionDistribution,
+                actor=actor,
             )
             try:
                 if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
@@ -495,6 +505,7 @@ class ActionGenerator(JsonSerializableRegistry):
                 try:
                     distribution, self.last_distribution_diagnostics = ground_distribution(
                         messages, distribution,
+                        component=self,
                         max_corrections=(
                             self.max_attempts
                             if self.enable_regeneration or self.enable_direct_correction else 0
@@ -546,15 +557,15 @@ class ActionGenerator(JsonSerializableRegistry):
             raise ActionSamplingError(f&#34;The turn does not realize the sampled primary action {primary!r}.&#34;)
 
     @staticmethod
-    def _send_actor_messages(messages, response_model):
+    def _send_actor_messages(messages, response_model, *, actor):
         &#34;&#34;&#34;Use the same native transport and vision routing for both output types.&#34;&#34;&#34;
         send_kwargs = {&#34;response_format&#34;: response_model}
-        if ActionGenerator._has_multimodal_content(messages):
-            from tinytroupe import config_manager
-
-            send_kwargs[&#34;model&#34;] = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
+        has_images = ActionGenerator._has_multimodal_content(messages)
+        if any(isinstance(msg.get(&#34;content&#34;), list) for msg in messages):
             send_kwargs[&#34;dedent_messages&#34;] = False
-        return client().send_message(messages, **send_kwargs)
+        return client(component=actor, operation=&#34;vision&#34; if has_images else &#34;text&#34;).send_message(
+            messages, **send_kwargs,
+        )
 
     def _with_grounding_note(self, messages):
         &#34;&#34;&#34;Append the out-of-world audit instruction without changing source context.&#34;&#34;&#34;
@@ -657,7 +668,7 @@ class ActionGenerator(JsonSerializableRegistry):
                 &#34;role&#34;: &#34;system&#34;,
                 &#34;content&#34;: prompt + &#34;\nSelected option:\n&#34; + json.dumps(selected_option, ensure_ascii=False),
             })
-        next_message = self._send_actor_messages(current_messages_context, self._response_model())
+        next_message = self._send_actor_messages(current_messages_context, self._response_model(), actor=agent)
 
         logger.debug(f&#34;[{agent.name}] Received message: {next_message}&#34;)
 
@@ -695,8 +706,6 @@ class ActionGenerator(JsonSerializableRegistry):
         from tinytroupe.utils.media import build_multimodal_content_array
         from tinytroupe import config_manager as _cm
 
-        vision_detail = _cm.get(&#34;vision_detail&#34;, &#34;auto&#34;)
-
         for msg in messages:
             if msg.get(&#34;role&#34;) != &#34;user&#34;:
                 continue
@@ -728,13 +737,15 @@ class ActionGenerator(JsonSerializableRegistry):
                 msg[&#34;content&#34;] = build_multimodal_content_array(
                     text=text_content if isinstance(text_content, str) else json.dumps(parsed),
                     image_refs=image_refs,
-                    detail=vision_detail,
+                    detail=_cm.resolve_model(&#34;vision&#34;, component=agent).settings[&#34;vision_detail&#34;],
                 )
 
     @staticmethod
     def _has_multimodal_content(messages: list) -&gt; bool:
-        &#34;&#34;&#34;Return True if any message has list-typed (multimodal) content.&#34;&#34;&#34;
-        return any(isinstance(m.get(&#34;content&#34;), list) for m in messages)
+        &#34;&#34;&#34;Only actual image parts, not arrays of text parts, require vision.&#34;&#34;&#34;
+        return any(isinstance(m.get(&#34;content&#34;), list) and
+                   any(isinstance(p, dict) and p.get(&#34;type&#34;) == &#34;image_url&#34; for p in m[&#34;content&#34;])
+                   for m in messages)
 
     ###############################################################################################
     # Quality evaluation methods
@@ -1022,9 +1033,9 @@ class ActionGenerator(JsonSerializableRegistry):
 
         #        &#34;&#34;&#34;)
         # rule = utils.formulate_corrective_rule(restructured_situation)
-        rules = utils.extract_observed_vs_expected_rules(situation)
+        rules = utils.extract_observed_vs_expected_rules(situation, model_component=self)
         rephrased_action_content = utils.correct_according_to_rule(
-            action[&#34;content&#34;], rules
+            action[&#34;content&#34;], rules, model_component=self
         )
 
         # copy action
@@ -1109,7 +1120,7 @@ class PoorQualityActionException(Exception):
 <dl>
 <dt id="tinytroupe.agent.action_generator.ActionGenerator"><code class="flex name class">
 <span>class <span class="ident">ActionGenerator</span></span>
-<span>(</span><span>max_attempts=2, enable_quality_checks=True, enable_regeneration=True, enable_direct_correction=False, enable_quality_check_for_persona_adherence=True, enable_quality_check_for_selfconsistency=True, enable_quality_check_for_fluency=True, enable_quality_check_for_suitability=False, enable_quality_check_for_similarity=False, continue_on_failure=True, quality_threshold=7, max_action_similarity=0.6, enable_reasoning_step=True, enable_multi_action_output=True, enable_grounding_checks=True, enable_action_sampling=True, action_sampler=None, enable_distribution_checks=True)</span>
+<span>(</span><span>max_attempts=2, enable_quality_checks=True, enable_regeneration=True, enable_direct_correction=False, enable_quality_check_for_persona_adherence=True, enable_quality_check_for_selfconsistency=True, enable_quality_check_for_fluency=True, enable_quality_check_for_suitability=False, enable_quality_check_for_similarity=False, continue_on_failure=True, quality_threshold=7, max_action_similarity=0.6, enable_reasoning_step=True, enable_multi_action_output=True, enable_grounding_checks=True, enable_action_sampling=True, action_sampler=None, enable_distribution_checks=True, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A mixin class that provides JSON serialization, deserialization, and subclass registration.</p>
@@ -1118,6 +1129,9 @@ class PoorQualityActionException(Exception):
 <dl>
 <dt><strong><code>max_attempts</code></strong> :&ensp;<code>int</code></dt>
 <dd>The maximum number of attempts to generate an action.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Operation-to-profile assignments for this generator's private
+grounding checks and repairs. Actor proposals and realizations belong to TinyPerson.</dd>
 <dt><strong><code>enable_quality_checks</code></strong> :&ensp;<code>bool</code></dt>
 <dd>Master switch for semantic action verification:
 enabled quality scores, distribution grounding, and turn/selection checks.
@@ -1174,6 +1188,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
 <pre><code class="python">class ActionGenerator(JsonSerializableRegistry):
 
     serializable_attributes = [
+        &#34;model_profiles&#34;,
         &#34;max_attempts&#34;, &#34;enable_quality_checks&#34;, &#34;enable_regeneration&#34;,
         &#34;enable_direct_correction&#34;, &#34;enable_quality_check_for_persona_adherence&#34;,
         &#34;enable_quality_check_for_selfconsistency&#34;, &#34;enable_quality_check_for_fluency&#34;,
@@ -1207,12 +1222,16 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
         enable_action_sampling=True,
         action_sampler=None,
         enable_distribution_checks=True,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Initializes the ActionGenerator.
 
         Args:
             max_attempts (int): The maximum number of attempts to generate an action.
+            model_profiles: Operation-to-profile assignments for this generator&#39;s private
+                grounding checks and repairs. Actor proposals and realizations belong to TinyPerson.
             enable_quality_checks (bool): Master switch for semantic action verification:
               enabled quality scores, distribution grounding, and turn/selection checks.
               If False, only deterministic structural validation runs; sampling uses
@@ -1248,6 +1267,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
               and switches; failure leaves the sampler&#39;s random state unchanged.
         &#34;&#34;&#34;
 
+        self.model_profiles = dict(model_profiles or {})
         self.max_attempts = max_attempts
         self.regeneration_attempts = 0
         self.direct_correction_attempts = 0
@@ -1297,6 +1317,8 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
         self.action_suitability = propositions.action_suitability.copy()
 
     def _post_deserialization_init(self, **kwargs):
+        if not hasattr(self, &#34;model_profiles&#34;):
+            self.model_profiles = {}
         self._initialize_quality_propositions()
 
     # New public API returning the full sequence of actions for the turn
@@ -1369,7 +1391,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
             copy.deepcopy(agent._mental_state) if check_turn else None
         )
         if self.enable_action_sampling:
-            selected_option = self._prepare_selection(current_messages)
+            selected_option = self._prepare_selection(current_messages, actor=agent)
         else:
             self._pending_selection = None
             selected_option = None
@@ -1422,6 +1444,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
                     ),
                     selected_option=selected_option,
                     check_grounding=self.enable_grounding_checks,
+                    component=self,
                 )
                 all_negative_feedbacks.extend(
                     json.dumps(report, ensure_ascii=False) for report in grounding_feedback
@@ -1588,7 +1611,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
             return CognitiveActionsModelWithReasoning if self.enable_reasoning_step else CognitiveActionsModel
         return CognitiveActionModelWithReasoning if self.enable_reasoning_step else CognitiveActionModel
 
-    def _prepare_selection(self, messages):
+    def _prepare_selection(self, messages, *, actor=&#34;TinyPerson&#34;):
         &#34;&#34;&#34;Keep one private choice across repeated requests for the same uncommitted turn.&#34;&#34;&#34;
         from tinytroupe.agent import logger
         from pydantic import ValidationError
@@ -1606,6 +1629,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
             )
             response = self._send_actor_messages(
                 [*messages, {&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: prompt}], ActionDistribution,
+                actor=actor,
             )
             try:
                 if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
@@ -1623,6 +1647,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
                 try:
                     distribution, self.last_distribution_diagnostics = ground_distribution(
                         messages, distribution,
+                        component=self,
                         max_corrections=(
                             self.max_attempts
                             if self.enable_regeneration or self.enable_direct_correction else 0
@@ -1674,15 +1699,15 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
             raise ActionSamplingError(f&#34;The turn does not realize the sampled primary action {primary!r}.&#34;)
 
     @staticmethod
-    def _send_actor_messages(messages, response_model):
+    def _send_actor_messages(messages, response_model, *, actor):
         &#34;&#34;&#34;Use the same native transport and vision routing for both output types.&#34;&#34;&#34;
         send_kwargs = {&#34;response_format&#34;: response_model}
-        if ActionGenerator._has_multimodal_content(messages):
-            from tinytroupe import config_manager
-
-            send_kwargs[&#34;model&#34;] = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
+        has_images = ActionGenerator._has_multimodal_content(messages)
+        if any(isinstance(msg.get(&#34;content&#34;), list) for msg in messages):
             send_kwargs[&#34;dedent_messages&#34;] = False
-        return client().send_message(messages, **send_kwargs)
+        return client(component=actor, operation=&#34;vision&#34; if has_images else &#34;text&#34;).send_message(
+            messages, **send_kwargs,
+        )
 
     def _with_grounding_note(self, messages):
         &#34;&#34;&#34;Append the out-of-world audit instruction without changing source context.&#34;&#34;&#34;
@@ -1785,7 +1810,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
                 &#34;role&#34;: &#34;system&#34;,
                 &#34;content&#34;: prompt + &#34;\nSelected option:\n&#34; + json.dumps(selected_option, ensure_ascii=False),
             })
-        next_message = self._send_actor_messages(current_messages_context, self._response_model())
+        next_message = self._send_actor_messages(current_messages_context, self._response_model(), actor=agent)
 
         logger.debug(f&#34;[{agent.name}] Received message: {next_message}&#34;)
 
@@ -1823,8 +1848,6 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
         from tinytroupe.utils.media import build_multimodal_content_array
         from tinytroupe import config_manager as _cm
 
-        vision_detail = _cm.get(&#34;vision_detail&#34;, &#34;auto&#34;)
-
         for msg in messages:
             if msg.get(&#34;role&#34;) != &#34;user&#34;:
                 continue
@@ -1856,13 +1879,15 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
                 msg[&#34;content&#34;] = build_multimodal_content_array(
                     text=text_content if isinstance(text_content, str) else json.dumps(parsed),
                     image_refs=image_refs,
-                    detail=vision_detail,
+                    detail=_cm.resolve_model(&#34;vision&#34;, component=agent).settings[&#34;vision_detail&#34;],
                 )
 
     @staticmethod
     def _has_multimodal_content(messages: list) -&gt; bool:
-        &#34;&#34;&#34;Return True if any message has list-typed (multimodal) content.&#34;&#34;&#34;
-        return any(isinstance(m.get(&#34;content&#34;), list) for m in messages)
+        &#34;&#34;&#34;Only actual image parts, not arrays of text parts, require vision.&#34;&#34;&#34;
+        return any(isinstance(m.get(&#34;content&#34;), list) and
+                   any(isinstance(p, dict) and p.get(&#34;type&#34;) == &#34;image_url&#34; for p in m[&#34;content&#34;])
+                   for m in messages)
 
     ###############################################################################################
     # Quality evaluation methods
@@ -2150,9 +2175,9 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
 
         #        &#34;&#34;&#34;)
         # rule = utils.formulate_corrective_rule(restructured_situation)
-        rules = utils.extract_observed_vs_expected_rules(situation)
+        rules = utils.extract_observed_vs_expected_rules(situation, model_component=self)
         rephrased_action_content = utils.correct_according_to_rule(
-            action[&#34;content&#34;], rules
+            action[&#34;content&#34;], rules, model_component=self
         )
 
         # copy action
@@ -2277,7 +2302,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
         copy.deepcopy(agent._mental_state) if check_turn else None
     )
     if self.enable_action_sampling:
-        selected_option = self._prepare_selection(current_messages)
+        selected_option = self._prepare_selection(current_messages, actor=agent)
     else:
         self._pending_selection = None
         selected_option = None
@@ -2330,6 +2355,7 @@ and switches; failure leaves the sampler's random state unchanged.</dd>
                 ),
                 selected_option=selected_option,
                 check_grounding=self.enable_grounding_checks,
+                component=self,
             )
             all_negative_feedbacks.extend(
                 json.dumps(report, ensure_ascii=False) for report in grounding_feedback

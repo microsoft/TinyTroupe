@@ -131,6 +131,7 @@ def test_incomplete_cached_response_exhausts_retries_without_committing(monkeypa
     assert len(json.loads(response["content"])["actions"]) == 1
 
 
+@pytest.mark.real_llm
 def test_incomplete_turn_retries_before_committing_live(monkeypatch, setup):
     """A captured THINK-only failure must not silently end a person's reply."""
     person = TinyPerson("Incomplete Turn Respondent")
@@ -162,6 +163,7 @@ def test_incomplete_turn_retries_before_committing_live(monkeypatch, setup):
     )
 
 
+@pytest.mark.real_llm
 def test_completed_stimulus_is_not_delivered_as_new_again_live(monkeypatch, setup):
     """Observe real action generation without fabricating replies or replayed events."""
     person = TinyPerson("Completed Conversation Respondent")

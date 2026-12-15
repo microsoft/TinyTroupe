@@ -9,11 +9,11 @@ from urllib.request import Request, urlopen
 
 import pytest
 
-from tinytroupe_studio import interviews, kit, workspace
+from tinytroupe.studio import interviews, kit, workspace
 from tinytroupe.model_profiles import ModelProfiles, effective_endpoint, text_binding
-from tinytroupe_studio.files import save
-from tinytroupe_studio.render import render
-from tinytroupe_studio.server import server
+from tinytroupe.studio.files import save
+from tinytroupe.studio.render import render
+from tinytroupe.studio.server import server
 
 pytestmark = pytest.mark.core
 
@@ -38,6 +38,20 @@ def confirmed_study(root, actor_ini=""):
     run["status"] = "completed"
     workspace.publish(root, run)
     return run
+
+
+def test_recorded_cast_is_read_only_but_bound_participants_can_chat(tmp_path):
+    """A biography alone must not offer a live conversation."""
+    from tinytroupe.studio.runner import replay
+
+    kit.initialize(tmp_path, "custom", None, False)
+    replay(tmp_path, "focus-group")
+    ctx = workspace.context(tmp_path)
+    assert ctx["interview_cast"] and not any(p["eligible"] for p in ctx["interview_cast"])
+    html = render(ctx, interactive=True)
+    assert 'id="interview-dock"' not in html and "Recorded participants are read-only" in html
+    confirmed_study(tmp_path)
+    assert 'id="interview-dock"' in render(workspace.context(tmp_path), interactive=True)
 
 
 def test_interview_branches_remain_independent_and_outside_record(tmp_path, monkeypatch):

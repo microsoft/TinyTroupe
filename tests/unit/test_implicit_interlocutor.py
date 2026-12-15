@@ -11,6 +11,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError
 
 @pytest.mark.core
 @pytest.mark.parametrize("case", ["unperformed_question", "unavailable_named_recipient"])
+@pytest.mark.real_llm
 def test_implicit_interlocutor_does_not_prove_delivery_live(setup, monkeypatch, case):
     """Reject false completion before commitment using the real grounding model."""
     person = TinyPerson("Morgan Vale")

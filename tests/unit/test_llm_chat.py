@@ -84,6 +84,7 @@ class TestLLMChat:
     # ==== BASIC FUNCTIONALITY TESTS ====
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_simple_call(self):
         """Test that LLMChat can make a simple API call and get a response."""
         chat = LLMChat(
@@ -103,6 +104,7 @@ class TestLLMChat:
             f"The following text is a joke about programming or coding: '{response}'"
         ), f"Response should be a programming joke but got: {response}"
 
+    @pytest.mark.real_llm
     def test_multi_turn_conversation(self):
         """Test that LLMChat supports multi-turn conversations."""
         chat = LLMChat(
@@ -122,6 +124,7 @@ class TestLLMChat:
             len(chat.messages) >= 4
         )  # Should have system, user, assistant, user messages
 
+    @pytest.mark.real_llm
     def test_continue_conversation(self):
         """Test the continue_conversation helper method."""
         chat = LLMChat(
@@ -137,6 +140,7 @@ class TestLLMChat:
         assert isinstance(response2, str)
         assert len(chat.messages) >= 4  # Should have multiple messages now
 
+    @pytest.mark.real_llm
     def test_reset_conversation(self):
         """Test that conversation state can be reset."""
         chat = LLMChat(
@@ -153,6 +157,7 @@ class TestLLMChat:
         assert chat.response_raw is None
         assert chat.response_value is None
 
+    @pytest.mark.real_llm
     def test_add_messages(self):
         """Test adding different types of messages to the conversation."""
         chat = LLMChat(
@@ -177,6 +182,7 @@ class TestLLMChat:
     # ==== OUTPUT TYPE TESTS ====
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_bool_output(self):
         """Test that LLMChat can return boolean output."""
         chat = LLMChat(
@@ -189,6 +195,7 @@ class TestLLMChat:
         assert chat.response_justification is not None
         assert isinstance(chat.response_confidence, float)
 
+    @pytest.mark.real_llm
     def test_int_output(self):
         """Test that LLMChat can return integer output."""
         chat = LLMChat(
@@ -200,6 +207,7 @@ class TestLLMChat:
         assert isinstance(response, int)
         assert response == 12
 
+    @pytest.mark.real_llm
     def test_float_output(self):
         """Test that LLMChat can return float output."""
         chat = LLMChat(
@@ -211,6 +219,7 @@ class TestLLMChat:
         assert isinstance(response, float)
         assert 3.13 < response < 3.15  # Allow small variation
 
+    @pytest.mark.real_llm
     def test_enum_output(self):
         """Test that LLMChat can return an option from a predefined list."""
         options = ["red", "blue", "green"]
@@ -222,6 +231,7 @@ class TestLLMChat:
         response = chat.call()
         assert response in options
 
+    @pytest.mark.real_llm
     def test_dict_output(self):
         """Test that LLMChat can return dictionary output."""
         chat = LLMChat(
@@ -240,6 +250,7 @@ class TestLLMChat:
             key in response_str for key in ["title", "author", "book"]
         ), f"Response should contain book information but got: {response}"
 
+    @pytest.mark.real_llm
     def test_list_output(self):
         """Test that LLMChat can return list output."""
         chat = LLMChat(
@@ -257,6 +268,7 @@ class TestLLMChat:
             f"The following list contains names of countries: '{response_str}'"
         ), f"Response should contain country names but got: {response}"
 
+    @pytest.mark.real_llm
     def test_pydantic_model_output(self):
         """Test that LLMChat can return a Pydantic model output."""
 

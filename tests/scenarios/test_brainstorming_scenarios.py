@@ -17,6 +17,7 @@ from testing_utils import *
 class TestBrainstormingScenarios:
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_brainstorming_scenario(self, setup, focus_group_world):
         world = focus_group_world
 

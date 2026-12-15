@@ -99,6 +99,7 @@ def interview_quality_criterion(biography):
      "work, and the colleague now objects in a routine project meeting. "
      "What, if anything, would you say or do?", True),
 ])
+@pytest.mark.real_llm
 def test_interview_quality_criterion_controls(setup, question, expected):
     """Accept an open ordinary situation and reject leading or incoherent ones."""
     biography = (
@@ -113,6 +114,7 @@ def test_interview_quality_criterion_controls(setup, question, expected):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_validation_questions_are_neutral_and_role_coherent_live(setup, monkeypatch):
     """Observe a real interview without prescribing its answers or final score."""
     import json
@@ -161,6 +163,7 @@ def test_validation_questions_are_neutral_and_role_coherent_live(setup, monkeypa
     )
 
 
+@pytest.mark.real_llm
 def test_validate_person(setup):
     """Validate specified positive personas and a deliberately mismatched negative control."""
 

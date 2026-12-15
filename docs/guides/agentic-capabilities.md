@@ -38,7 +38,7 @@ These are the skills an assistant uses for your simulations.
 | Skill | Ask, for example | What the assistant does |
 |---|---|---|
 | [`start-simulation-project`](../../.agents/skills/start-simulation-project/SKILL.md) | “Set up a separate study folder for a shift-handoff study.” | Agrees on a folder and a starting template, previews the files it will add, then creates the study. |
-| [`design-and-run-study`](../../.agents/skills/design-and-run-study/SKILL.md) | “Draft the procedure. Show me what would run; don't start it.” | Writes `brief.md` and `simulation.py`, shows the model routes with `tinytroupe preflight`, and runs only after you approve, within a call limit. |
+| [`design-and-run-study`](../../.agents/skills/design-and-run-study/SKILL.md) | “Draft the procedure. Show me what would run; don't start it.” | Writes `brief.md` and `simulation.py`, shows routes and applicable limits with `tinytroupe preflight`, and runs only after you approve. |
 | [`present-study-results`](../../.agents/skills/present-study-results/SKILL.md) | “Which turn supports this finding? Export the report.” | Reads the recorded run, checks each claim against its evidence, arranges the canvas and exports a standalone report. No new simulation is needed. |
 | [`migrate-model-config`](../../.agents/skills/migrate-model-config/SKILL.md) | “Migrate my old `config.ini`.” | Converts a legacy `[OpenAI]` configuration to [model profiles](model-profiles.md), offline, in a new copy. |
 
@@ -67,9 +67,10 @@ Modes set the scope of the work, not file permissions.
 - **A study project** gets its own copy through the **Studio kit**: `AGENTS.md`,
   the study skills and the integrations for each host. Later conversations in
   that folder pick up the work where it stopped.
-- **Plugins** are an optional third route. The [`tinytroupe-study` and
-  `tinytroupe-maintainer` plugins](plugins.md) make the skills available in your
-  assistant before any project exists.
+- **Plugins** are an optional third route. [Add `microsoft/TinyTroupe` as a
+  marketplace](plugins.md#install-from-github) in Copilot CLI, Claude Code or
+  Codex CLI. Install `tinytroupe-study` or `tinytroupe-maintainer` before any
+  project exists, even if you use a [custom Python build](plugins.md#use-a-fork-or-local-checkout).
 
 None of these installs the Python package or the CLI; [install TinyTroupe](../../README.md#installation) for that.
 
@@ -88,8 +89,9 @@ See [Connect a host](studio-reference.md#connect-a-host) for setup.
 ## What stays under your control
 
 - **You approve live runs.** Opening, replaying, inspecting and exporting never
-  call a simulation model. A live run needs your explicit authorization and a
-  call limit; a canvas question never starts one.
+  call a simulation model. Starting or resuming needs explicit authorization;
+  a canvas question never starts a run. [Allowances](model-profiles.md#bound-an-authorized-run)
+  are optional. Ask the assistant to help set them for expensive deployments.
 - **The assistant is not the simulation's model provider.** Your assistant
   subscription does not pay for simulation calls; the [model profiles](model-profiles.md)
   in `config.ini` decide where those go.

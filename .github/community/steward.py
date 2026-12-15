@@ -215,11 +215,11 @@ def can_retarget(pr):
 
 
 def route():
+    require(os.environ.get("COMMUNITY_ACTIVE") == "true", "Administrator has not enabled community intake")
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     kind = os.environ["GITHUB_EVENT_NAME"]
     required_checks(os.environ["EXPECTED_APP"])
     if kind == "push":
-        require(os.environ.get("COMMUNITY_ACTIVE") == "true", "Administrator has not enabled community intake")
         print("Official branches present and protected; public event routing active.")
         return
     if kind == "workflow_dispatch":

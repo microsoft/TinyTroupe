@@ -360,7 +360,7 @@ class PresentationOutput:
 </dd>
 <dt id="tinytroupe.presentation.PresentationTranslator"><code class="flex name class">
 <span>class <span class="ident">PresentationTranslator</span></span>
-<span>(</span><span>target_language: str = 'English', show_original: bool = False)</span>
+<span>(</span><span>target_language: str = 'English', show_original: bool = False, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Translate TALK/THINK for readers; English and translation-only by default.</p>
@@ -381,7 +381,9 @@ holding TinyPerson's display lock. Configure settings between calls.</p></div>
 
     _CACHE_LIMIT = 256
 
-    def __init__(self, target_language: str = &#34;English&#34;, show_original: bool = False):
+    def __init__(self, target_language: str = &#34;English&#34;, show_original: bool = False, *,
+                 model_profiles: dict[str, str] | None = None):
+        self.model_profiles = dict(model_profiles or {})
         self.target_language = target_language
         self.show_original = show_original
         self._validate_options()
@@ -409,16 +411,9 @@ holding TinyPerson's display lock. Configure settings between calls.</p></div>
             )
         except OSError as error:
             raise PresentationProcessingError(type(self).__name__, output, str(error)) from error
-        parameters = {key: config_manager.get(key) for key in (
-            &#34;model&#34;, &#34;temperature&#34;, &#34;max_completion_tokens&#34;, &#34;top_p&#34;,
-            &#34;frequency_penalty&#34;, &#34;presence_penalty&#34;,
-        )}
-        transport = client()
+        transport = client(component=self)
         key = json.dumps([
-            id(transport), messages, parameters,
-            {name: config_manager.get(name) for name in (
-                &#34;api_type&#34;, &#34;base_url&#34;, &#34;azure_api_version&#34;, &#34;reasoning_effort&#34;, &#34;num_ctx&#34;,
-            )},
+            transport.profile_key, messages,
             TranslationResponse.model_json_schema(),
         ], sort_keys=True)
         try:
@@ -426,7 +421,7 @@ holding TinyPerson's display lock. Configure settings between calls.</p></div>
                 result = self._cache.get(key)
                 if result is None:
                     result = transport.send_message(
-                        messages, **parameters, response_format=TranslationResponse,
+                        messages, response_format=TranslationResponse,
                         enable_pydantic_model_return=True,
                     )
                     if not isinstance(result, TranslationResponse):
@@ -478,16 +473,9 @@ holding TinyPerson's display lock. Configure settings between calls.</p></div>
         )
     except OSError as error:
         raise PresentationProcessingError(type(self).__name__, output, str(error)) from error
-    parameters = {key: config_manager.get(key) for key in (
-        &#34;model&#34;, &#34;temperature&#34;, &#34;max_completion_tokens&#34;, &#34;top_p&#34;,
-        &#34;frequency_penalty&#34;, &#34;presence_penalty&#34;,
-    )}
-    transport = client()
+    transport = client(component=self)
     key = json.dumps([
-        id(transport), messages, parameters,
-        {name: config_manager.get(name) for name in (
-            &#34;api_type&#34;, &#34;base_url&#34;, &#34;azure_api_version&#34;, &#34;reasoning_effort&#34;, &#34;num_ctx&#34;,
-        )},
+        transport.profile_key, messages,
         TranslationResponse.model_json_schema(),
     ], sort_keys=True)
     try:
@@ -495,7 +483,7 @@ holding TinyPerson's display lock. Configure settings between calls.</p></div>
             result = self._cache.get(key)
             if result is None:
                 result = transport.send_message(
-                    messages, **parameters, response_format=TranslationResponse,
+                    messages, response_format=TranslationResponse,
                     enable_pydantic_model_return=True,
                 )
                 if not isinstance(result, TranslationResponse):

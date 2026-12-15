@@ -14,40 +14,43 @@ connect the canvas to chat, grant permissions or call a model.
 | `tinytroupe-study` | `start-simulation-project`, `design-and-run-study`, `present-study-results`, `migrate-model-config` (including its offline Python helper) |
 | `tinytroupe-maintainer` | `develop-tinytroupe`, `maintainer-status`, `maintainer-intake` |
 
-These instructions use a **local checkout** containing the catalogs, not a public directory listing or a PyPI release. The plugin prerelease is `0.10.0-rc.1` (Python package spelling: `0.10.0rc1`). For study creation, replay and export, also [install the matching TinyTroupe runtime](../../README.md#installation). Standalone INI migration needs only Python 3.10+ and the study plugin.
+## Install from GitHub
 
-## Add a marketplace, then install one role
+The `microsoft/TinyTroupe` repository doubles as a marketplace named
+`tinytroupe`. You don't need to clone it yourself or find it in a public
+plugin directory. Your assistant fetches the catalog from GitHub. Adding the
+marketplace makes both plugins discoverable; it doesn't enable either one.
 
-From the root of the checkout you reviewed, set:
+Choose **one** block below. The first command registers the marketplace in
+that assistant's settings. The second installs the study skills. For library
+development instead, substitute `tinytroupe-maintainer@tinytroupe`.
+Start a new session after installation.
 
-```sh
-marketplace="$PWD"
-role=tinytroupe-study     # or tinytroupe-maintainer
-plugin="$role@tinytroupe"
-```
-
-Keep that checkout at the same path. Switch to a separate working folder, then run **one** of the following blocks. These commands intentionally change the selected host's user settings. For a test that never uses your normal host configuration, use the [disposable verifier](#verify-a-release) instead.
+The GitHub commands require the catalogs on the repository's **default
+branch**. If you're trying an unreleased branch, use its
+[local checkout](#use-a-fork-or-local-checkout) instead.
 
 ### GitHub Copilot CLI (reference)
 
 ```sh
-copilot plugin marketplace add "$marketplace"
-copilot plugin marketplace browse tinytroupe --json
-copilot plugin install "$plugin"
+copilot plugin marketplace add microsoft/TinyTroupe
+copilot plugin install tinytroupe-study@tinytroupe
 copilot plugin list --json
 copilot skill list --json
 ```
 
-Browsing shows both roles. Even before installation, `plugin list` can include a local role with `source: "live"` and `enabled: false`. After installation look for **`enabled: true`** and the role's enabled skills with `source: "plugin"`. A local install registers a live plugin folder; Copilot does **not** make a private copy. In a new session, a plugin skill is available as `/<plugin>:<skill>`, for example `/tinytroupe-study:start-simulation-project`.
+Look for **`enabled: true`** and the role's enabled skills with `source: "plugin"`.
+You can also browse both roles with `copilot plugin marketplace browse tinytroupe --json`.
+In a new session, a plugin skill is available as `/<plugin>:<skill>`, for example
+`/tinytroupe-study:start-simulation-project`.
 
 ### Claude Code
 
 ```sh
-claude plugin marketplace add "$marketplace"
-claude plugin list --available --json
-claude plugin install "$plugin"
+claude plugin marketplace add microsoft/TinyTroupe
+claude plugin install tinytroupe-study@tinytroupe
 claude plugin list --json
-claude plugin details "$plugin"
+claude plugin details tinytroupe-study@tinytroupe
 ```
 
 Look in **installed**, not just available. `plugin details` lists the loaded skills by name. Claude records a versioned `installPath` and can also report `readFromFolder` for a local marketplace. Start a new session to use `/<plugin>:<skill>`.
@@ -55,13 +58,34 @@ Look in **installed**, not just available. `plugin details` lists the loaded ski
 ### Codex CLI
 
 ```sh
-codex plugin marketplace add "$marketplace"
-codex plugin list --available --marketplace tinytroupe --json
-codex plugin add "$plugin" --json
+codex plugin marketplace add microsoft/TinyTroupe
+codex plugin add tinytroupe-study@tinytroupe --json
 codex plugin list --marketplace tinytroupe --json
 ```
 
 `plugin add` returns an **`installedPath`**. Confirm that the role is in the `installed` array with `installed: true` and `enabled: true`. A repo-local `.agents/plugins/marketplace.json` or an entry in `available` does **not** indicate installation. The regular CLI list is a plugin inventory, not a skill inventory. The verifier below also asks the local app-server for `skills/list` and checks the skill names, plugin IDs and paths in the installed cache. It never starts a conversation.
+
+## Use a fork or local checkout
+
+**Custom Python build, standard skills:** use the GitHub commands above. Keep
+your environment active and ask your assistant to check that the Python package
+and the Studio commands it will use come from your build. The plugin doesn't
+replace the runtime. A fork that changes Studio's commands or study format may
+need matching skills. Standalone INI migration needs only Python 3.10+ and the
+study plugin.
+
+**Custom skills:** replace `microsoft/TinyTroupe` in the first command with
+your trusted fork's `owner/repo` or the absolute path to a reviewed checkout.
+Use the repository root, not the `plugins/` subfolder. If the fork keeps the
+catalog name `tinytroupe`, the second command stays the same. Don't register
+two sources under that name; [remove the previous one](#update-or-remove)
+before switching. If you maintain the fork, [regenerate its bundles](#verify-a-release)
+after changing the canonical skills.
+
+Keep a local checkout in place. Copilot uses its plugin folders directly;
+`plugin list` can show a local role with `source: "live"` and `enabled: false`
+before installation. Neither a checkout nor a marketplace listing alone means
+the plugin is enabled.
 
 ## Try your role without inference
 
@@ -91,15 +115,17 @@ The [Studio kit](studio.md#kit-installation-and-updates) and plugins are separat
 
 ## Update or remove
 
-First update the **trusted local checkout** to the revision you intend to use. Then use the commands for the role you installed:
+Set `plugin=tinytroupe-study@tinytroupe` or `plugin=tinytroupe-maintainer@tinytroupe`
+in your shell. For a local source, update the checkout yourself first. For a
+Git source, the marketplace command below fetches the update.
 
-| Host | Refresh a local install | Remove the role; then remove the catalog if no longer used |
+| Host | Refresh the installed role | Remove the role; then remove the catalog if no longer used |
 |---|---|---|
 | Copilot | `copilot plugin marketplace update tinytroupe` then `copilot plugin update "$plugin"` | `copilot plugin uninstall "$plugin"`; `copilot plugin marketplace remove tinytroupe` |
 | Claude | `claude plugin marketplace update tinytroupe` then `claude plugin update "$plugin"` | `claude plugin uninstall "$plugin"`; `claude plugin marketplace remove tinytroupe` |
-| Codex | `codex plugin add "$plugin" --json` | `codex plugin remove "$plugin"`; `codex plugin marketplace remove tinytroupe` |
+| Codex | For Git sources, `codex plugin marketplace upgrade tinytroupe` first. Then `codex plugin add "$plugin" --json` for either source. | `codex plugin remove "$plugin"`; `codex plugin marketplace remove tinytroupe` |
 
-For Copilot's **live** source, update can report “nothing to update”; a new session reads the new files. Uninstall disables the role, not the source folder. Claude updates its versioned installation; restart the session. Codex `plugin marketplace upgrade` refreshes **Git** marketplace snapshots, not local folders; re-adding the named plugin refreshes the installed cache. None of these removal commands should delete your study or the source checkout.
+For Copilot's **live** source, update can report “nothing to update”; a new session reads the new files. Uninstall disables the role, not the source folder. Claude updates its versioned installation; restart the session. None of these removal commands should delete your study or the source checkout.
 
 ## Verify a release
 

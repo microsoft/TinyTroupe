@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from tinytroupe_studio import kit, workspace
-from tinytroupe_studio.render import render
-from tinytroupe_studio.runner import execute
+from tinytroupe.studio import kit, workspace
+from tinytroupe.studio.render import render
+from tinytroupe.studio.runner import execute
 
 
 @pytest.mark.core

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
 <meta name="generator" content="pdoc 0.10.0" />
 <title>tinytroupe.clients.azure_client API documentation</title>
-<meta name="description" content="" />
+<meta name="description" content="Azure OpenAI deployment transport with API key or Entra ID authentication." />
 <link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
 <link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
 <link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
@@ -22,81 +22,47 @@
 <h1 class="title">Module <code>tinytroupe.clients.azure_client</code></h1>
 </header>
 <section id="section-intro">
+<p>Azure OpenAI deployment transport with API key or Entra ID authentication.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">import logging
+<pre><code class="python">&#34;&#34;&#34;Azure OpenAI deployment transport with API key or Entra ID authentication.&#34;&#34;&#34;
+
 import os
 
-import httpx
-import openai
-from openai import AzureOpenAI, OpenAI
+from openai import AzureOpenAI
 
 from tinytroupe import config_manager
-
 from .openai_client import OpenAIClient
-
-logger = logging.getLogger(&#34;tinytroupe&#34;)
 
 
 class AzureClient(OpenAIClient):
-
-    @config_manager.config_defaults(
-        cache_api_calls=&#34;cache_api_calls&#34;, cache_file_name=&#34;cache_file_name&#34;
-    )
-    def __init__(self, cache_api_calls=None, cache_file_name=None) -&gt; None:
-        logger.debug(&#34;Initializing AzureClient&#34;)
-        super().__init__(cache_api_calls, cache_file_name)
+    _sdk_class = AzureOpenAI
+    supports_image_generation = False
 
     def _chat_deployment(self, model: str) -&gt; str:
-        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        &#34;&#34;&#34;Use the active profile&#39;s deployment alias without changing model-specific parameters.&#34;&#34;&#34;
         if model == config_manager.get(&#34;model&#34;):
             return config_manager.get(&#34;azure_chat_deployment&#34;) or model
         return model
 
-    @config_manager.config_defaults(timeout=&#34;timeout&#34;)
-    def _setup_from_config(self, timeout=None):
-        &#34;&#34;&#34;
-        Sets up the Azure OpenAI Service API configurations for this client,
-        including the API endpoint and key.
-        &#34;&#34;&#34;
-        # Create httpx client with proper timeouts to prevent hanging
-        # This ensures timeouts work at ALL levels: connection, read, write, pool
-        httpx_client = httpx.Client(
-            timeout=httpx.Timeout(
-                timeout=timeout,      # Overall timeout
-                connect=10.0,         # Connection timeout (fixed at 10s)
-                read=timeout,         # Read timeout (from config)
-                write=10.0,           # Write timeout (fixed at 10s)
-                pool=5.0              # Pool timeout (fixed at 5s)
-            )
-        )
+    def _sdk_connection(self):
+        connection = {
+            &#34;azure_endpoint&#34;: config_manager.get(&#34;base_url&#34;) or os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
+            &#34;api_version&#34;: config_manager.get(&#34;azure_api_version&#34;),
+        }
+        if api_key := os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
+            return {**connection, &#34;api_key&#34;: api_key}
 
-        if os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
-            logger.info(&#34;Using Azure OpenAI Service API with key...&#34;)
-            self.client = AzureOpenAI(
-                azure_endpoint=os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
-                api_version=config_manager.get(&#34;AZURE_API_VERSION&#34;),
-                api_key=os.getenv(&#34;AZURE_OPENAI_KEY&#34;),
-                max_retries=0,  # we do our own retrying with customized exponential backoff
-                http_client=httpx_client
-            )
-        else:  # Use Entra ID Auth
-            logger.info(&#34;Using Azure OpenAI Service API with Entra ID Auth.&#34;)
-            from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+        from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+        return {**connection, &#34;azure_ad_token_provider&#34;: get_bearer_token_provider(
+            DefaultAzureCredential(), &#34;https://cognitiveservices.azure.com/.default&#34;
+        )}
 
-            credential = DefaultAzureCredential()
-            token_provider = get_bearer_token_provider(
-                credential, &#34;https://cognitiveservices.azure.com/.default&#34;
-            )
-            self.client = AzureOpenAI(
-                azure_endpoint=os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
-                api_version=config_manager.get(&#34;AZURE_API_VERSION&#34;),
-                azure_ad_token_provider=token_provider,
-                max_retries=0,  # we do our own retrying with customized exponential backoff
-                http_client=httpx_client
-            )</code></pre>
+    def _raw_embedding_model_call(self, text, model):
+        version = config_manager.get(&#34;azure_embedding_model_api_version&#34;) or config_manager.get(&#34;azure_api_version&#34;)
+        return self.client.embeddings.create(input=[text], model=model, extra_query={&#34;api-version&#34;: version})</code></pre>
 </details>
 </section>
 <section>
@@ -119,75 +85,52 @@ class AzureClient(OpenAIClient):
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class AzureClient(OpenAIClient):
-
-    @config_manager.config_defaults(
-        cache_api_calls=&#34;cache_api_calls&#34;, cache_file_name=&#34;cache_file_name&#34;
-    )
-    def __init__(self, cache_api_calls=None, cache_file_name=None) -&gt; None:
-        logger.debug(&#34;Initializing AzureClient&#34;)
-        super().__init__(cache_api_calls, cache_file_name)
+    _sdk_class = AzureOpenAI
+    supports_image_generation = False
 
     def _chat_deployment(self, model: str) -&gt; str:
-        &#34;&#34;&#34;Route the configured main model to its Azure deployment, if named.&#34;&#34;&#34;
+        &#34;&#34;&#34;Use the active profile&#39;s deployment alias without changing model-specific parameters.&#34;&#34;&#34;
         if model == config_manager.get(&#34;model&#34;):
             return config_manager.get(&#34;azure_chat_deployment&#34;) or model
         return model
 
-    @config_manager.config_defaults(timeout=&#34;timeout&#34;)
-    def _setup_from_config(self, timeout=None):
-        &#34;&#34;&#34;
-        Sets up the Azure OpenAI Service API configurations for this client,
-        including the API endpoint and key.
-        &#34;&#34;&#34;
-        # Create httpx client with proper timeouts to prevent hanging
-        # This ensures timeouts work at ALL levels: connection, read, write, pool
-        httpx_client = httpx.Client(
-            timeout=httpx.Timeout(
-                timeout=timeout,      # Overall timeout
-                connect=10.0,         # Connection timeout (fixed at 10s)
-                read=timeout,         # Read timeout (from config)
-                write=10.0,           # Write timeout (fixed at 10s)
-                pool=5.0              # Pool timeout (fixed at 5s)
-            )
-        )
+    def _sdk_connection(self):
+        connection = {
+            &#34;azure_endpoint&#34;: config_manager.get(&#34;base_url&#34;) or os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
+            &#34;api_version&#34;: config_manager.get(&#34;azure_api_version&#34;),
+        }
+        if api_key := os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
+            return {**connection, &#34;api_key&#34;: api_key}
 
-        if os.getenv(&#34;AZURE_OPENAI_KEY&#34;):
-            logger.info(&#34;Using Azure OpenAI Service API with key...&#34;)
-            self.client = AzureOpenAI(
-                azure_endpoint=os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
-                api_version=config_manager.get(&#34;AZURE_API_VERSION&#34;),
-                api_key=os.getenv(&#34;AZURE_OPENAI_KEY&#34;),
-                max_retries=0,  # we do our own retrying with customized exponential backoff
-                http_client=httpx_client
-            )
-        else:  # Use Entra ID Auth
-            logger.info(&#34;Using Azure OpenAI Service API with Entra ID Auth.&#34;)
-            from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+        from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+        return {**connection, &#34;azure_ad_token_provider&#34;: get_bearer_token_provider(
+            DefaultAzureCredential(), &#34;https://cognitiveservices.azure.com/.default&#34;
+        )}
 
-            credential = DefaultAzureCredential()
-            token_provider = get_bearer_token_provider(
-                credential, &#34;https://cognitiveservices.azure.com/.default&#34;
-            )
-            self.client = AzureOpenAI(
-                azure_endpoint=os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;),
-                api_version=config_manager.get(&#34;AZURE_API_VERSION&#34;),
-                azure_ad_token_provider=token_provider,
-                max_retries=0,  # we do our own retrying with customized exponential backoff
-                http_client=httpx_client
-            )</code></pre>
+    def _raw_embedding_model_call(self, text, model):
+        version = config_manager.get(&#34;azure_embedding_model_api_version&#34;) or config_manager.get(&#34;azure_api_version&#34;)
+        return self.client.embeddings.create(input=[text], model=model, extra_query={&#34;api-version&#34;: version})</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
 <li><a title="tinytroupe.clients.openai_client.OpenAIClient" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient">OpenAIClient</a></li>
 <li><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></li>
 </ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.clients.azure_client.AzureClient.supports_image_generation"><code class="name">var <span class="ident">supports_image_generation</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
 <h3>Inherited members</h3>
 <ul class="hlist">
 <li><code><b><a title="tinytroupe.clients.openai_client.OpenAIClient" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient">OpenAIClient</a></b></code>:
 <ul class="hlist">
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.generate_image" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.generate_image">generate_image</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats">get_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_embedding" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.get_embedding">get_embedding</a></code></li>
-<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats">reset_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.send_message" href="openai_client.html#tinytroupe.clients.openai_client.OpenAIClient.send_message">send_message</a></code></li>
@@ -214,6 +157,9 @@ class AzureClient(OpenAIClient):
 <ul>
 <li>
 <h4><code><a title="tinytroupe.clients.azure_client.AzureClient" href="#tinytroupe.clients.azure_client.AzureClient">AzureClient</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.clients.azure_client.AzureClient.supports_image_generation" href="#tinytroupe.clients.azure_client.AzureClient.supports_image_generation">supports_image_generation</a></code></li>
+</ul>
 </li>
 </ul>
 </li>

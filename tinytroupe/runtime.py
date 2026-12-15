@@ -26,8 +26,8 @@ def start():
     print(
         """
 !!!!
-DISCLAIMER: TinyTroupe relies on Artificial Intelligence (AI) models to generate content. 
-The AI models are not perfect and may produce inappropriate or inaccurate results. 
+DISCLAIMER: TinyTroupe relies on Artificial Intelligence (AI) models to generate content.
+The AI models are not perfect and may produce inappropriate or inaccurate results.
 For any serious or consequential use, please review the generated content before using it.
 !!!!
 """

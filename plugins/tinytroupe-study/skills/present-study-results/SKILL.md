@@ -6,6 +6,11 @@ description: Interpret a TinyTroupe run, compose its canvas, trace ideas to part
 ### Read the evidence before writing the headline
 
 Read `brief.md`, `tinytroupe context` and the chosen `outputs/<id>/run.json`.
+Use the saved question for conclusions; the current brief may describe a future
+study. Inspect `evidence_issues` in context: raw rejected findings remain on
+disk for diagnosis, not for publication. Report exclusions beside results.
+Follow `resumed_from` across attempts and count inherited observations once.
+Do not infer a duration or pace from a recovered worker's detection time.
 For a replay, compare the run with the **actual source**: saved notebook
 outputs, transcripts, ballots, artifacts and any empirical control. Inventory
 participants, public turns, study phases, valid responses and extractor

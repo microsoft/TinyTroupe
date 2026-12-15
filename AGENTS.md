@@ -55,8 +55,11 @@ edit `tinytroupe/` to make a study work.
 
 - **Never start a model-backed run implicitly.** Before asking for approval,
   show the program, the provider routes from `tinytroupe preflight`, the
-  population, the rounds and the expected cost, and bound the run with a call
-  limit.
+  population, the rounds, expected cost and effective limits (including none).
+  Studio limits are opt-in. For large or expensive runs help the researcher
+  choose an allowance before approval; never remove or silently relax one.
+  Resuming from a verified private checkpoint needs fresh approval. Explain
+  which work might repeat. Do not retry an uncertain external effect.
 - **Preserve evidence.** Never fabricate, edit or "repair" recorded results.
   Keep saved runs, notebook outputs, caches, publications and `studies/`
   records intact; link reruns and corrections to the original.
@@ -128,10 +131,10 @@ Describe the options and their trade-offs, and recommend one, before:
 |---|---|
 | Simulation semantics | `tinytroupe/`. Model prompts are Mustache templates in each module's `prompts/` folder. |
 | Shared by engine and Studio | `tinytroupe/events.py` and `tinytroupe/model_profiles.py`, standard library only. Keep `import tinytroupe` free of side effects; engine start-up belongs in `tinytroupe/runtime.py`. |
-| Studio and the CLI | `tinytroupe_studio/`. Studio must open recorded studies without importing the model client. Build layouts from `tinytroupe_studio.components`. |
+| Studio and the CLI | `tinytroupe/studio/`. Studio must open recorded studies without importing the model client. Build layouts from `tinytroupe.studio.components`. |
 | Skills | `.agents/skills/` only. Regenerate the plugin bundles with `python tools/generate_plugins.py`; check drift with `--check`. |
-| Studio kit content | Bump the kit version in `tinytroupe_studio/assets/version.json` whenever managed kit files change. |
-| Examples | `examples/`, following the existing notebooks: realistic, concise, commented, and saved with outputs after a tested run. |
+| Studio kit content | Bump the kit version in `tinytroupe/studio/assets/version.json` whenever managed kit files change. |
+| Examples | `examples/apps/` for applications, `examples/notebooks/` for Jupyter and `examples/studio/` for studies. Choose the format that fits the task. Keep examples realistic, concise and commented; save notebooks with outputs after a tested run. |
 | Study findings | `studies/`: consolidated observations, adopted fixes and known limitations. Raw runs stay in ignored `outputs/`. |
 
 ### Respect the engine's contracts

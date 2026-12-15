@@ -18,18 +18,24 @@ jobs:
           mkdir "$RUNNER_TEMP/release-deps"
           cp pyproject.toml "$RUNNER_TEMP/release-deps/"
           docker build --quiet -t tinytroupe-release -f .github/community/Dockerfile "$RUNNER_TEMP/release-deps"
+          mkdir "$RUNNER_TEMP/tokenizers"
+          docker run --rm --user "$(id -u):$(id -g)" -e TIKTOKEN_CACHE_DIR=/tokenizers \
+            -v "$RUNNER_TEMP/tokenizers:/tokenizers" tinytroupe-release \
+            python -Ic 'import tiktoken; tiktoken.get_encoding("cl100k_base"); tiktoken.get_encoding("o200k_base")'
       - name: Check artifacts, local plugins and offline behavioral regressions
         run: |
           docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
             --user "$(id -u):$(id -g)" -e HOME=/tmp -e HF_HUB_OFFLINE=1 \
+            -e TIKTOKEN_CACHE_DIR=/tokenizers -v "$RUNNER_TEMP/tokenizers:/tokenizers:ro" \
             -v "$PWD:/workspace" -w /workspace tinytroupe-release sh -ec '
               python -I tools/check_distribution.py
               python -I tools/generate_plugins.py --check
               python -I -m unittest discover -s .github/community -p "test_*.py"
-              python -m pytest -q -o addopts= --llm-attempts 1 \
+              python -m pytest -q -o addopts= --offline \
                 tests/unit/test_kit_updates.py tests/unit/test_model_config_migration.py \
                 tests/unit/test_studio.py tests/unit/test_studio_interviews.py \
-                tests/unit/test_studio_progress.py tests/unit/test_study_measures.py tests/unit/test_shift_handoff_example.py \
+                tests/unit/test_studio_progress.py tests/unit/test_studio_recovery.py \
+                tests/unit/test_study_measures.py tests/unit/test_shift_handoff_example.py \
                 tests/unit/test_featured_studies.py tests/unit/test_gazpacho_corrected_recording.py \
                 tests/unit/test_storytelling_devices_recording.py \
                 tests/unit/test_current_persona_recording.py tests/unit/test_current_apartment_recording.py \
@@ -37,8 +43,8 @@ jobs:
                 tests/unit/test_model_defaults.py tests/unit/test_model_policy.py tests/unit/test_model_provenance.py \
                 tests/unit/test_profile_transport.py tests/unit/test_agent_instructions.py \
                 tests/unit/test_ollama_client.py tests/unit/test_openrouter_client.py \
-                tests/unit/test_copilot_client.py tests/unit/test_llm_trials.py \
-                -k "not luna_live_completion and not luna_token_count"
+                tests/unit/test_copilot_client.py tests/unit/test_llm_trials.py
+              python -m pytest -q -o addopts= --offline -m "core and not slow" tests
             '
   launcher:
     strategy:

@@ -2,22 +2,22 @@
 
 import ast
 from collections import Counter
-import hashlib
 import json
 import re
 from xml.etree import ElementTree as ET
 
 import pytest
 
-from tinytroupe_studio import kit, workspace
-from tinytroupe_studio.components import StudyComponents
-from tinytroupe_studio.files import ASSETS
-from tinytroupe_studio.rankings import rank_comparison
-from tinytroupe_studio.runner import execute, validate_result
+from notebook_sources import recorded_cells
+from tinytroupe.studio import kit, workspace
+from tinytroupe.studio.components import StudyComponents
+from tinytroupe.studio.files import ASSETS
+from tinytroupe.studio.rankings import rank_comparison
+from tinytroupe.studio.runner import execute, validate_result
 
 
 pytestmark = pytest.mark.core
-NOTEBOOK = "examples/AI-enabled Children Storytelling Market Research.ipynb"
+PUBLISHED_PATH = "examples/AI-enabled Children Storytelling Market Research.ipynb"
 REVISION = "8449140d1fef6be67660baff49eb4f68dead0782"
 BLOB = "57632baf62b6a3bb5130216d98daee9ae6073dba"
 RECORDING = ASSETS / "storytelling-devices-recording.json"
@@ -25,9 +25,7 @@ RECORDING = ASSETS / "storytelling-devices-recording.json"
 
 @pytest.fixture(scope="module")
 def cells():
-    raw = (ASSETS.parents[1] / NOTEBOOK).read_bytes().replace(b"\r\n", b"\n")
-    assert hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest() == BLOB, "Refresh the current device study."
-    return json.loads(raw)["cells"]
+    return recorded_cells(json.loads(RECORDING.read_bytes()), PUBLISHED_PATH.rsplit("/", 1)[1])
 
 
 @pytest.fixture
@@ -43,8 +41,8 @@ def saved_table(cells, cell, output):
 
 
 def test_rank_counts_coverage_and_display_match_saved_results(record, cells):
-    assert record["source_notebook"] == {"path": NOTEBOOK, "revision": REVISION, "git_blob": BLOB}
-    assert NOTEBOOK in record["source"] and BLOB in record["source"]
+    assert record["source_notebook"] == {"path": PUBLISHED_PATH, "revision": REVISION, "git_blob": BLOB}
+    assert PUBLISHED_PATH in record["source"] and BLOB in record["source"]
     first = {r["Option"]: r for r in saved_table(cells, 54, 1)}
     borda = {r["Option"]: r for r in saved_table(cells, 56, 1)}
     data = record["rank_comparison"]

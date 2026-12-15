@@ -1,16 +1,22 @@
 # TinyTroupe 🤠🤓🥸🧐
+
 [![Core Tests](https://github.com/microsoft/TinyTroupe/actions/workflows/core-tests.yml/badge.svg)](https://github.com/microsoft/TinyTroupe/actions/workflows/core-tests.yml)
 
 <p align="center">
-  <a href="https://trendshift.io/repositories/12206" target="_blank"><img src="https://trendshift.io/api/badge/repositories/12206" alt="TinyTroupe on Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+  <a href="https://trendshift.io/repositories/12206"><img src="https://trendshift.io/api/badge/repositories/12206" alt="TinyTroupe on Trendshift" width="250" height="55"></a>
 </p>
 
 *LLM-powered multiagent persona simulation for imagination enhancement and business insights.*
 
-<p align="center">
-  <img src="./docs/assets/tinytroupe_stage.png" alt="A tiny office with tiny people doing some tiny jobs.">
-</p>
+> [!TIP]
+> 📄 **[Read our introductory paper](https://arxiv.org/abs/2507.09788)** · [Cite TinyTroupe](#citing-tinytroupe)
+>
+> The core ideas and research behind TinyTroupe.
 
+> [!NOTE]
+> 🤖 **TinyTroupe is now developed agentically.** We work with AI assistants to build and test the library. You can also [ask an assistant to help you run a study](#run-an-agentic-study-project).
+
+![A tiny office with tiny people doing some tiny jobs.](./docs/assets/tinytroupe_stage.png)
 
 *TinyTroupe* is an experimental Python library for the **simulation** of people with specific personalities, interests, and goals. These artificial agents – `TinyPerson`s – can listen to us and one another, reply back, and go about their lives in simulated `TinyWorld` environments. This is achieved by leveraging the power of Large Language Models (LLMs) to generate realistic simulated behavior. This allows us to investigate a wide range of **convincing interactions** and **consumer types**, with **highly customizable personas**, under **conditions of our choosing**. The focus is on *understanding* human behavior. Here are some application ideas to **enhance human imagination** to that end:
 
@@ -24,290 +30,164 @@ In all of the above, we hope experimenters can **gain insights** about their dom
 
 You can use the library in your own software to support your specific use cases. You can also use it directly to run studies, either in Jupyter notebooks or agentically via an AI-assisted programming tools (e.g., GitHub Copilot, Claude Code) and our [Studio projects skills](./docs/guides/studio.md). This repository itself is now agent-first, meaning it is designed to be developed and used interactively with AI agents to facilitate simulations and studies.
 
-
->[!NOTE]
->🚧 **WORK IN PROGRESS: expect frequent changes**.
->TinyTroupe is an ongoing research project, still under **very significant development** and requiring further **tidying up**. In particular, the API is still subject to frequent changes. Experimenting with API variations is essential to shape it correctly, but we are working to stabilize it and provide a more consistent and friendly experience over time. We appreciate your patience and feedback as we continue to improve the library.
-
->[!TIP]
->📄 Check out our [TinyTroupe paper (preprint)](https://arxiv.org/abs/2507.09788) that describes the library and its use cases in detail. You can find the related experiments and complementary material in the [publications/](./publications/) folder.
-
+[**🎭 Try Studio**](#explore-a-studio-study) · [🐍 Python](#use-tinytroupe-in-your-own-python-program) · [📓 Notebooks](#explore-in-a-jupyter-notebook) · [📥 Installation](#installation) · [🧪 Examples](#examples) · [📖 Documentation](#documentation) · [📄 Paper](https://arxiv.org/abs/2507.09788)
 
 >[!CAUTION]
 >⚖️ **Read the LEGAL DISCLAIMER.**
 >TinyTroupe is for research and simulation only. You are fully responsible for any use you make of the generated outputs. Various important additional legal considerations apply and constrain its use. Please read the full [Legal Disclaimer](#legal-disclaimer) section below before using TinyTroupe.
 
-
-## Contents
-
-- 📰 [Latest News](#latest-news)
-- 🧭 [Choose how to work](#choose-how-to-work)
-  - 🐍 [Use TinyTroupe in your own Python program](#use-tinytroupe-in-your-own-python-program)
-  - 📓 [Explore in a Jupyter notebook](#explore-in-a-jupyter-notebook)
-  - 🤖 [Run an agentic study project](#run-an-agentic-study-project)
-- 📥 [Installation](#installation)
-- 📚 [Examples](#examples)
-- 📖 [Documentation](#documentation)
-- 🌟 [Principles](#principles)
-- 🏗️ [Project Structure](#project-structure)
-- 🤝 [Contributing](#contributing)
-- 🙏 [Acknowledgements](#acknowledgements)
-- 📜 [Citing TinyTroupe](#citing-tinytroupe)
-- ⚖️ [Legal Disclaimer](#legal-disclaimer)
-- ™️ [Trademarks](#trademarks)
-
 ## Latest News
 
-- **0.10.0rc1 — Agentic study projects (release candidate).** [Studio](./docs/guides/studio.md) lets an AI assistant set up, run and report studies for you, and replays the notebook examples without model calls. Live programs now use [named model profiles](./docs/guides/model-profiles.md) instead of `[OpenAI]`; migrate a working copy, not a saved study.
-- **0.9.0 — GPT-6 Luna became the default**, with externally sampled actions and refreshed notebook examples.
-- **0.8.1 — Web grounding restrictions** became the default for agents that read web pages.
+📰 **0.10 · Agentic study projects.** With [TinyTroupe Studio](./docs/guides/studio.md), you can describe an experiment in chat, review the Python program your assistant prepares, and explore the results alongside the conversation. The study lives in a folder you can reopen, inspect and share selectively.
 
-See the [release notes](./docs/release-notes.md) for upgrade guidance and the full news archive.
+**Upgrading from 0.9?** Live simulations now use [named model profiles](./docs/guides/model-profiles.md) instead of `[OpenAI]`. Migrate a working copy, not a saved study. TinyTroupe is an active research project; see the [release notes](./docs/release-notes.md) for API changes and earlier releases.
+
+## Explore a Studio study
+
+🍅 **Would you buy bottled gazpacho?** We [asked 50 simulated shoppers](./examples/studio/bottled_gazpacho/brief.md) and compared their answers with a separate survey of 50 people. The average ratings looked close: **2.65 versus 2.86** on a five-point scale. Now look at the rightmost bars.
+
+![Studio compares all five ratings. The groups nearly match at 4, but only survey respondents chose 5.](./docs/screenshots/gazpacho-study-ratings.png)
+
+Nearly the same share in each group chose **4** (“very likely”). But **seven survey respondents chose 5** (“certain”), compared with **none** of the 46 simulated shoppers who gave a valid rating. Four technical failures left us without ratings. These are statements of intent, not purchases.
+
+📊 **[Download the Studio report](./examples/studio/bottled_gazpacho/report.html)** and open it in your browser. On GitHub, select **Download raw file**. You can explore this run offline, without installing TinyTroupe or calling a model.
+
+🔎 **What does a 4 sound like?** In **Insights**, select **Andrew Carlisle** to read his full answer.
+
+![Andrew Carlisle rated the soup 4. He liked the convenience but wanted to check the texture and price.](./docs/screenshots/gazpacho-study-andrew.png)
+
+Andrew’s hesitation suggests a follow-up question. It doesn’t tell us why nobody chose 5.
+
+💬 **Try it with your assistant.** Open the folder containing `report.html` in GitHub Copilot, Claude Code or Codex and ask:
+
+> Read the saved gazpacho report. How does the comparison change if we count ratings of 4 or 5 together? Show me the counts. Then use Andrew’s answer to design a follow-up that separates the effects of price and texture. Don’t run it yet.
+
+[🐍 See the study program](./examples/studio/bottled_gazpacho/simulation.py) · [🎭 Start your own Studio project](#run-an-agentic-study-project)
 
 ## Choose how to work
 
-TinyTroupe is one library with three ways to use it. Pick the one that fits your task; you can mix them.
-
-| | Choose it when you want to… | Your work lives in |
+| Start with… | When you want to… | What you keep |
 |---|---|---|
-| 🐍 [**Your own Python program**](#use-tinytroupe-in-your-own-python-program) | Build simulated people into an application, experiment or pipeline you control. | Your own code |
-| 📓 [**A Jupyter notebook**](#explore-in-a-jupyter-notebook) | Read saved results, change a stimulus, and follow an experiment cell by cell. | An `.ipynb` file with procedure and results together |
-| 🤖 [**An agentic study project**](#run-an-agentic-study-project) | Ask an AI assistant to design and run a study, then inspect the evidence beside chat. | A study folder with a brief, a Python program and recorded runs |
-
-### Use TinyTroupe in your own Python program
-
-Import TinyTroupe like any other library when simulation is part of your own software: an application, a test harness for a chatbot, a data pipeline or a research script. You decide who the people are, what they experience and what to extract from their behavior.
-
-What happens to a late delivery at shift change? Put two colleagues in a world and give them the problem:
-
-```python
-from tinytroupe.agent import TinyPerson
-from tinytroupe.environment import TinyWorld
-
-alex = TinyPerson("Alex")
-alex.define("occupation", {"title": "Project lead"})
-sam = TinyPerson("Sam")
-sam.define("occupation", {"title": "Incoming shift lead"})
-shift = TinyWorld("Shift handoff", [alex, sam])
-shift.make_everyone_accessible()
-shift.broadcast("A delivery is late. Decide who will check its status and when.")
-```
-
-This sets the scene **without calling a model**. Once a [model provider](#pre-requisites) is configured, `shift.run(1)` lets both people act for one step.
-
-**Next:** the [Python guide](./docs/guides/python-api.md) covers personas, populations, extraction and validation; the [API reference](https://microsoft.github.io/TinyTroupe/api/tinytroupe/index.html) lists every class.
-
-### Explore in a Jupyter notebook
-
-Use a notebook when you want to read an experiment step by step, or change it and see what happens next. Each notebook keeps the procedure and its saved results together, so you can read it on GitHub without installing anything or having a model account.
-
-After [installing TinyTroupe and downloading the examples](#running-the-examples-after-installation), start with three people brainstorming features for Word:
-
-```sh
-cd examples
-jupyter lab "Product Brainstorming.ipynb"
-```
-
-Read the saved outputs first. Rerunning cells calls your model provider and can incur costs; use a fresh kernel and run cells in order.
-
-**Next:** [find a notebook by question](./examples/README.md#find-an-example) among 22 maintained examples, from interviews and ad tests to survey comparisons and tool use.
+| [🎭 Studio](#run-an-agentic-study-project) | Describe a study and investigate the results with an assistant. | A brief, an editable program and saved runs |
+| [🐍 Python](#use-tinytroupe-in-your-own-python-program) | Build a simulation into your own application or experiment. | A program you control |
+| [📓 Jupyter](#explore-in-a-jupyter-notebook) | Read a worked example or change one step at a time. | A notebook with its procedure and outputs |
 
 ### Run an agentic study project
 
-Use **TinyTroupe Studio** when you'd rather describe a study than program it. Studio is a set of agent skills for AI-assisted programming tools, together with a command-line tool and a visual canvas, that lets your assistant set up, run and report simulation studies on your behalf. You talk to your assistant (GitHub Copilot, Claude Code or Codex); it does the operational work in a separate study folder:
+📦 Suppose two colleagues are handing over a shift. Only one knows that the pickup desk has moved. Will the other find out in time?
 
-1. **Skills tell the assistant how.** [Study skills](./docs/guides/agentic-capabilities.md#skills-the-cli-and-the-canvas) guide it to set up the project, write a brief and an editable Python program, and report findings from recorded evidence.
-2. **The `tinytroupe` CLI does the work.** The assistant runs it on your behalf to create studies, replay recordings, check model routes, run approved simulations and export reports. You can run the same commands yourself, but you don't have to.
-3. **The canvas shows the results.** Studio opens beside chat, where you can follow any finding back to what a participant actually said or did.
+> Set up TinyTroupe’s shift-handoff example in a new study folder. Only Alex knows that pickup has moved to the Cedar desk. Show me how the program tracks who first mentions Cedar aloud. Show me the model routes and expected cost, then wait for my approval.
 
-Open your assistant in this repository (or anywhere, with the [study plugin](./docs/guides/plugins.md)) and try:
+Your assistant prepares `brief.md` and `simulation.py`. You decide whether to run them. TinyTroupe generates the participants’ behavior and records the results. The assistant can then trace a conclusion to a particular turn, point out a missing reply, or help design the next experiment.
 
-> Set up the recorded examples in a new folder and open Studio beside our chat. Don't run a new simulation.
+🎭 **The assistant operates the study. It doesn't speak for the participants.** The program checks each person's first public mention of *Cedar*. A mention doesn't prove that Sam understood the change or collected the parcel.
 
-You approve every live run. The assistant operates the study; it never speaks for the simulated participants.
+See the [worked handoff study](./examples/studio/shift_handoff/) and [how the skills and canvas work](./docs/guides/agentic-capabilities.md).
 
-Each study folder carries the **Studio kit**: the instructions, study skills and assistant integrations that let any later conversation pick up the work. You can also add the kit to another repository, such as an existing application or research project. Ask your assistant, or run `tinytroupe project init PATH --preview` to review the files first; it never replaces existing files. See [kit installation and updates](./docs/guides/studio.md#kit-installation-and-updates).
+### Use TinyTroupe in your own Python program
 
-**Next:** the [Studio guide](./docs/guides/studio.md) walks through a full study with screenshots; [Working with AI assistants](./docs/guides/agentic-capabilities.md) explains skills, modes and supported hosts.
+🍅 **What if you changed the label on the bottle?** [Shelf Test](./examples/apps/shelf_test/) is a small Python market research app. It uses the earlier notebook’s 50 saved ratings, not the new Studio run. Try changing *Lunch on the go* to *A taste of Spain*, or raising the price from $3.50 to $5.00.
+
+![Shelf Test shows saved purchase-intent ratings beside a new label and price selector.](./docs/screenshots/shelf-test.png)
+
+The chart on the left always shows the original study. The controls on the right change the question **one new simulated shopper** will hear. You can try every option and review the question without making a model call.
+
+💬 **Ask your assistant:**
+
+> Open the Shelf Test example for me. Show me how the purchase-intent comparison changes if I count only people who chose 5. Then prepare an interview about the $5 bottle. Stop before running it.
+
+The [app](./examples/apps/shelf_test/app.py) turns your choices into a question. After approval, it delegates the interview to TinyTroupe. Here's the entire function that connects the two:
+
+```python
+def interview(question, limits):
+    """Ask one fresh TinyTroupe persona and return only what she said aloud."""
+    from tinytroupe.clients import model_limits
+    from tinytroupe.events import capture_events, is_speech
+    from tinytroupe.examples import create_lisa_the_data_scientist
+
+    with model_limits(**limits):
+        shopper = create_lisa_the_data_scientist()
+        with capture_events(shopper) as events:
+            shopper.listen_and_act(question, communication_display=False)
+    return [event["text"] for event in events if is_speech(event)]
+```
+
+`capture_events` and `is_speech` come from `tinytroupe.events`. They let the app display Lisa’s spoken replies without mistaking the interviewer’s question or her private thoughts for an answer. A single reply might suggest a better question for your next study. It cannot establish how a price change affects sales.
+
+[Explore the Python guide](./docs/guides/python-api.md) for personas, populations, multiagent interactions and analysis.
+
+### Explore in a Jupyter notebook
+
+> [!TIP]
+> 🌙 Currently, simulation outputs are better visualized against dark backgrounds, so we recommend using a **dark theme** in your Jupyter notebook client.
+
+🍅 **Prefer to work cell by cell?** The [gazpacho notebook](./examples/notebooks/Bottled%20Gazpacho%20Market%20Research.ipynb) walks through an earlier simulation, rating extraction and survey comparison. The Studio study above generated new shoppers and new answers. Both use the same human survey for comparison.
+
+For a different example, open [Product Brainstorming](./examples/notebooks/Product%20Brainstorming.ipynb) to see an architect, a data scientist and a neurologist discuss features for Word. Look for Lisa's proposal to connect claims to their sources, then see what the others do with it.
+
+💬 **Ask your assistant:**
+
+> Open the saved Product Brainstorming notebook from Microsoft’s TinyTroupe repository. Find Lisa’s proposal and show me a later response to it. Don’t rerun any cells.
+
+💡 **Read the saved outputs first.** Running cells again can incur costs. To experiment, use a fresh kernel and run the cells in order.
 
 ## Installation
 
-**Currently, the officially recommended way to install the library is directly from this repository, not PyPI.** You can follow these steps:
+📥 **Install directly from GitHub.** You need Git and Python 3.10 or later, but you don’t need to clone the repository. Ask your assistant:
 
-1. If Conda is not installed, you can get it from [here](https://docs.anaconda.com/anaconda/install/). You can also use other Python distributions (Python 3.10 or later), but we'll assume Conda here for simplicity.
-2. Create a new Python environment:
-      ```bash
-      conda create -n tinytroupe python=3.10
-      ```
-3. Activate the environment:
-      ```bash
-      conda activate tinytroupe
-      ```
-4. If you will run live simulations, choose a [model provider](#pre-requisites) and set its API key as an environment variable. Reading saved notebooks and replaying Studio examples needs no model account.
-5. Use `pip` to install the library **directly from this repository** (we **will not install from PyPI**):
-   ```bash
-   pip install git+https://github.com/microsoft/TinyTroupe.git@main
-   ```
+> Create a fresh Python environment and install TinyTroupe from Microsoft’s GitHub repository using the command below. Check the installed version and set up a separate study folder. Don’t start a simulation.
 
-Now you should be able to `import tinytroupe` in your Python code or Jupyter notebooks, and to use the `tinytroupe` command-line tool behind Studio. 🥳
+```sh
+pip install git+https://github.com/microsoft/TinyTroupe.git@main
+```
 
-*Note: If you have any issues, try to clone the repository and install from the local repository, as described below.*
+This installs the version on `main`, not the package from PyPI. **Docker is not required** for local use. You can also use the Python library directly without an assistant.
 
-<a id="pre-requisites"></a>
+For Studio, ask your assistant to check that TinyTroupe **0.10 or later** is installed and set up the [study kit](./docs/guides/studio.md#kit-installation-and-updates) in your chosen folder. The kit gives future conversations the instructions they need to pick up the study.
+
+🧩 **Already using your own build?** You can [install just the study skills](./docs/guides/plugins.md#install-from-github) in GitHub Copilot CLI, Claude Code or Codex CLI. Ask your assistant to add `microsoft/TinyTroupe` as a plugin marketplace and install `tinytroupe-study@tinytroupe`. This is optional and leaves your Python installation untouched.
+
+🛠️ **Want to develop TinyTroupe locally?** Instead of installing directly from GitHub, ask your assistant to clone the repository and install it in editable mode with the test tools:
+
+```sh
+git clone https://github.com/microsoft/TinyTroupe.git
+cd TinyTroupe
+python -m pip install -e ".[test]"
+```
+
+You can then edit the Python source without reinstalling. See the [contributor guide](./CONTRIBUTING.md) for how to run the tests.
 
 ### Model provider
 
-TinyTroupe defaults to OpenAI's `gpt-6-luna`. [Model profiles](./docs/guides/model-profiles.md) in `config.ini` let you use Azure OpenAI, [OpenRouter](./docs/guides/openrouter.md), [GitHub Copilot CLI](./docs/guides/copilot.md) or local [Ollama](./docs/guides/ollama.md#usage-instructions) instead, even a different one for each operation. Set credentials as environment variables, never in `config.ini`:
+The default is OpenAI's `gpt-6-luna`. You can instead use Azure OpenAI, [OpenRouter](./docs/guides/openrouter.md), [GitHub Copilot CLI](./docs/guides/copilot.md) or local [Ollama](./docs/guides/ollama.md#usage-instructions). [Model profiles](./docs/guides/model-profiles.md) let you choose different providers for different operations.
 
-- OpenAI: `OPENAI_API_KEY`.
-- Azure OpenAI (key-based): `AZURE_OPENAI_KEY` and `AZURE_OPENAI_ENDPOINT`.
-- OpenRouter: `OPENROUTER_API_KEY`.
+🔑 **Keep credentials in environment variables**, never in `config.ini`. Choosing an assistant for chat does **not** choose or authorize the provider for your simulation.
 
-Then run `tinytroupe preflight` in your working directory to see which provider each operation will use, without calling any model.
+🧾 **Before a live run**, ask your assistant:
+
+> Without calling a model, show me the study program, who will participate, how many rounds are planned, which providers will be used, and what it might cost. Explain any limits and wait for my approval.
+
+[Call and output limits](./docs/guides/model-profiles.md#bound-an-authorized-run) are optional and off by default. For a long study, consider [private checkpoints](./docs/guides/studio-reference.md#resume-a-study) before starting. Resuming needs fresh approval.
 
 >[!IMPORTANT]
 > **Content filters:** Use provider content filters when available; they are not a guarantee about generated behavior. See the [Azure OpenAI content filtering guidance](https://learn.microsoft.com/en-us/azure/ai-services/openai/concepts/content-filter) and the [Responsible AI FAQ](./RESPONSIBLE_AI_FAQ.md).
 
-### Running the examples after installation
-
-To actually run the examples, you need to download them to your local machine. You can do this by cloning the repository:
-
-1. Clone the repository, as we'll perform a local install (we **will not install from PyPI**):
-    ```bash
-    git clone https://github.com/microsoft/tinytroupe
-    cd tinytroupe
-    ```
-2. Install the library from this local copy:
-    ```bash
-    pip install .
-    ```
-3. You can now run the examples in the [examples/](./examples/) folder, or adapt them to create your own custom simulations. The examples are Jupyter notebooks, so you can start them with:
-    ```bash
-    jupyter lab
-    ```
-    Then navigate to the `examples/` folder in the browser interface that opens. See [Explore in a Jupyter notebook](#explore-in-a-jupyter-notebook).
-
-### Local development
-
-If you want to modify TinyTroupe itself, you can install it in editable mode (i.e., changes to the code will be reflected immediately):
-1. Clone the repository, as we'll perform a local install (we **will not install from PyPI**):
-    ```bash
-    git clone https://github.com/microsoft/tinytroupe
-    cd tinytroupe
-    ```
-2. Install the library in editable mode, with the test dependencies:
-    ```bash
-    pip install -e ".[test]"
-    ```
-
-Then open the repository in your AI assistant to work on it; see [Contributing](#contributing).
-
 ## Examples
 
-Each pair shows **the saved notebook first and the same run in Studio second**. Open the notebook link to read its output. In Studio, ask your assistant to open the example, or run the replay command in a study folder; a replay neither executes notebook cells nor calls a model. Select an image for full size.
+**[🖼️ Browse the visual gallery](./examples/gallery.md)** to see five experiments side by side in Jupyter and Studio, plus the Shelf Test app. Or ask your assistant to open a recording and explore a question:
 
-### 🧪 Example 1: [Interview with a customer](./examples/Interview%20with%20Customer.ipynb)
-
-A consultant interviews Rafael, a simulated banker, about competition from fintechs. In Studio, follow his answers from competitive pressure to a proposed pilot. It is one simulated person's account, not evidence about the banking sector.
-
-**Studio replay:** `tinytroupe replay --example customer-interview`
-<p align="center">
-  <a href="./docs/screenshots/customer-interview-notebook.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/customer-interview-notebook.png">
-    <img src="./docs/screenshots/customer-interview-notebook.png" width="49.5%" align="top" alt="Jupyter: the consultant asks Rafael to elaborate on fintechs; his saved response follows.">
-  </picture></a>
-  <a href="./docs/screenshots/customer-interview-studio.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/customer-interview-studio.png">
-    <img src="./docs/screenshots/customer-interview-studio.png" width="49.5%" align="top" alt="Studio: two interviewer questions alongside excerpts of Rafael's spoken answers, each with a source turn.">
-  </picture></a>
-</p>
-
-### 🧪 Example 2: [Compare three TV ads](./examples/Advertisement%20for%20TV.ipynb)
-
-Which ad would a shopper with a broken TV choose? The notebook tallies ad numbers; Studio names each creative beside its votes. Of 30 simulated shoppers, 19 chose Wayfair, 11 chose Samsung and none chose LG.
-
-**Studio replay:** `tinytroupe replay --example advertising`
-<p align="center">
-  <a href="./docs/screenshots/tv-ads-notebook.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/tv-ads-notebook.png">
-    <img src="./docs/screenshots/tv-ads-notebook.png" width="49.5%" align="top" alt="Jupyter: the saved Ad Votes chart shows more votes for ad 3 than ad 2.">
-  </picture></a>
-  <a href="./docs/screenshots/tv-ads-studio.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/tv-ads-studio.png">
-    <img src="./docs/screenshots/tv-ads-studio.png" width="49.5%" align="top" alt="Studio: the Luna study ranks Wayfair first with 19 of 30 choices, followed by Samsung and LG.">
-  </picture></a>
-</p>
-
-<a id="brainstorming-screenshots"></a>
-
-### 🧪 Example 3: [Brainstorm features for Word](./examples/Product%20Brainstorming.ipynb)
-
-An architect, a data scientist and a neurologist brainstorm. Lisa proposes an evidence-linked workspace, where a reader can trace a claim to its source. Studio connects that finding to her own words in the discussion.
-
-**Studio replay:** `tinytroupe replay --example focus-group`
-<p align="center">
-  <a href="./docs/screenshots/product-brainstorming-notebook.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/product-brainstorming-notebook.png">
-    <img src="./docs/screenshots/product-brainstorming-notebook.png" width="49.5%" align="top" alt="Jupyter: world.run(4) advances the discussion; Lisa proposes an evidence-linked Word workspace.">
-  </picture></a>
-  <a href="./docs/screenshots/product-brainstorming-studio.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/product-brainstorming-studio.png">
-    <img src="./docs/screenshots/product-brainstorming-studio.png" width="49.5%" align="top" alt="Studio: Lisa Carter's proposal for an evidence-linked Word workspace, cited to her spoken turn in the saved discussion.">
-  </picture></a>
-</p>
-
-### 🧪 Example 4: [Compare purchase intent with a real survey](<./examples/Bottled%20Gazpacho%20Market%20Research.ipynb>)
-
-Would shoppers buy bottled gazpacho? The averages look close: 2.64 for 50 simulated shoppers, 2.86 for 50 survey respondents. The full distribution differs: no simulated shopper chose the top rating, while seven people did.
-
-**Studio replay:** `tinytroupe replay --example market-research`
-<p align="center">
-  <a href="./docs/screenshots/gazpacho-notebook.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/gazpacho-notebook.png">
-    <img src="./docs/screenshots/gazpacho-notebook.png" width="49.5%" align="top" alt="Jupyter: the behavior-correction notebook plots simulated and survey ratings on the same axes.">
-  </picture></a>
-  <a href="./docs/screenshots/gazpacho-studio.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/gazpacho-studio.png">
-    <img src="./docs/screenshots/gazpacho-studio.png" width="49.5%" align="top" alt="Studio: all five ratings, including the highest score chosen by seven survey respondents and no simulated shoppers.">
-  </picture></a>
-</p>
-
-### 🧪 Example 5: [Rank AI storytelling devices](<./examples/AI-enabled%20Children%20Storytelling%20Market%20Research.ipynb>)
-
-Simulated parents ranked four ways to deliver an AI storyteller, plus the option of none. The audio-and-images app led on Borda points in both groups, yet tied with choosing nothing on simulated first choices (19 of 50 each). Two simulated rankings were invalid.
-
-**Studio replay:** `tinytroupe replay --example storytelling-devices`
-<p align="center">
-  <a href="./docs/screenshots/storytelling-devices-notebook.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/storytelling-devices-notebook.png">
-    <img src="./docs/screenshots/storytelling-devices-notebook.png" width="49.5%" align="top" alt="Jupyter: Borda scores for all five options and their differences between survey and simulation.">
-  </picture></a>
-  <a href="./docs/screenshots/storytelling-devices-studio.png"><picture>
-    <source media="(max-width: 1199px)" width="1200" srcset="./docs/screenshots/storytelling-devices-studio.png">
-    <img src="./docs/screenshots/storytelling-devices-studio.png" width="49.5%" align="top" alt="Studio: Borda points and first choices side by side; the illustrated app leads on points, but ties with choosing no AI on simulated first choices.">
-  </picture></a>
-</p>
-
-[Find more notebooks by question](./examples/README.md#find-an-example): group decisions, tool use, persona validation, storytelling and more.
-
-## Documentation
-
-| I want to… | Read |
+| Notebook | Ask your assistant |
 |---|---|
-| Build simulations in Python | [Python guide](./docs/guides/python-api.md) · [API reference](https://microsoft.github.io/TinyTroupe/api/tinytroupe/index.html) |
-| Run and read notebooks | [Examples and notebooks](./examples/README.md) |
-| Run studies with an AI assistant | [Studio guide](./docs/guides/studio.md) · [Working with AI assistants](./docs/guides/agentic-capabilities.md) · [Studio reference](./docs/guides/studio-reference.md) · [Install skills as plugins](./docs/guides/plugins.md) |
-| Choose models and settings | [Model profiles](./docs/guides/model-profiles.md) · [Caching, grounding and other settings](./docs/guides/runtime-configuration.md) |
-| Design sound experiments | [Population sampling](./docs/guides/population-sampling.md) · [Action sampling](./docs/guides/action-sampling.md) · [Research findings](./studies/README.md) |
-| Change TinyTroupe itself | [Architecture](./docs/guides/architecture.md) · [Contributing](./CONTRIBUTING.md) · [Test guide](./tests/README.md) |
-| Upgrade or cite | [Release notes](./docs/release-notes.md) · [Acknowledgements](#acknowledgements) · [Citing TinyTroupe](#citing-tinytroupe) |
+| 🏦 [Interview with a customer](./examples/notebooks/Interview%20with%20Customer.ipynb) | What would the bank executive change first? Show me where he says it. |
+| 📺 [Advertisement for TV](./examples/notebooks/Advertisement%20for%20TV.ipynb) | Which ad did the simulated shoppers choose? Did anyone mention a reason to hesitate? |
+| 🏠 [Create an ad for an apartment](./examples/notebooks/Create%20Ad%20for%20Apartment.ipynb) | Compare the final ad with the brief. Which claims need checking? |
+| 📚 [AI storytelling devices](./examples/notebooks/AI-enabled%20Children%20Storytelling%20Market%20Research.ipynb) | How does the ranking change if we count only first choices? |
 
-<a id="webpage-grounding-security"></a>
-
-For agents that read web pages, review the [web grounding policy and allowlist](./docs/guides/runtime-configuration.md#webpage-grounding-security) before adding URLs.
+[📓 Browse all 22 notebooks by question](./examples/notebooks/README.md#find-an-example) · [🎭 Explore all seven Studio recordings](./docs/guides/studio.md#studio-home-one-project-many-studies)
 
 ## Principles
-Recently, we have seen LLMs used to simulate people (such as [this](https://github.com/joonspk-research/generative_agents)), but largely in a “game-like” setting for contemplative or entertainment purposes. There are also libraries for building multiagent systems for problem-solving and assistive AI, like [Autogen](https://microsoft.github.io/autogen/) and [Crew AI](https://docs.crewai.com/). What if we combine these ideas and simulate people to support productivity tasks? TinyTroupe is our attempt. To do so, it follows these principles:
+
+As explained in [our paper](https://arxiv.org/pdf/2507.09788), TinyTroupe follows six principles:
 
   1. **Programmatic**: agents and environments are defined programmatically (in Python and JSON), allowing very flexible uses. They can also underpin other software apps!
   2. **Analytical**: meant to improve our understanding of people, users and society. Jupyter notebooks let you inspect an interaction step by step; study projects let you compare saved runs and trace a finding to its evidence.
@@ -340,22 +220,19 @@ TinyTroupe is now designed to be developed and used with AI assistants, at two l
 
 In both cases a person sets the goals, approves what runs and reviews the results; the assistant does the operational work.
 
-## Project Structure
+## Documentation
 
-| Path | Contents |
+| I want to… | Start here |
 |---|---|
-| `/tinytroupe` | The Python library: agents, environments, factories, extraction, validation. Submodules may keep their LLM prompts in a `prompts/` folder. |
-| `/tinytroupe_studio` | Studio: the `tinytroupe` CLI, the Studio kit, the canvas and the packaged example recordings. |
-| `/.agents/skills` | Shared skills for AI assistants: study skills and library-development skills. |
-| `/plugins` | Installable bundles of those skills for Copilot, Claude Code and Codex (generated). |
-| `AGENTS.md` | Instructions that assistants follow when working in this repository. |
-| `/examples` | Jupyter notebooks and a custom Studio study. |
-| `/data` | Data used by the examples, including empirical survey data. |
-| `/docs` | Guides, release notes, brand art and stickers (`assets/`), screenshots and the generated API reference. |
-| `/tests` | Unit and scenario tests; see the [test guide](./tests/README.md#running-tests). |
-| `/tools` | Maintainer programs: the development launcher, plugin generation and checks, and the distribution check. |
-| `/studies` | Consolidated research findings, adopted fixes and known limitations. |
-| `/publications` | Artifacts for the research papers on TinyTroupe. |
+| 🎭 Design a study or inspect its results | [Studio walkthrough](./docs/guides/studio.md) · [Working with AI assistants](./docs/guides/agentic-capabilities.md) |
+| 📄 Explore the research | [Paper](https://arxiv.org/abs/2507.09788) · [Experiments](./publications/) · [Findings and limitations](./studies/README.md) |
+| 🐍 Build with the library | [Python guide](./docs/guides/python-api.md) · [API reference](https://microsoft.github.io/TinyTroupe/api/tinytroupe/index.html) |
+| 🎲 Understand how people and actions are sampled | [Population sampling](./docs/guides/population-sampling.md) · [Action sampling](./docs/guides/action-sampling.md) |
+| ⚙️ Configure a study | [Model profiles](./docs/guides/model-profiles.md) · [Caching, grounding and runtime settings](./docs/guides/runtime-configuration.md) |
+| 📥 Upgrade or troubleshoot installation | [Release notes](./docs/release-notes.md) · [Installation and supported environments](./docs/guides/distribution.md) |
+| 🛠️ Work on TinyTroupe itself | [Architecture](./docs/guides/architecture.md) · [Contributor guide](./CONTRIBUTING.md) · [Testing](./tests/README.md) |
+
+For agents that read web pages, review the [web grounding policy and allowlist](./docs/guides/runtime-configuration.md#webpage-grounding-security) before adding URLs.
 
 ## Contributing
 
@@ -371,28 +248,9 @@ This project has adopted the [Microsoft Open Source Code of Conduct](https://ope
 For more information see the [Code of Conduct FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or
 contact [opencode@microsoft.com](mailto:opencode@microsoft.com) with any additional questions or comments.
 
-### Develop with an AI assistant
-
-The recommended way to work on TinyTroupe is with an AI assistant, such as GitHub Copilot, Claude Code or Codex, under your guidance (see [Agentic development](#agentic-development)). Open the repository in your assistant and describe the change: it follows [AGENTS.md](./AGENTS.md), announces *Development Mode* and uses the [development skill](./.agents/skills/develop-tinytroupe/SKILL.md). You remain responsible for the result: review the diff, run the tests and check the behavior before opening a pull request. Community contributions are triaged and reviewed against the [maintainer brief](./.github/maintainer-brief.md); when community maintenance is active, pull requests target `community-next`. The [contributor guide](./CONTRIBUTING.md) covers the editable install, tests and review process.
-
-### What and How to Contribute
-We need all sorts of things, but we are looking mainly for new interesting use cases demonstrations, or even just domain-specific application ideas. If you are a domain expert in some area that could benefit from TinyTroupe, we'd love to hear from you.
-
-Beyond that, many other aspects can be improved, such as:
-  - Memory mechanisms.
-  - Data grounding mechanisms.
-  - Reasoning mechanisms.
-  - New environment types.
-  - Interfacing with the external world.
-  - ... and more ...
+We especially welcome examples from your field. Show us the question you wanted to explore, how you set up the simulation and what surprised you. See [Contributing to TinyTroupe](./CONTRIBUTING.md) for guidelines, including how to [develop with an AI assistant](./CONTRIBUTING.md#develop-with-an-ai-assistant). Report suspected security vulnerabilities privately as described in [SECURITY.md](./SECURITY.md).
 
 Please note that anything that you contribute might be released as open-source (under MIT license).
-
-If you would like to make a contribution, please try to follow these general guidelines:
-  - **Tiny naming convention**: If you are implementing a experimenter-facing simulated element (e.g., an agent or environment type) or closely related (e.g., agent factories, or content enrichers), and it sounds good, call your new *XYZ* as *TinyXYZ* :-) On the other hand, auxiliary and infrastructural mechanisms should not start with the "Tiny" prefix. The idea is to emphasize the simulated nature of the elements that are part of the simulation itself.
-  - **Tests:** If you are writing some new mechanism, please also create at least a unit test `tests/unit/`, and if you can a functional scenario test (`tests/scenarios/`).
-  - **Demonstrations:** If you'd like to demonstrate a new scenario, please design it preferably as a new Jupyter notebook within `examples/`, or as a [Studio study](./docs/guides/studio.md#author-a-study) when the brief, run records and evidence-linked report are the demonstration.
-  - **Microsoft:** If you are implementing anything that is Microsoft-specific and non-confidential, please put it under a `.../microsoft/` folder.
 
 ## Acknowledgements
 
@@ -418,7 +276,7 @@ Other special contributions were made by:
 
 Please cite the introductory TinyTroupe paper when using TinyTroupe in your work. The paper is currently under review, but you can find the preprint on Arxiv.
 
-> Paulo Salem, Robert Sim, Christopher Olsen, Prerit Saxena, Rafael Barcelos, Yi Ding. (2025). **TinyTroupe: An LLM-powered Multiagent Persona Simulation Toolkit**. ArXiv preprint: [2507.09788](https://arxiv.org/abs/2507.09788). *GitHub repository available at https://github.com/microsoft/TinyTroupe.*
+> Paulo Salem, Robert Sim, Christopher Olsen, Prerit Saxena, Rafael Barcelos, Yi Ding. (2025). **TinyTroupe: An LLM-powered Multiagent Persona Simulation Toolkit**. ArXiv preprint: [2507.09788](https://arxiv.org/abs/2507.09788). *GitHub repository available at* https://github.com/microsoft/TinyTroupe.
 
 In BibTeX format, you can use the following entry:
 

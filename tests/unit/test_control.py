@@ -26,6 +26,7 @@ import importlib
 from testing_utils import *
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_begin_checkpoint_end_with_agent_only(setup):
     # erase the file if it exists
     remove_file_if_exists("control_test.cache.json")
@@ -71,6 +72,7 @@ def test_begin_checkpoint_end_with_agent_only(setup):
     assert control._current_simulations["default"].status == Simulation.STATUS_STOPPED, "The simulation should be ended at this point."
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_begin_checkpoint_end_with_world(setup):
     # erase the file if it exists
     remove_file_if_exists("control_test_world.cache.json")
@@ -102,6 +104,7 @@ def test_begin_checkpoint_end_with_world(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_begin_checkpoint_end_with_factory(setup):
     # erase the file if it exists
     remove_file_if_exists("control_test_personfactory.cache.json")
@@ -178,6 +181,7 @@ def test_begin_checkpoint_end_with_factory(setup):
     assert "'define_several'" not in cache_contents, "The cache file should not contain the 'define_several' methods, as these are reentrant."
 
 
+@pytest.mark.real_llm
 def test_begin_checkpoint_end_with_factory_multiple_people(setup):
     # erase the file if it exists
     remove_file_if_exists("control_test_personfactory_multiple.cache.json")
@@ -256,6 +260,7 @@ def test_begin_checkpoint_end_with_factory_multiple_people(setup):
     assert "'define_several'" not in cache_contents, "The cache file should not contain the 'define_several' methods, as these are reentrant."
 
 
+@pytest.mark.real_llm
 def test_begin_checkpoint_end_with_factory_demography(setup):
     # erase the file if it exists
     remove_file_if_exists("control_test_personfactory_demography.cache.json")

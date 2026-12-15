@@ -6,6 +6,13 @@ an editable procedure, runs it with your approval and shows the results in a
 **canvas** beside chat. [Working with AI assistants](agentic-capabilities.md)
 explains the skills and the `tinytroupe` CLI behind this.
 
+**Start with a recording.** Follow a finding back to a speaker, then save a
+question for your assistant. A saved question is not a new interview. Recorded
+participants are read-only; only eligible live studies offer new chats. When
+you are ready for a pilot, review the program, routes and likely cost first.
+If a run stops, Studio keeps its evidence. A continuation starts only after
+you review the last private checkpoint and approve another invocation.
+
 A few terms:
 
 - A **study** asks one question. Its folder holds `brief.md` (the design),
@@ -25,6 +32,8 @@ in the TinyTroupe checkout (or anywhere, if you installed the [study plugin](plu
 
 Home lists the project's studies. The seven examples replay the saved results
 of the maintained notebooks: no notebook cells run and no model is called.
+See the [visual gallery](../../examples/gallery.md) for five side-by-side
+comparisons with the notebooks, from a single interview to a survey of 50 shoppers.
 
 <details>
 <summary>The seven recordings and their replay names</summary>
@@ -107,7 +116,7 @@ Studies begin from a **template**, which is a starting procedure, not a skill:
 
 | Template | Starting procedure |
 |---|---|
-| `focus-group` | Two perspectives discuss in rounds; proposals and objections are extracted with their source turns. |
+| `focus-group` | Two perspectives discuss the brief. The starter selects verbatim passages from each speaker’s public turns, including later objections. |
 | `market-research` | One stimulus, independent ratings, and an optional comparison with survey counts in `inputs/survey.csv`. |
 | `advertising` | Two ads built from the same facts, shown in alternating order, then first choices and reasons. |
 | `custom` | Your own procedure: an interview, an experiment, a forecast or an external pipeline. |
@@ -120,15 +129,16 @@ name in two ordered rounds: receiving the update is not saying it, and saying
 it is not proof the parcel was collected. Ask the assistant to copy its brief and
 program into a fresh `custom` study.
 
-### Approve a bounded live run
+### Approve a live run
 
 Before a live run, ask the assistant to show you:
 
 - the program that will run (study code runs with **your** permissions, so run only programs you trust);
 - the model routes from `tinytroupe preflight`, which calls no model;
-- the number of people and rounds, and a call limit.
+- the number of people and rounds, expected cost and any applicable limits.
 
-Only then authorize it. The assistant runs, for example,
+Only then authorize it. Allowances are off by default. For an expensive study,
+ask the assistant to help set a limit. For example,
 `tinytroupe run --allow-model-calls --max-model-calls 12`. The limit caps
 uncached model attempts, including retries; it is not a cost budget or a promise
 of completion. See [model profiles](model-profiles.md#bound-an-authorized-run) for
@@ -137,6 +147,8 @@ token limits and [Ollama](ollama.md#usage-instructions) for local-only runs.
 While it runs, **Run progress** shows the steps and counts the study actually
 publishes, never a guess from elapsed time. If a run stops, inspect what was
 recorded before deciding to try again; a retry never overwrites the original.
+For long studies, consider [private bundles and resume](studio-reference.md#resume-a-study)
+before starting. A fresh invocation can repeat work after the last checkpoint.
 
 ## Read the results
 

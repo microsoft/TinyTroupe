@@ -27,6 +27,7 @@ change. `tests/unit/test_agent_instructions.py` fails when a package under
 | `tinytroupe/presentation/` | Presentation pipelines, such as translation, that change only what is displayed. |
 | `tinytroupe/clients/` | Provider clients (OpenAI, Azure, Ollama, OpenRouter, Copilot) and the request policy. |
 | `tinytroupe/ui/` | Jupyter widgets for interactive exploration. |
+| `tinytroupe/studio/` | The `tinytroupe` command, study kit and canvas. Recorded studies open without starting the simulation engine. |
 | `tinytroupe/utils/` | Shared helpers: JSON serialization, model calls (`LLMChat`, the `llm` decorator), rendering, parallelism, concurrency limits, embeddings, media and web access. |
 | `tinytroupe/examples/` | Built-in agent definitions, fragments and their loaders. |
 | `tinytroupe/configuration.py` | `config_manager`: settings and per-component model routing, read lazily on first use. |
@@ -37,10 +38,18 @@ change. `tests/unit/test_agent_instructions.py` fails when a package under
 | `tinytroupe/profiling.py` | Population profiles: distributions of age, interests, beliefs and other characteristics. |
 | `tinytroupe/config.ini` | Packaged defaults, overridden by a `config.ini` in the working directory. |
 
-Around the engine, `tinytroupe_studio/` provides the `tinytroupe` command-line
-tool, the Studio kit and the canvas; it opens recorded studies without
-importing the engine. The [agentic capabilities guide](agentic-capabilities.md)
-describes that layer.
+The [agentic capabilities guide](agentic-capabilities.md) describes Studio.
+`tinytroupe/studio/workspace.py` coordinates run ownership
+and follow-up status. A per-worker SQLite lock distinguishes an idle local
+worker from a dead one. `tinytroupe/studio/bundles.py` stores opt-in private
+snapshots and committed JSON boundaries separately from public reports.
+SQLite journals the initial record with the request claim before the portable
+file is written. A subsequent transaction can finish that write without starting
+the program again. Continuations get new run IDs; request receipts point to the
+latest attempt. `tinytroupe/studio/evidence.py` validates publication and
+filters invalid findings from readers without editing historical records.
+Pools count inherited observations once per compatible measure.
+These snapshots are not the engine's transaction replay cache.
 
 ## How a person acts
 

@@ -6,12 +6,12 @@ build-backend = "setuptools.build_meta"
 include-package-data = true
 
 [tool.setuptools.packages.find]
-include = ["tinytroupe", "tinytroupe.*", "tinytroupe_studio"]
+include = ["tinytroupe", "tinytroupe.*"]
 namespaces = false
 
 [tool.setuptools.package-data]
-tinytroupe_studio = ["assets/*.css", "assets/*.html", "assets/*.js", "assets/*.json",
-                     "assets/*.md", "assets/*.txt", "assets/*.webp", "assets/stickers/*.webp"]
+"tinytroupe.studio" = ["assets/*.css", "assets/*.html", "assets/*.js", "assets/*.json",
+                       "assets/*.md", "assets/*.txt", "assets/*.webp", "assets/stickers/*.webp"]
 
 [tool.setuptools.data-files]
 "share/tinytroupe/skills/start-simulation-project" = [".agents/skills/start-simulation-project/SKILL.md"]
@@ -22,11 +22,11 @@ tinytroupe_studio = ["assets/*.css", "assets/*.html", "assets/*.js", "assets/*.j
 "share/tinytroupe/extensions/tinytroupe-studio" = [".github/extensions/tinytroupe-studio/extension.mjs"]
 
 [project.scripts]
-tinytroupe = "tinytroupe_studio.cli:main"
+tinytroupe = "tinytroupe.studio.cli:main"
 
 [project]
 name = "tinytroupe"
-version = "0.10.0rc1"
+version = "0.10.0"
 authors = [
   { name="Paulo Salem", email="paulo.salem@microsoft.com" }
 ]

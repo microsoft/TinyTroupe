@@ -45,7 +45,7 @@ jobs:
     if: >-
       github.repository == 'microsoft/TinyTroupe' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_dispatch' || inputs.operation == 'backfill' || inputs.operation == 'planned-backfill') &&
-      (github.event_name == 'push' || vars.COMMUNITY_ACTIVE == 'true') &&
+      vars.COMMUNITY_ACTIVE == 'true' &&
       (github.event_name != 'issue_comment' || (!github.event.issue.pull_request &&
       github.event.comment.user.type == 'User' && github.event.comment.user.id == github.event.issue.user.id))
     runs-on: ubuntu-latest

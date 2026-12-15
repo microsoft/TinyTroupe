@@ -6,12 +6,15 @@ job, **not the model**, checks the evidence and calls the conditional merge
 API. It can integrate into `community-next` only. Follow the
 [maintainer brief](../../.github/maintainer-brief.md); a label is never an approval.
 
-## Before merging the installation into `main`
+## Enable community automation separately
 
 These are administrator actions on **microsoft/TinyTroupe**, not tasks for an
-issue, PR, or simulation agent. Prepare them **before** the installation merges.
-Merging the sources and compiled workflows together activates new events; it
-does not create branches, install Apps, grant a Copilot seat, or process the backlog.
+issue, PR, or simulation agent. The workflows may merge while dormant. In
+**Settings → Secrets and variables → Actions → Variables**, leave the repository
+variable `COMMUNITY_ACTIVE` unset or set it to `false` until ready. Check that no
+organization variable supplies `true`; an explicit repository `false` takes
+precedence. Dormant jobs skip even the installation push. Merging does not create
+branches, install Apps, grant a Copilot seat or process the backlog.
 
 1. **Prepare the branches.** Create `community-next` once from the exact tip of
    `development`. Use active **rulesets**, not just legacy protection. On
@@ -76,10 +79,12 @@ does not create branches, install Apps, grant a Copilot seat, or process the bac
 7. **Activate.** Provision the `community:` labels used by intake
    (`bug`, `feature`, `study`, `other`, `needs-information`, `needs-maintainer`,
    `support`, `duplicate`, `checking-base`), and the `do-not-merge` hold.
-   Set `COMMUNITY_ACTIVE=true` before the installation merges. Confirm a
-   rehearsal has passed and effective App permissions are correct. After the
-   merge check **Actions → Community intake** for the installation push.
-   It checks official refs and rules and fails closed on missing controls.
+   Confirm the [rehearsal](#verifying-changes-to-the-automation) passed, effective
+   App permissions are correct, and a maintainer owns the queue and reviews
+   Actions usage and Copilot spend. Only then set `COMMUNITY_ACTIVE=true`.
+   Changing the variable does not trigger a job or process earlier events.
+   Watch **Actions → Community intake** on the next eligible event, or explicitly
+   backfill one reviewed item. Intake checks official refs and rules before routing.
    Capture the first real event's run, PR and checks. No workflow recreates
    a deleted branch.
 
@@ -119,7 +124,8 @@ limited to repository test filenames, not commands supplied by the agent.
   contributions and links to their evidence. Review the batch and residual
   risks. Only a maintainer may approve and merge it. Later integrations are
   not part of that snapshot.
-- **Stop:** set `COMMUNITY_ACTIVE=false`, disable the intake and worker
+- **Stop:** set `COMMUNITY_ACTIVE=false` to stop new work. This does not revoke
+  permission already granted to in-flight jobs. For a full stop, disable the intake and worker
   workflows, and cancel queued/running jobs, including integration. Suspend
   the Apps or revoke credentials if writes are in doubt. Preserve run/check
   evidence, then revert or discard the integration branch if appropriate.

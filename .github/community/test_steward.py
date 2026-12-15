@@ -21,7 +21,7 @@ class StewardTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.eventfile = Path(tmp.name, "event.json")
         self.resultfile = Path(tmp.name, "result.json")
-        env = patch.dict(os.environ, GITHUB_EVENT_PATH=str(self.eventfile), GITHUB_SHA=POLICY,
+        env = patch.dict(os.environ, GITHUB_EVENT_PATH=str(self.eventfile), GITHUB_SHA=POLICY, COMMUNITY_ACTIVE="true",
                          GITHUB_REPOSITORY=s.REPO, GITHUB_REF="refs/heads/main", GITHUB_RUN_ID="11",
                          GITHUB_RUN_ATTEMPT="1", RUNNER_TEMP=tmp.name, ITEM="7", GH_AW_DETECTION_CONCLUSION="success",
                          GH_AW_AGENT_OUTPUT=str(self.resultfile), HEAD_SHA=HEAD, BASE_SHA=BASE,
@@ -206,6 +206,14 @@ class StewardTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "protect main"):
                 s.ready()
         self.assertFalse(any(m != "GET" for _, m, _ in self.calls))
+
+    def test_disabled_intake_stops_before_reading_or_routing_an_issue(self):
+        """A dormant installation must not dispatch or contact GitHub on new issues."""
+        self.event("issues", {"issue": self.issue})
+        for value in ("", "false"):
+            with patch.dict(os.environ, COMMUNITY_ACTIVE=value), self.assertRaisesRegex(ValueError, "not enabled"):
+                s.route()
+        self.assertEqual(self.calls, [])
 
     def test_decision_is_read_only_from_current_official_run_and_exact_job(self):
         archive = io.BytesIO()

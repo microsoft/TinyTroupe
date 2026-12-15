@@ -269,7 +269,7 @@ The library, repository-root and shared examples configurations all use
 `medium`. Ordinary Product Brainstorming, Simple Chat, Interview with Customer
 and Create Ad for Apartment explicitly select `low` in their setup cells;
 the remaining maintained notebooks select `medium`. See the
-[examples guide](../../examples/README.md#reasoning-effort-profiles) for the scope,
+[examples guide](../../examples/notebooks/README.md#reasoning-effort-profiles) for the scope,
 including the behavior-correction variant, which retains `medium`.
 The small latency pilot is documented
 in the [consolidated study](../../studies/luna-migration.md), not a quality-equivalence
@@ -283,7 +283,7 @@ deployment; TinyTroupe does not truncate cloud requests to Ollama's `NUM_CTX`.
 chat, use the canonical model ID in `MODEL` and its deployment name in
 `AZURE_CHAT_DEPLOYMENT` if different, as in the example above.
 
-We provide an example of a `config.ini` file, [./examples/config.ini](../../examples/config.ini), which you can use as a template for your own, or just modify to run the examples.
+We provide an example of a `config.ini` file, [./examples/notebooks/config.ini](../../examples/notebooks/config.ini), which you can use as a template for your own, or just modify to run the examples.
 
 ### Webpage grounding security
 

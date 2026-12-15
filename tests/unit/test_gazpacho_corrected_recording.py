@@ -14,15 +14,16 @@ import socket
 
 import pytest
 
-from tinytroupe_studio import kit, workspace
-from tinytroupe_studio.files import ASSETS
-from tinytroupe_studio.render import render
-from tinytroupe_studio.runner import execute, validate_result
+from notebook_sources import recorded_cells
+from tinytroupe.studio import kit, workspace
+from tinytroupe.studio.files import ASSETS
+from tinytroupe.studio.render import render
+from tinytroupe.studio.runner import execute, validate_result
 
 
 pytestmark = pytest.mark.core
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = "examples/Bottled Gazpacho Market Research.ipynb"
+NOTEBOOK = "Bottled Gazpacho Market Research.ipynb"
 SURVEY = "data/empirical/07.19.2025 - Market Research - Bottled Gazpacho - Raw Data.csv"
 RECORDING = ASSETS / "gazpacho-corrected-recording.json"
 
@@ -43,7 +44,7 @@ def record():
 
 @pytest.fixture(scope="module")
 def cells(record):
-    return json.loads(pinned_source(NOTEBOOK, record["source"]))["cells"]
+    return recorded_cells(record, NOTEBOOK)
 
 
 def test_distribution_and_coverage_match_both_original_samples(record, cells):

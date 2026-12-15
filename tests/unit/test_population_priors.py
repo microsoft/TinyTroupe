@@ -2,11 +2,11 @@
 
 import json
 import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from notebook_sources import NOTEBOOKS
 from testing_utils import setup
 from tinytroupe.factory import TinyPersonFactory
 
@@ -33,6 +33,7 @@ def tail_share(plan, dimension, lower):
     return mass / total
 
 
+@pytest.mark.real_llm
 def test_narrow_age_weights_are_not_flattened_or_forced_into_rare_slots_live(setup):
     """Possible rare ages do not justify a guaranteed person or a flat old-age tail."""
     dimensions = {
@@ -72,6 +73,7 @@ def test_narrow_age_weights_are_not_flattened_or_forced_into_rare_slots_live(set
         assert low <= sample["age"] <= high
 
 
+@pytest.mark.real_llm
 def test_explicit_exceptional_population_is_not_age_capped_live(setup):
     """The realism repair must not prohibit a deliberately requested rare population."""
     factory = TinyPersonFactory()
@@ -88,13 +90,13 @@ def test_explicit_exceptional_population_is_not_age_capped_live(setup):
     assert all(100 <= sample["age"] <= 105 for sample in samples)
 
 
+@pytest.mark.real_llm
 def test_colombia_dimensions_keep_age_as_an_actual_draw_live(setup, monkeypatch):
     """A conditional sentence is not a substitute for sampling an integer age."""
-    examples = Path(__file__).resolve().parents[2] / "examples"
     notebook = json.loads(
-        (examples / "Tendencia de Compra en eCommerce Colombia.ipynb").read_text()
+        (NOTEBOOKS / "Tendencia de Compra en eCommerce Colombia.ipynb").read_text()
     )
-    monkeypatch.chdir(examples)
+    monkeypatch.chdir(NOTEBOOKS)
     namespace = {
         "json": json, "TinyPersonFactory": TinyPersonFactory,
         "control": SimpleNamespace(begin=lambda *args, **kwargs: None),
@@ -117,6 +119,7 @@ def test_colombia_dimensions_keep_age_as_an_actual_draw_live(setup, monkeypatch)
             assert all(type(bound) is int for bound in dimension["range"])
 
 
+@pytest.mark.real_llm
 def test_age_locked_biography_preserves_exact_categorical_draw_live(setup):
     """Exercise the string-valued exact-age case that drifted in the population rerun."""
     factory = TinyPersonFactory(
@@ -133,6 +136,7 @@ def test_age_locked_biography_preserves_exact_categorical_draw_live(setup):
     assert person.get("age") == 25 and type(person.get("age")) is int
 
 
+@pytest.mark.real_llm
 def test_age_locked_compiler_produces_required_concrete_ages_live(setup):
     factory = TinyPersonFactory(
         sampling_space_description="Adults aged exactly 25 who enjoy reading. No contrast sampling is requested.",

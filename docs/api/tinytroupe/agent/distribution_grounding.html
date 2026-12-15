@@ -73,11 +73,11 @@ def response_model(distribution):
     )
 
 
-def _send(prompt_name, context, schema, distribution, diagnostics):
+def _send(prompt_name, context, schema, distribution, diagnostics, component):
     &#34;&#34;&#34;Keep transport failures explicit and outside malformed-action retries.&#34;&#34;&#34;
     prompt = (PROMPTS / prompt_name).read_text(encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;)
     prompt += grounding_boundary_prompt(for_correction=prompt_name == &#34;distribution_repair.mustache&#34;)
-    response = send_evidence_request(prompt, context, schema)
+    response = send_evidence_request(prompt, context, schema, component)
     if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
         raise DistributionGroundingError(
             &#34;The distribution check returned no structured response; no choice was sampled.&#34;,
@@ -86,7 +86,7 @@ def _send(prompt_name, context, schema, distribution, diagnostics):
     return response[&#34;content&#34;]
 
 
-def ground_distribution(messages, distribution, max_corrections=2):
+def ground_distribution(messages, distribution, max_corrections=2, *, component=&#34;ActionGenerator&#34;):
     &#34;&#34;&#34;Check all options and repair the full distribution within a fixed bound.
 
     No sampler is consulted here. Corrections can change support and probabilities
@@ -102,7 +102,7 @@ def ground_distribution(messages, distribution, max_corrections=2):
             &#34;proposed_distribution&#34;: candidate.model_dump(),
         }
         schema = response_model(candidate)
-        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics)
+        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics, component)
         try:
             decisions = schema.model_validate_json(content).model_dump()
             if any(len(categories) != len(set(categories)) for categories in decisions.values()):
@@ -124,13 +124,15 @@ def ground_distribution(messages, distribution, max_corrections=2):
         diagnostics.append(report)
         logger.warning(&#34;Distribution grounding rejected %s option diagnoses.&#34;, len(report[&#34;defects&#34;]))
         if attempt == max_corrections:
+            reasons = &#34;; &#34;.join(f&#34;option {d[&#39;option_id&#39;]}: {d[&#39;category&#39;]}&#34; for d in report[&#34;defects&#34;])
             raise DistributionGroundingError(
-                f&#34;Distribution grounding failed after {max_corrections} corrections; no choice was sampled.&#34;,
+                f&#34;Distribution grounding failed after {max_corrections} corrections; &#34;
+                f&#34;no choice was sampled. Rejected: {reasons}.&#34;,
                 candidate, diagnostics,
             )
         content = _send(
             &#34;distribution_repair.mustache&#34;, {**context, &#34;reported_defects&#34;: report},
-            ActionDistribution, candidate, diagnostics,
+            ActionDistribution, candidate, diagnostics, component,
         )
         try:
             revised = ActionDistribution.model_validate_json(content)
@@ -157,7 +159,7 @@ def ground_distribution(messages, distribution, max_corrections=2):
 <h2 class="section-title" id="header-functions">Functions</h2>
 <dl>
 <dt id="tinytroupe.agent.distribution_grounding.ground_distribution"><code class="name flex">
-<span>def <span class="ident">ground_distribution</span></span>(<span>messages, distribution, max_corrections=2)</span>
+<span>def <span class="ident">ground_distribution</span></span>(<span>messages, distribution, max_corrections=2, *, component='ActionGenerator')</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Check all options and repair the full distribution within a fixed bound.</p>
@@ -167,7 +169,7 @@ before the one eventual draw; they cannot reroll an already selected outcome.</p
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def ground_distribution(messages, distribution, max_corrections=2):
+<pre><code class="python">def ground_distribution(messages, distribution, max_corrections=2, *, component=&#34;ActionGenerator&#34;):
     &#34;&#34;&#34;Check all options and repair the full distribution within a fixed bound.
 
     No sampler is consulted here. Corrections can change support and probabilities
@@ -183,7 +185,7 @@ before the one eventual draw; they cannot reroll an already selected outcome.</p
             &#34;proposed_distribution&#34;: candidate.model_dump(),
         }
         schema = response_model(candidate)
-        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics)
+        content = _send(&#34;distribution_grounding.mustache&#34;, context, schema, candidate, diagnostics, component)
         try:
             decisions = schema.model_validate_json(content).model_dump()
             if any(len(categories) != len(set(categories)) for categories in decisions.values()):
@@ -205,13 +207,15 @@ before the one eventual draw; they cannot reroll an already selected outcome.</p
         diagnostics.append(report)
         logger.warning(&#34;Distribution grounding rejected %s option diagnoses.&#34;, len(report[&#34;defects&#34;]))
         if attempt == max_corrections:
+            reasons = &#34;; &#34;.join(f&#34;option {d[&#39;option_id&#39;]}: {d[&#39;category&#39;]}&#34; for d in report[&#34;defects&#34;])
             raise DistributionGroundingError(
-                f&#34;Distribution grounding failed after {max_corrections} corrections; no choice was sampled.&#34;,
+                f&#34;Distribution grounding failed after {max_corrections} corrections; &#34;
+                f&#34;no choice was sampled. Rejected: {reasons}.&#34;,
                 candidate, diagnostics,
             )
         content = _send(
             &#34;distribution_repair.mustache&#34;, {**context, &#34;reported_defects&#34;: report},
-            ActionDistribution, candidate, diagnostics,
+            ActionDistribution, candidate, diagnostics, component,
         )
         try:
             revised = ActionDistribution.model_validate_json(content)

@@ -61,6 +61,7 @@ The launchers do not install dependencies, clear caches or change environments.
 | Run a specific test | `./dev.sh test tests/unit/test_utils.py::test_extract_json` | `dev.bat test tests/unit/test_utils.py::test_extract_json` |
 | Build an sdist and a wheel in `dist/` | `./dev.sh build` | `dev.bat build` |
 | Regenerate the Python API HTML in `docs/api/` | `./dev.sh docs` | `dev.bat docs` |
+| Check the API reference without rewriting it | `./dev.sh docs --check` | `dev.bat docs --check` |
 
 Use `--help` for examples. The shell and batch entry points delegate to the
 same `tools/dev.py`; change task behavior there, not in two launchers.
@@ -88,5 +89,5 @@ Please note that anything that you contribute might be released as open-source (
 If you would like to make a contribution, please try to follow these general guidelines:
   - **Tiny naming convention**: If you are implementing a experimenter-facing simulated element (e.g., an agent or environment type) or closely related (e.g., agent factories, or content enrichers), and it sounds good, call your new *XYZ* as *TinyXYZ* :-) On the other hand, auxiliary and infrastructural mechanisms should not start with the "Tiny" prefix. The idea is to emphasize the simulated nature of the elements that are part of the simulation itself.
   - **Tests:** If you are writing some new mechanism, please also create at least a unit test `tests/unit/`, and if you can a functional scenario test (`tests/scenarios/`).
-  - **Demonstrations:** Use a Jupyter notebook in `examples/` when readers should follow or modify the procedure cell by cell. Use a [study project](./docs/guides/studio.md#author-a-study) when the brief, run records and evidence-linked report are the demonstration. In either format, distinguish saved results from a fresh run.
+  - **Demonstrations:** Choose the [format](./examples/) that best explains your example. Use [apps](./examples/apps/) for a working integration, [notebooks](./examples/notebooks/) for a cell-by-cell experiment, or [Studio studies](./examples/studio/) for a brief, procedure and evidence-linked report. Distinguish saved results from a fresh run.
   - **Microsoft:** If you are implementing anything that is Microsoft-specific and non-confidential, please put it under a `.../microsoft/` folder.

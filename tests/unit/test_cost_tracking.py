@@ -155,6 +155,7 @@ def test_tinyperson_get_global_cost_stats_structure(setup):
     assert "output_tokens" in stats["base_stats"], "Missing output_tokens in base_stats"
 
 
+@pytest.mark.real_llm
 def test_cost_tracking_with_minimal_simulation(setup):
     """Test that cost tracking works with a minimal simulation that actually uses tokens."""
     # Reset cost stats to start fresh
@@ -188,6 +189,7 @@ def test_cost_tracking_with_minimal_simulation(setup):
     ), "Should have made at least one call"
 
 
+@pytest.mark.real_llm
 def test_world_cost_tracking_with_simulation_steps(setup):
     """Test that TinyWorld tracks simulation steps and computes per-step statistics."""
     # Reset cost stats
@@ -232,6 +234,7 @@ def test_world_cost_tracking_with_simulation_steps(setup):
         ), "Per-agent-per-step tokens should be positive"
 
 
+@pytest.mark.real_llm
 def test_derivative_stats_with_multiple_agents(setup):
     """Test derivative statistics calculation with multiple agents."""
     # Reset cost stats
@@ -271,6 +274,7 @@ def test_derivative_stats_with_multiple_agents(setup):
         ), "Per-agent calculation should divide total by number of agents"
 
 
+@pytest.mark.real_llm
 def test_global_stats_aggregation(setup):
     """Test that global statistics aggregate correctly across worlds and agents."""
     # Reset cost stats

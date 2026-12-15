@@ -36,6 +36,7 @@ class TestNormalizer:
         assert normalizer.normalize("blue") == "colour"
         assert routes == [(normalizer, "analyst")] * 2
 
+    @pytest.mark.real_llm
     def test_normalizer_initialization(self):
         """Test that Normalizer can be initialized with various parameters."""
         elements = ["item1", "item2", "item3"]
@@ -55,6 +56,7 @@ class TestNormalizer:
         assert normalizer.verbose == True
         assert normalizer.max_length == 50
 
+    @pytest.mark.real_llm
     def test_normalizer_duplicate_occurrences(self):
         """Duplicate strings retain their occurrences and share one semantic assignment."""
         elements = ["item1", "item2", "item1", "item3", "item2"]
@@ -66,6 +68,7 @@ class TestNormalizer:
 
     # ==== CLUSTERING TESTS ====
 
+    @pytest.mark.real_llm
     def test_normalizer_basic_clustering(self):
         """Test that Normalizer creates proper clusters, not identity mappings."""
         # Use elements that should naturally cluster together
@@ -101,6 +104,7 @@ class TestNormalizer:
         for element in elements:
             assert element in all_mapped_elements
 
+    @pytest.mark.real_llm
     def test_normalizer_respects_n_limit(self):
         """Test that Normalizer never returns more than n clusters."""
         elements = [f"concept_{i}" for i in range(20)]  # 20 unique elements
@@ -113,6 +117,7 @@ class TestNormalizer:
 
     # ==== SPECIAL CHARACTERS TESTS ====
 
+    @pytest.mark.real_llm
     def test_comma_preservation_robustness(self):
         """Test specifically focused on comma preservation in various contexts.
         
@@ -190,6 +195,7 @@ class TestNormalizer:
         assert isinstance(list_result, list), "Should return list for list input"
         assert len(list_result) == len(test_cases), "Should preserve list length"
 
+    @pytest.mark.real_llm
     def test_normalizer_handles_special_characters(self):
         """Test that Normalizer handles special characters correctly (quotes, commas, newlines).
         
@@ -260,6 +266,7 @@ class TestNormalizer:
 
     # ==== NORMALIZE METHOD TESTS ====
 
+    @pytest.mark.real_llm
     def test_normalize_single_element(self):
         """Test normalizing a single element."""
         elements = ["programming", "coding", "software development"]
@@ -270,6 +277,7 @@ class TestNormalizer:
         assert isinstance(result, str)
         assert result is not None
 
+    @pytest.mark.real_llm
     def test_normalize_list_of_elements(self):
         """Test normalizing a list of elements.""" 
         elements = ["programming", "coding", "software development", "engineering"]
@@ -286,6 +294,7 @@ class TestNormalizer:
         assert isinstance(result2, list)
         assert len(result2) == 2
 
+    @pytest.mark.real_llm
     def test_normalize_caching(self):
         """Test that normalize method uses caching properly."""
         elements = ["item1", "item2", "item3", "item4"]
@@ -305,6 +314,7 @@ class TestNormalizer:
         assert result1 == result2, "Should return same result from cache"
         assert cache_after_second == cache_after_first, "Cache size should not change for cached items"
 
+    @pytest.mark.real_llm
     def test_normalize_error_handling(self):
         """Test error handling in normalize method."""
         elements = ["item1", "item2"]
@@ -316,6 +326,7 @@ class TestNormalizer:
 
     # ==== MAX LENGTH TESTS ====
 
+    @pytest.mark.real_llm
     def test_normalizer_with_max_length(self):
         """Test that Normalizer respects max_length parameter."""
         elements = [
@@ -348,6 +359,7 @@ class TestNormalizer:
         assert len(mapping) >= 1
         assert "single" in mapping or any("single" in originals for originals in mapping.values())
 
+    @pytest.mark.real_llm
     def test_normalizer_n_greater_than_elements(self):
         """Test when n is greater than the number of input elements."""
         elements = ["item1", "item2"]
@@ -357,6 +369,7 @@ class TestNormalizer:
         # Should not create more clusters than elements
         assert len(mapping) <= len(elements)
 
+    @pytest.mark.real_llm
     def test_normalizer_n_equals_one(self):
         """Test edge case when n=1 (all elements in one cluster)."""
         elements = ["item1", "item2", "item3", "item4"]
@@ -373,6 +386,7 @@ class TestNormalizer:
 
     # ==== SEMANTIC CLUSTERING TESTS ====
 
+    @pytest.mark.real_llm
     def test_semantic_clustering_quality(self):
         """Test that semantically similar items are clustered together."""
         elements = [
@@ -399,6 +413,7 @@ class TestNormalizer:
 
     # ==== INTEGRATION TESTS ====
 
+    @pytest.mark.real_llm
     def test_normalizer_workflow(self):
         """Test complete normalizer workflow from initialization to normalization.""" 
         # Complex realistic example
@@ -426,6 +441,7 @@ class TestNormalizer:
 
     # ==== CONVENIENCE API TESTS ====
 
+    @pytest.mark.real_llm
     def test_normalized_mapping_corruption(self):
         """Corrupted state fails explicitly rather than inventing identity categories."""
         normalizer = Normalizer(["test"], n=1)
@@ -440,6 +456,7 @@ class TestNormalizer:
         with pytest.raises(ValueError, match="corrupted"):
             normalizer.normalized_mapping()
 
+    @pytest.mark.real_llm
     def test_debug_output(self):
         """Test that debug output works correctly with verbose mode."""
         elements = ["test1", "test2", "test3"]

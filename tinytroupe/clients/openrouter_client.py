@@ -44,4 +44,3 @@ class OpenRouterClient(OpenAIClient):
     def _count_tokens(self, messages, model):
         # There is no common tokenizer for this catalog. Use returned usage instead.
         return None
-

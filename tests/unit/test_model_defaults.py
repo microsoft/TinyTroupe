@@ -12,6 +12,7 @@ from httpx import Request
 from openai import APITimeoutError, AzureOpenAI
 from pydantic import BaseModel
 
+from notebook_sources import NOTEBOOKS
 from tinytroupe import ConfigManager, config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.clients import client
@@ -23,7 +24,7 @@ from tinytroupe.experimentation import Proposition
 @pytest.mark.core
 @pytest.mark.parametrize(
     "relative_path",
-    [Path("tinytroupe") / "config.ini", Path("examples") / "config.ini"],
+    [Path("tinytroupe") / "config.ini", Path("examples/notebooks") / "config.ini"],
 )
 def test_shipped_model_defaults(relative_path):
     """Active configs select Luna with enough time for large reasoning requests."""
@@ -120,13 +121,12 @@ def test_malformed_routing_is_never_silently_ignored(monkeypatch, invalid, messa
 @pytest.mark.core
 def test_maintained_notebook_reasoning_profiles():
     """Inspect setup statements and cache isolation without executing notebook cells."""
-    examples = Path(__file__).resolve().parents[2] / "examples"
     low_effort = {
         "Product Brainstorming.ipynb", "Simple Chat.ipynb",
         "Interview with Customer.ipynb", "Create Ad for Apartment.ipynb",
     }
     found_low = set()
-    for path in examples.glob("*.ipynb"):
+    for path in NOTEBOOKS.glob("*.ipynb"):
         notebook = json.loads(path.read_text(encoding="utf-8"))
         introduction = "".join(notebook["cells"][0].get("source", []))
         if "**Luna configuration:**" not in introduction:
@@ -398,6 +398,7 @@ def test_azure_chat_deployment_routes_and_caches_by_alias(monkeypatch, tmp_path,
 
 @pytest.mark.core
 @pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.real_llm
 def test_luna_live_completion(monkeypatch, structured):
     """Exercise actual Luna completions with medium, including structured output."""
     monkeypatch.setitem(config_manager._config, "model", "gpt-6-luna")

@@ -297,6 +297,7 @@ def test_action_generator_initialization():
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_action_generator_with_agent(setup):
     """Test ActionGenerator integration with TinyPerson agents using real API."""
 
@@ -330,6 +331,7 @@ def test_action_generator_with_agent(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_action_generator_quality_checks(setup):
     """Test ActionGenerator quality checking mechanisms with real API."""
 
@@ -368,6 +370,7 @@ def test_action_generator_quality_checks(setup):
     logger.info(f"Quality check test statistics: {stats}")
 
 
+@pytest.mark.real_llm
 def test_action_generator_regeneration(setup):
     """Test ActionGenerator regeneration capabilities with real API."""
     generator = ActionGenerator(
@@ -434,6 +437,7 @@ def test_grounding_note_default_and_explicit_opt_out():
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_grounding_note_is_not_committed_to_person_memory(monkeypatch):
     """Real generation returns an auxiliary audit without making it an in-world memory."""
     from tinytroupe.agent import CognitiveActionsModelWithReasoning
@@ -472,6 +476,7 @@ def test_grounding_note_is_not_committed_to_person_memory(monkeypatch):
     "Casey particularly enjoys looking at illustrations in books.",
     "Casey prefers listening to stories without pictures rather than looking at illustrations.",
 ])
+@pytest.mark.real_llm
 def test_grounding_keeps_preferences_with_their_subject_live(setup, child_preference):
     """A parent's preference is not a child's, while explicit child preferences remain usable."""
     person = TinyPerson("Morgan Reed")
@@ -544,6 +549,7 @@ _MISATTRIBUTED_QUOTE = (
         ["/reasoning", "/actions/0/content"],
     ),
 ], ids=["supported", "wrong-subject", "invented-history", "misquoted", "misquoted-and-repeated"])
+@pytest.mark.real_llm
 def test_grounding_distinguishes_audit_evidence_from_biography_live(
     audit, speech, unsupported_fields,
 ):
@@ -595,6 +601,7 @@ def test_grounding_distinguishes_audit_evidence_from_biography_live(
 
 @pytest.mark.core
 @pytest.mark.parametrize("pending_location", ["none", "dropped", "context", "done"])
+@pytest.mark.real_llm
 def test_grounding_distinguishes_continuing_activity_from_pending_duty_live(
     setup, monkeypatch, pending_location,
 ):
@@ -714,6 +721,7 @@ def test_native_persona_quality_scope(monkeypatch, setup, proposition_name):
     ("", "Audio stories seem worth trying at bedtime; I think they could help Casey settle down.", True),
     ("", "I wonder whether Casey needs pictures sometimes. I would like to try both formats.", True),
 ])
+@pytest.mark.real_llm
 def test_native_persona_quality_respects_fact_ownership_live(
     setup, child_preference, statement, expected,
 ):
@@ -742,6 +750,7 @@ def test_native_persona_quality_respects_fact_ownership_live(
     assert passed is expected, f"Native score {score}: {feedback}"
 
 
+@pytest.mark.real_llm
 def test_action_generator_error_handling():
     """Test ActionGenerator error handling and edge cases."""
 
@@ -759,6 +768,7 @@ def test_action_generator_error_handling():
     assert len(actions) >= 1, "Should handle long input gracefully"
 
 
+@pytest.mark.real_llm
 def test_action_generator_different_configurations(setup):
     """Test ActionGenerator with various configuration combinations using real API."""
     configs = [
@@ -792,6 +802,7 @@ def test_action_generator_different_configurations(setup):
         logger.info(f"Statistics for config {config}: {stats}")
 
 
+@pytest.mark.real_llm
 def test_action_generator_persona_adherence_correction(setup):
     """Test that the action generator corrects actions that don't adhere to persona by injecting bad actions."""
 
@@ -898,6 +909,7 @@ def test_action_generator_persona_adherence_correction(setup):
     assert regeneration_triggered, "Should trigger regeneration for persona violations"
 
 
+@pytest.mark.real_llm
 def test_action_generator_self_consistency_correction(setup):
     """Test that the action generator corrects actions that are self-inconsistent by injecting bad actions."""
 
@@ -1011,6 +1023,7 @@ def test_action_generator_self_consistency_correction(setup):
     logger.info(f"Self-consistency test statistics: {stats}")
 
 
+@pytest.mark.real_llm
 def test_action_generator_direct_correction_mechanism(setup):
     """Test the direct correction mechanism (not regeneration)."""
 
@@ -1091,6 +1104,7 @@ def _create_comprehensive_generator(*, max_action_similarity=0.6):
     )
 
 
+@pytest.mark.real_llm
 def test_comprehensive_stress_1_persona_violation(setup):
     """Subtest 1: Test persona violation correction."""
     logger.info("=== Subtest 1: Persona Violation ===")
@@ -1124,6 +1138,7 @@ def test_comprehensive_stress_1_persona_violation(setup):
     return persona_correction_triggered
 
 
+@pytest.mark.real_llm
 def test_comprehensive_stress_2_self_consistency_violation(setup):
     """Subtest 2: Test self-consistency violation correction."""
     logger.info("=== Subtest 2: Self-Consistency Violation ===")
@@ -1159,6 +1174,7 @@ def test_comprehensive_stress_2_self_consistency_violation(setup):
     return consistency_correction_triggered
 
 
+@pytest.mark.real_llm
 def test_comprehensive_stress_3_fluency_violation(setup):
     """Subtest 3: Test fluency violation correction."""
     logger.info("=== Subtest 3: Fluency Violation ===")
@@ -1191,6 +1207,7 @@ def test_comprehensive_stress_3_fluency_violation(setup):
     return fluency_correction_triggered
 
 
+@pytest.mark.real_llm
 def test_comprehensive_stress_4_similarity_violation(setup):
     """Subtest 4: Test similarity violation correction."""
     logger.info("=== Subtest 4: Similarity Violation ===")
@@ -1227,6 +1244,7 @@ def test_comprehensive_stress_4_similarity_violation(setup):
     return similarity_correction_triggered
 
 
+@pytest.mark.real_llm
 def test_comprehensive_stress_5_multi_violation(setup):
     """Subtest 5: Test multiple violations in one action."""
     logger.info("=== Subtest 5: Multiple Violations ===")
@@ -1265,6 +1283,7 @@ def test_comprehensive_stress_5_multi_violation(setup):
     return multi_correction_triggered
 
 
+@pytest.mark.real_llm
 def test_action_generator_comprehensive_correction_stress_test(setup):
     """Comprehensive test covering all correction mechanisms with different violation types.
     
@@ -1301,6 +1320,7 @@ def test_action_generator_comprehensive_correction_stress_test(setup):
     assert total_corrections >= 3, f"At least 3 out of 5 correction tests should succeed, got {total_corrections}"
 
 
+@pytest.mark.real_llm
 def test_action_generator_correction_mechanisms_comparison(setup):
     """Test and compare regeneration vs direct correction mechanisms using controlled bad action injection."""
 

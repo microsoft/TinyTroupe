@@ -111,6 +111,7 @@ def gpt41mini_config(setup):
 # ============================================================================
 
 @pytest.mark.gpt41mini
+@pytest.mark.real_llm
 class TestGPT41MiniScenarios:
     """
     Test scenarios using gpt-4.1-mini model.

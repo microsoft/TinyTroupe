@@ -14,6 +14,7 @@ Put this in your **simulation's working directory** before starting Python:
 ```ini
 [Models]
 TEXT=copilot-chat
+VISION=
 EMBEDDING=
 
 [Model:copilot-chat]
@@ -23,7 +24,8 @@ REASONING_EFFORT=medium
 TIMEOUT=240
 ```
 
-The blank embedding assignment disables the packaged OpenAI embedding route.
+The blank assignments disable vision (otherwise inherited from the text
+profile) and the packaged OpenAI embedding route.
 Replace `MODEL` with an explicit ID available to your account; `auto` is not
 accepted. Choose a reasoning effort supported by that model. Auxiliary
 reasoning uses the text profile unless the component has another assignment.

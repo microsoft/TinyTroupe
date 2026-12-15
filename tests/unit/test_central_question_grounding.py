@@ -10,6 +10,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_unanswered_central_question_is_material_live(setup, monkeypatch):
     """Reject a routine-only answer when stress is the explicit central request."""
     person = TinyPerson("Morgan Vale")

@@ -21,7 +21,6 @@ from packaging.requirements import Requirement
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ("tinytroupe", "tinytroupe_studio")
 EXTENSION = ".github/extensions/tinytroupe-studio"
 BIN = "Scripts" if os.name == "nt" else "bin"
 EXE = ".exe" if os.name == "nt" else ""
@@ -39,14 +38,13 @@ def stage(source):
     source.mkdir()
     for name in ("README.md", "LICENSE", "pyproject.toml", "MANIFEST.in"):
         shutil.copy2(ROOT / name, source / name)
-    for name in (*PACKAGES, ".agents/skills", EXTENSION):
+    for name in ("tinytroupe", ".agents/skills", EXTENSION):
         shutil.copytree(ROOT / name, source / name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store"))
 
 
 def verify_inventories(source, sdist, wheel):
-    expected = {p.relative_to(source).as_posix() for pkg in PACKAGES
-                for p in (source / pkg).rglob("*") if p.is_file()}
-    inventory = json.loads((source / "tinytroupe_studio/assets/version.json").read_bytes())["files"]
+    expected = {p.relative_to(source).as_posix() for p in (source / "tinytroupe").rglob("*") if p.is_file()}
+    inventory = json.loads((source / "tinytroupe/studio/assets/version.json").read_bytes())["files"]
     skills = {Path(p).parts[2] for p in inventory if p.startswith(".agents/skills/")}
     portable = {p.relative_to(source).as_posix() for root in [*(f".agents/skills/{s}" for s in skills), EXTENSION]
                 for p in (source / root).rglob("*") if p.is_file()}
@@ -92,13 +90,13 @@ def replay(cli, dest, env, source):
 
     command("project", "init", dest, cwd=dest.parent)
     marker = json.loads((dest / ".tinytroupe/kit.json").read_bytes())
-    inventory = json.loads((source / "tinytroupe_studio/assets/version.json").read_bytes())
+    inventory = json.loads((source / "tinytroupe/studio/assets/version.json").read_bytes())
     assert set(marker["managed"]) == set(inventory["files"])
     for name, digest in marker["managed"].items():
         assert sha256((dest / name).read_bytes()).hexdigest() == digest, name
     active = command("replay")["recorded_run"]
     record = command("context")["run"]
-    fixture = json.loads((source / "tinytroupe_studio/assets/recording.json").read_bytes())
+    fixture = json.loads((source / "tinytroupe/studio/assets/recording.json").read_bytes())
     assert (record["id"], record["kind"], record["turns"]) == (active, "recorded", fixture["turns"])
     report = Path(command("export")["report"]).read_text(encoding="utf-8")
     assert fixture["findings"][0]["title"] in report and fixture["turns"][0]["speaker"] in report
@@ -135,7 +133,7 @@ for person in people:
     delivered = [s['content'] for event in person.episodic_memory.retrieve_all('stimulus')
                  for s in event['content']['stimuli'] if s['type'] == 'CONVERSATION']
     assert delivered == [message], delivered
-assert 'tinytroupe_studio' not in sys.modules and not Path('.tinytroupe').exists()
+assert 'tinytroupe.studio' not in sys.modules and not Path('.tinytroupe').exists()
 """
 
 
@@ -160,8 +158,8 @@ def verify(work, library_python, dist):
     del user_env["PYTHONNOUSERSITE"]
     user = environment(sys.executable, work / "user-test", user_env, inherit=True)
     run(*pip, user, "install", "--user", "--ignore-installed", "--no-deps", wheel, cwd=work, env=user_env)
-    prefix = run(user, "-c", "import site, tinytroupe_studio; from pathlib import Path; "
-                 "assert Path(tinytroupe_studio.__file__).is_relative_to(site.getusersitepackages()); "
+    prefix = run(user, "-c", "import site, tinytroupe.studio; from pathlib import Path; "
+                 "assert Path(tinytroupe.studio.__file__).is_relative_to(site.getusersitepackages()); "
                  "import sysconfig; print(sysconfig.get_path('scripts', sysconfig.get_preferred_scheme('user')))",
                  cwd=work, env=user_env).strip()
     replay(Path(prefix) / ("tinytroupe" + EXE), work / "user-study", user_env, source)
@@ -181,9 +179,15 @@ def verify(work, library_python, dist):
     application = work / "application"
     application.mkdir()
     run(full, "-Ic", APPLICATION, cwd=application, env=env)
+    cli = full.with_name("tinytroupe" + EXE)
+    offline = work / "recorded-analysis"
+    run(cli, "project", "init", offline, "--example", "focus-group", cwd=work, env=env)
+    result = json.loads(run(cli, "run", "--allow-model-calls", "--max-model-calls", "0", cwd=offline, env=env))
+    record = json.loads(run(cli, "context", cwd=offline, env=env))["run"]
+    assert record["id"] == result["run"] and record["status"] == "completed" and record["model_settings"]["model_free"]
     return {"sdist": sdist.name, "wheel": wheel.name, "wheel_sha256": sha256(wheel.read_bytes()).hexdigest(),
             "package_files": counts[0], "portable_resources": counts[1],
-            "passed": ["sdist to wheel", "normal library install and Python application",
+            "passed": ["sdist to wheel", "normal library install and Python application", "zero-call CLI JSON",
                        "isolated recording replay, export and serve", "--user kit, replay, export and serve"]}
 
 

@@ -12,6 +12,7 @@ from tinytroupe.steering import TinyStory
 
 from testing_utils import *
 
+@pytest.mark.real_llm
 def test_story_start(setup, focus_group_world):
     world = focus_group_world
 
@@ -23,6 +24,7 @@ def test_story_start(setup, focus_group_world):
 
     assert proposition_holds(f"The following could plausibly be the start of a story involving people named either Lisa, Marcos or Oscar: '{start}'"), f"Proposition is false according to the LLM."
 
+@pytest.mark.real_llm
 def test_story_start_2(setup, focus_group_world):
     world = focus_group_world
 
@@ -34,6 +36,7 @@ def test_story_start_2(setup, focus_group_world):
 
     assert proposition_holds(f"The following could plausibly be the start of a very crazy story involving people named either Lisa, Marcos or Oscar: '{start}'"), f"Proposition is false according to the LLM."
 
+@pytest.mark.real_llm
 def test_story_continuation(setup, focus_group_world):
     world = focus_group_world
 

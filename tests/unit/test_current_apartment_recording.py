@@ -2,31 +2,27 @@
 
 import ast
 from configparser import ConfigParser
-import hashlib
 from html import unescape
 import json
-from pathlib import Path
 import re
 
 import pytest
 
-from tinytroupe_studio.recordings import recording
-from tinytroupe_studio.runner import validate_result
-from tinytroupe_studio.source_checks import checks_for
+from notebook_sources import recorded_cells
+from tinytroupe.studio.recordings import recording
+from tinytroupe.studio.runner import validate_result
+from tinytroupe.studio.source_checks import checks_for
 
 
 pytestmark = pytest.mark.core
-NOTEBOOK = "examples/Create Ad for Apartment.ipynb"
+NOTEBOOK = "Create Ad for Apartment.ipynb"
 PUBLISHED_REVISION = "8449140d1fef6be67660baff49eb4f68dead0782"
 
 
 @pytest.fixture(scope="module")
 def edition():
     record = recording("apartment-ad")
-    raw = (Path(__file__).resolve().parents[2] / NOTEBOOK).read_bytes().replace(b"\r\n", b"\n")
-    blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
-    assert f"{NOTEBOOK} · Git blob {blob} at revision {PUBLISHED_REVISION}" in record["source"]
-    return record, json.loads(raw)["cells"]
+    return record, recorded_cells(record, NOTEBOOK, revision=PUBLISHED_REVISION)
 
 
 def test_effective_model_brief_and_extracted_ad_match_saved_execution(edition):
