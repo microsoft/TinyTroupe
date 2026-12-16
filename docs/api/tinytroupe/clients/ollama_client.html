@@ -27,15 +27,25 @@
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">import logging
-import os
-import time
+import json
 
 import requests
+from pydantic import BaseModel
 
 from tinytroupe import config_manager, utils
 from tinytroupe.clients.openai_client import LLMCacheBase
+from tinytroupe.model_profiles import ModelRequestError, loopback_url, require_local_route
+from .request_policy import bounded_requests, completion_reservation, request_with_retry
 
 logger = logging.getLogger(&#34;tinytroupe&#34;)
+
+
+class OllamaProtocolError(ModelRequestError):
+    &#34;&#34;&#34;The provider did not return the requested wire format.&#34;&#34;&#34;
+
+
+class OllamaTruncationError(ModelRequestError):
+    &#34;&#34;&#34;A partial completion cannot be returned as a validated model.&#34;&#34;&#34;
 
 
 class OllamaClient(LLMCacheBase):
@@ -47,16 +57,36 @@ class OllamaClient(LLMCacheBase):
         cache_api_calls=&#34;cache_api_calls&#34;, cache_file_name=&#34;cache_file_name&#34;
     )
     def __init__(self, cache_api_calls=None, cache_file_name=None) -&gt; None:
+        super().__init__()
         logger.debug(&#34;Initializing OllamaClient&#34;)
-        self.base_url = config_manager.get(&#34;base_url&#34;, &#34;http://localhost:11434/v1&#34;)
-        logger.debug(f&#34;base_url set to {self.base_url}&#34;)
+        self.base_url = (config_manager.get(&#34;base_url&#34;) or &#34;http://localhost:11434/v1&#34;).rstrip(&#34;/&#34;)
+        self.reset_cost_stats()
 
         # Set up caching via the base class method
         self.set_api_cache(cache_api_calls, cache_file_name)
 
+    def reset_cost_stats(self):
+        with self._cache_lock:
+            self._stats = dict(input_tokens=0, output_tokens=0, total_tokens=0, model_calls=0, cached_calls=0)
+
+    def get_cost_stats(self):
+        with self._cache_lock:
+            return self._stats.copy()
+
+    def _record(self, response, cached):
+        usage = response.get(&#34;usage&#34;) if isinstance(response, dict) else None
+        with self._cache_lock:
+            self._stats[&#34;cached_calls&#34; if cached else &#34;model_calls&#34;] += 1
+            for key, field in ((&#34;input_tokens&#34;, &#34;prompt_tokens&#34;), (&#34;output_tokens&#34;, &#34;completion_tokens&#34;),
+                               (&#34;total_tokens&#34;, &#34;total_tokens&#34;)):
+                tokens = usage.get(field) if isinstance(usage, dict) else None
+                if type(tokens) is int and tokens &gt;= 0:
+                    self._stats[key] += tokens
+
     @config_manager.config_defaults(
         model=&#34;model&#34;,
         temperature=&#34;temperature&#34;,
+        max_completion_tokens=&#34;max_completion_tokens&#34;,
         top_p=&#34;top_p&#34;,
         frequency_penalty=&#34;frequency_penalty&#34;,
         presence_penalty=&#34;presence_penalty&#34;,
@@ -74,7 +104,7 @@ class OllamaClient(LLMCacheBase):
         dedent_messages=True,
         model=None,
         temperature=None,
-        max_completion_tokens=None,  # Ollama doesn&#39;t use max_completion_tokens
+        max_completion_tokens=None,
         top_p=None,
         frequency_penalty=None,
         presence_penalty=None,
@@ -93,30 +123,49 @@ class OllamaClient(LLMCacheBase):
         Sends a message to the Ollama API and returns the response.
         &#34;&#34;&#34;
 
-        from tinytroupe.clients import (  # avoid circular import
-            InvalidRequestError,
-            NonTerminalError,
-        )
+        wire_format = response_format
+        if isinstance(response_format, type) and issubclass(response_format, BaseModel):
+            wire_format = {
+                &#34;type&#34;: &#34;json_schema&#34;,
+                &#34;json_schema&#34;: {&#34;name&#34;: response_format.__name__, &#34;schema&#34;: response_format.model_json_schema()},
+            }
+        elif response_format is not None and not isinstance(response_format, dict):
+            raise TypeError(&#34;response_format must be a chat completions format dictionary or a Pydantic model class&#34;)
+        validate_schema = None
+        if isinstance(response_format, dict) and response_format.get(&#34;type&#34;) == &#34;json_schema&#34;:
+            try:
+                from jsonschema.exceptions import SchemaError
+                from jsonschema.validators import validator_for
+                from referencing import Registry
+                from referencing.exceptions import Unresolvable
+            except ImportError:
+                raise ValueError(&#34;Ollama JSON Schema dictionaries require jsonschema &gt;= 4.18 and referencing.&#34;) from None
 
-        def aux_exponential_backoff():
-            nonlocal waiting_time
-            logger.info(
-                f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-            )
-            time.sleep(waiting_time)
-            waiting_time = waiting_time * exponential_backoff_factor
+            try:
+                schema = response_format[&#34;json_schema&#34;][&#34;schema&#34;]
+                validator_type = validator_for(schema)
+                validator_type.check_schema(schema)
+            except (KeyError, TypeError, SchemaError):
+                raise ValueError(&#34;Invalid Ollama response schema.&#34;) from None
+            validator = validator_type(schema, registry=Registry())  # never fetch external schema references
+            def validate_schema(data):
+                try:
+                    return validator.is_valid(data)
+                except Unresolvable:
+                    raise ModelRequestError(&#34;Ollama response schemas must resolve all references locally.&#34;) from None
 
-        # Prepare the API parameters
         chat_api_params = {
             &#34;model&#34;: model,
             &#34;messages&#34;: current_messages,
+            &#34;max_tokens&#34;: max_completion_tokens,
+            &#34;temperature&#34;: temperature,
+            &#34;top_p&#34;: top_p,
+            &#34;frequency_penalty&#34;: frequency_penalty,
+            &#34;presence_penalty&#34;: presence_penalty,
+            &#34;stop&#34;: stop,
+            &#34;response_format&#34;: wire_format,
             &#34;options&#34;: {
-                &#34;temperature&#34;: temperature,
-                &#34;top_p&#34;: top_p,
-                &#34;frequency_penalty&#34;: frequency_penalty,
-                &#34;presence_penalty&#34;: presence_penalty,
-                &#34;stop&#34;: stop,
-                &#34;num_ctx&#34;: num_ctx,  # special Ollama parameter for the input size
+                &#34;num_ctx&#34;: num_ctx,
             },
             &#34;stream&#34;: False,
             &#34;n&#34;: n,
@@ -129,85 +178,163 @@ class OllamaClient(LLMCacheBase):
             k: v for k, v in chat_api_params[&#34;options&#34;].items() if v is not None
         }
 
-        i = 0
-        while i &lt; max_attempts:
-            try:
-                i += 1
+        def validate(response):
+            message = self._extract_response(response)
+            structured = wire_format and wire_format.get(&#34;type&#34;) in {&#34;json_object&#34;, &#34;json_schema&#34;}
+            typed = isinstance(response_format, type) and enable_pydantic_model_return
+            if &#34;refusal&#34; in message:
+                if typed:
+                    raise ModelRequestError(&#34;Ollama returned a refusal, not the requested typed result.&#34;)
+                return message, True
+            if message.get(&#34;finish_reason&#34;) == &#34;length&#34;:
+                if typed:
+                    raise OllamaTruncationError(&#34;Ollama reached the token limit before a typed result.&#34;)
+                return message, False
+            if structured:
+                try:
+                    data = json.loads(message[&#34;content&#34;])
+                except json.JSONDecodeError as error:
+                    # Older servers can omit the finish reason even on truncated JSON.
+                    content = message[&#34;content&#34;].strip()
+                    incomplete = (content.startswith((&#34;{&#34;, &#34;[&#34;)) and
+                                  (error.pos &gt;= len(message[&#34;content&#34;].rstrip()) or error.msg.startswith(&#34;Unterminated string&#34;)))
+                    if &#34;finish_reason&#34; not in message and incomplete and not typed:
+                        return message, False
+                    raise OllamaProtocolError(&#34;malformed structured JSON&#34;) from None
+                if isinstance(response_format, type):
+                    try:
+                        parsed = response_format.model_validate_json(message[&#34;content&#34;])
+                    except ValueError:
+                        raise OllamaProtocolError(&#34;response does not match the requested model&#34;) from None
+                    if typed:
+                        return parsed, True
+                elif ((wire_format[&#34;type&#34;] == &#34;json_object&#34; and not isinstance(data, dict))
+                      or (validate_schema is not None and not validate_schema(data))):
+                    raise OllamaProtocolError(&#34;response does not match the requested JSON format&#34;)
+            return message, True
 
-                start_time = time.monotonic()
-                logger.debug(f&#34;Sending request to Ollama API. Attempt {i}&#34;)
+        return self._validated_request(
+            str((model, chat_api_params)), &#34;chat/completions&#34;, chat_api_params, validate, timeout,
+            attempts=max_attempts, delay=waiting_time, backoff=exponential_backoff_factor,
+            output_tokens=completion_reservation(max_completion_tokens, n),
+        )
 
-                # Check cache first
-                cache_key = str((model, chat_api_params))
-                if self.cache_api_calls and (cache_key in self.api_cache):
-                    response = self.api_cache[cache_key]
-                else:
-                    logger.info(
-                        f&#34;Waiting {waiting_time} seconds before next API request...&#34;
-                    )
-                    time.sleep(waiting_time)
+    def _validated_request(self, key, endpoint, payload, validate, timeout, **policy):
+        &#34;&#34;&#34;Validate both cache hits and wire replies. Only wire requests consume attempts.&#34;&#34;&#34;
+        from tinytroupe.clients import InvalidRequestError
 
-                    # Make the API call
-                    response = self._make_request(
-                        &#34;chat/completions&#34;,
-                        method=&#34;POST&#34;,
-                        json=chat_api_params,
-                        timeout=timeout,
-                    )
+        profile = config_manager.active_profile_name
+        target = f&#34;Ollama {endpoint} profile {profile!r}&#34;
+        if config_manager.local_only:
+            require_local_route(&#34;ollama&#34;, self.base_url, payload[&#34;model&#34;], endpoint, profile)
+        self._thread_local.last_cache_key = key
+        with self._cache_lock:
+            response = self._cached_payload(key)
+            if response is not None or (self.cache_api_calls and self.api_cache.get(key, ...) is None):
+                try:
+                    result, cacheable = validate(response)
+                except (OllamaProtocolError, OllamaTruncationError):
+                    cacheable = False
+                if cacheable:
+                    self._record(response, True)
+                    logger.info(&#34;Ollama cache hit operation=%s&#34;, endpoint)
+                    return result
+                del self.api_cache[key]
+                self._save_cache()
+                logger.warning(&#34;Discarded invalid Ollama cache entry for %s.&#34;, endpoint)
 
-                    # Cache the response if caching is enabled
-                    if self.cache_api_calls:
-                        self.api_cache[cache_key] = response
-                        self._save_cache()
+        def fetch():
+            response = self._make_request(endpoint, json=payload, timeout=timeout)
+            self._record(response, False)
+            result, cacheable = validate(response)
+            return response, result, cacheable
 
-                end_time = time.monotonic()
-                logger.debug(
-                    f&#34;Got response in {end_time - start_time:.2f} seconds after {i} attempts&#34;
-                )
+        try:
+            response, result, cacheable = request_with_retry(fetch, retry_errors=(OllamaProtocolError,), **policy)
+        except OllamaProtocolError as error:
+            attempts = policy.get(&#34;attempts&#34;) or config_manager.get(&#34;max_attempts&#34;)
+            raise OllamaProtocolError(f&#34;{target} failed after {attempts} attempt(s): {error}.&#34;) from None
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            if status in {408, 409, 429} or status &gt;= 500:
+                raise ModelRequestError(f&#34;{target} exhausted retries (HTTP {status}).&#34;) from None
+            raise InvalidRequestError(f&#34;{target} refused the request (HTTP {status}).&#34;) from None
+        except requests.Timeout:
+            raise TimeoutError(f&#34;{target} timed out; request attempts exhausted.&#34;) from None
+        except requests.RequestException:
+            raise ConnectionError(f&#34;{target} connection failed.&#34;) from None
+        if cacheable and self.cache_api_calls:
+            with self._cache_lock:
+                self.api_cache[key] = response
+                self._save_cache()
+        usage = response.get(&#34;usage&#34;)
+        usage = usage if isinstance(usage, dict) else {}
+        if endpoint == &#34;chat/completions&#34;:
+            reason = response[&#34;choices&#34;][0].get(&#34;finish_reason&#34;)
+            def token_count(key):
+                return usage[key] if type(usage.get(key)) is int else &#34;unreported&#34;
 
-                # Extract and return the relevant part of the response
-                return utils.sanitize_dict(self._extract_response(response))
-
-            except requests.exceptions.RequestException as e:
-                logger.error(f&#34;[{i}] Request error: {e}&#34;)
-                if &#34;Invalid request&#34; in str(e):
-                    raise InvalidRequestError(str(e))
-                aux_exponential_backoff()
-
-            except Exception as e:
-                logger.error(f&#34;[{i}] Error: {e}&#34;)
-                aux_exponential_backoff()
-
-        logger.error(f&#34;Failed to get response after {max_attempts} attempts&#34;)
-        return None
+            logger.info(&#34;Ollama completion finish_reason=%s prompt_tokens=%s completion_tokens=%s&#34;,
+                        reason if reason in (&#34;length&#34;, &#34;stop&#34;, &#34;content_filter&#34;, &#34;tool_calls&#34;) else &#34;unreported&#34;,
+                        token_count(&#34;prompt_tokens&#34;), token_count(&#34;completion_tokens&#34;))
+        return result
 
     def _make_request(self, endpoint, method=&#34;POST&#34;, **kwargs):
         &#34;&#34;&#34;
         Makes a request to the Ollama API.
         &#34;&#34;&#34;
         url = f&#34;{self.base_url}/{endpoint}&#34;
-        logger.debug(f&#34;Making {method} request to {url}&#34;)
-        logger.debug(f&#34;Request parameters: {kwargs}&#34;)
-
-        response = requests.request(method, url, **kwargs)
+        if config_manager.local_only:
+            require_local_route(&#34;ollama&#34;, url, kwargs.get(&#34;json&#34;, {}).get(&#34;model&#34;, &#34;&#34;), endpoint, &#34;Ollama&#34;)
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.request(method, loopback_url(url), allow_redirects=False, **kwargs)
+        else:
+            if bounded_requests():
+                kwargs[&#34;allow_redirects&#34;] = False  # a redirected POST would bypass the attempt reservation
+            response = requests.request(method, url, **kwargs)
+        if 300 &lt;= response.status_code &lt; 400:
+            raise requests.HTTPError(response=response)
         response.raise_for_status()
+        try:
+            return response.json()
+        except ValueError:
+            raise OllamaProtocolError(&#34;response is not JSON&#34;) from None
 
-        return response.json()
+    @config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+    def get_embedding(self, text, model=None, timeout=None):
+        &#34;&#34;&#34;Use Ollama&#39;s OpenAI-compatible embeddings endpoint.&#34;&#34;&#34;
+        def validate(response):
+            try:
+                vector = response[&#34;data&#34;][0][&#34;embedding&#34;]
+                if isinstance(vector, list) and vector and all(type(v) in (int, float) for v in vector):
+                    return vector, True
+            except (TypeError, KeyError, IndexError):
+                pass
+            raise OllamaProtocolError(&#34;invalid embeddings envelope&#34;)
+
+        return self._validated_request(json.dumps([&#34;embedding&#34;, model, text]), &#34;embeddings&#34;,
+                                       {&#34;model&#34;: model, &#34;input&#34;: [text]}, validate, timeout, output_tokens=0)
 
     def _extract_response(self, response):
         &#34;&#34;&#34;
         Extracts the relevant information from the API response.
         &#34;&#34;&#34;
-        logger.debug(f&#34;Extracting from response: {response}&#34;)
         try:
-            return {
-                &#34;role&#34;: response[&#34;choices&#34;][0][&#34;message&#34;][&#34;role&#34;],
-                &#34;content&#34;: response[&#34;choices&#34;][0][&#34;message&#34;][&#34;content&#34;],
-            }
-        except (KeyError, IndexError) as e:
-            logger.error(f&#34;Error extracting response: {e}&#34;)
-            logger.error(f&#34;Response structure: {response}&#34;)
-            raise ValueError(&#34;Invalid response format from Ollama&#34;)
+            choice = response[&#34;choices&#34;][0]
+            payload = choice[&#34;message&#34;]
+            message = {&#34;role&#34;: payload[&#34;role&#34;], &#34;content&#34;: payload[&#34;content&#34;]}
+            if isinstance(payload.get(&#34;refusal&#34;), str) and payload[&#34;refusal&#34;]:
+                message[&#34;refusal&#34;] = payload[&#34;refusal&#34;]
+            if message[&#34;role&#34;] != &#34;assistant&#34; or not (
+                isinstance(message[&#34;content&#34;], str) or (message[&#34;content&#34;] is None and &#34;refusal&#34; in message)
+            ):
+                raise OllamaProtocolError(&#34;invalid assistant message&#34;)
+            if choice.get(&#34;finish_reason&#34;) is not None:
+                message[&#34;finish_reason&#34;] = choice[&#34;finish_reason&#34;]
+            return utils.sanitize_dict(message)
+        except (TypeError, KeyError, IndexError):
+            raise OllamaProtocolError(&#34;missing or malformed chat completion envelope&#34;) from None
 
     def get_models(self):
         &#34;&#34;&#34;
@@ -216,62 +343,9 @@ class OllamaClient(LLMCacheBase):
         try:
             response = self._make_request(&#34;models&#34;, method=&#34;GET&#34;)
             return response.get(&#34;models&#34;, [])
-        except Exception as e:
-            logger.error(f&#34;Error getting models: {e}&#34;)
-            return []
-
-    def _count_tokens(self, messages: list, model: str):
-        &#34;&#34;&#34;
-        Count the number of tokens in a list of messages using Ollama&#39;s API.
-
-        Args:
-            messages (list): A list of dictionaries representing the conversation history.
-            model (str): The name of the model to use for encoding the string.
-
-        Returns:
-            int or None: The number of tokens in the messages, or None if an error occurs.
-        &#34;&#34;&#34;
-        try:
-            # Combine all message content into a single string
-            combined_text = &#34;&#34;
-            for message in messages:
-                # Add role/name if present
-                if &#34;name&#34; in message:
-                    combined_text += f&#34;{message[&#39;name&#39;]}: &#34;
-                if &#34;role&#34; in message:
-                    combined_text += f&#34;{message[&#39;role&#39;]}: &#34;
-                # Add message content
-                if &#34;content&#34; in message:
-                    combined_text += f&#34;{message[&#39;content&#39;]}\n&#34;
-
-            # Prepare the request payload
-            payload = {
-                &#34;model&#34;: model,
-                &#34;input&#34;: combined_text,
-                &#34;options&#34;: {
-                    &#34;temperature&#34;: 0  # Set to 0 since we only care about token count
-                },
-            }
-
-            # Make the request to Ollama&#39;s API
-            temp_url = self.base_url.replace(
-                &#34;/v1&#34;, &#34;&#34;
-            )  # Not sure what happened in their API, complete hack
-            response = requests.post(f&#34;{temp_url}/api/embed&#34;, json=payload)
-            response.raise_for_status()
-
-            # Extract token count from response
-            data = response.json()
-            token_count = data.get(&#34;prompt_eval_count&#34;, 0)
-
-            return token_count
-
-        except requests.exceptions.RequestException as e:
-            logger.error(f&#34;Error making request to Ollama API: {e}&#34;)
-            return None
-        except Exception as e:
-            logger.error(f&#34;Error counting tokens: {e}&#34;)
-            return None</code></pre>
+        except requests.RequestException:
+            logger.error(&#34;Ollama model discovery failed.&#34;)
+            return []</code></pre>
 </details>
 </section>
 <section>
@@ -302,16 +376,36 @@ class OllamaClient(LLMCacheBase):
         cache_api_calls=&#34;cache_api_calls&#34;, cache_file_name=&#34;cache_file_name&#34;
     )
     def __init__(self, cache_api_calls=None, cache_file_name=None) -&gt; None:
+        super().__init__()
         logger.debug(&#34;Initializing OllamaClient&#34;)
-        self.base_url = config_manager.get(&#34;base_url&#34;, &#34;http://localhost:11434/v1&#34;)
-        logger.debug(f&#34;base_url set to {self.base_url}&#34;)
+        self.base_url = (config_manager.get(&#34;base_url&#34;) or &#34;http://localhost:11434/v1&#34;).rstrip(&#34;/&#34;)
+        self.reset_cost_stats()
 
         # Set up caching via the base class method
         self.set_api_cache(cache_api_calls, cache_file_name)
 
+    def reset_cost_stats(self):
+        with self._cache_lock:
+            self._stats = dict(input_tokens=0, output_tokens=0, total_tokens=0, model_calls=0, cached_calls=0)
+
+    def get_cost_stats(self):
+        with self._cache_lock:
+            return self._stats.copy()
+
+    def _record(self, response, cached):
+        usage = response.get(&#34;usage&#34;) if isinstance(response, dict) else None
+        with self._cache_lock:
+            self._stats[&#34;cached_calls&#34; if cached else &#34;model_calls&#34;] += 1
+            for key, field in ((&#34;input_tokens&#34;, &#34;prompt_tokens&#34;), (&#34;output_tokens&#34;, &#34;completion_tokens&#34;),
+                               (&#34;total_tokens&#34;, &#34;total_tokens&#34;)):
+                tokens = usage.get(field) if isinstance(usage, dict) else None
+                if type(tokens) is int and tokens &gt;= 0:
+                    self._stats[key] += tokens
+
     @config_manager.config_defaults(
         model=&#34;model&#34;,
         temperature=&#34;temperature&#34;,
+        max_completion_tokens=&#34;max_completion_tokens&#34;,
         top_p=&#34;top_p&#34;,
         frequency_penalty=&#34;frequency_penalty&#34;,
         presence_penalty=&#34;presence_penalty&#34;,
@@ -329,7 +423,7 @@ class OllamaClient(LLMCacheBase):
         dedent_messages=True,
         model=None,
         temperature=None,
-        max_completion_tokens=None,  # Ollama doesn&#39;t use max_completion_tokens
+        max_completion_tokens=None,
         top_p=None,
         frequency_penalty=None,
         presence_penalty=None,
@@ -348,30 +442,49 @@ class OllamaClient(LLMCacheBase):
         Sends a message to the Ollama API and returns the response.
         &#34;&#34;&#34;
 
-        from tinytroupe.clients import (  # avoid circular import
-            InvalidRequestError,
-            NonTerminalError,
-        )
+        wire_format = response_format
+        if isinstance(response_format, type) and issubclass(response_format, BaseModel):
+            wire_format = {
+                &#34;type&#34;: &#34;json_schema&#34;,
+                &#34;json_schema&#34;: {&#34;name&#34;: response_format.__name__, &#34;schema&#34;: response_format.model_json_schema()},
+            }
+        elif response_format is not None and not isinstance(response_format, dict):
+            raise TypeError(&#34;response_format must be a chat completions format dictionary or a Pydantic model class&#34;)
+        validate_schema = None
+        if isinstance(response_format, dict) and response_format.get(&#34;type&#34;) == &#34;json_schema&#34;:
+            try:
+                from jsonschema.exceptions import SchemaError
+                from jsonschema.validators import validator_for
+                from referencing import Registry
+                from referencing.exceptions import Unresolvable
+            except ImportError:
+                raise ValueError(&#34;Ollama JSON Schema dictionaries require jsonschema &gt;= 4.18 and referencing.&#34;) from None
 
-        def aux_exponential_backoff():
-            nonlocal waiting_time
-            logger.info(
-                f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-            )
-            time.sleep(waiting_time)
-            waiting_time = waiting_time * exponential_backoff_factor
+            try:
+                schema = response_format[&#34;json_schema&#34;][&#34;schema&#34;]
+                validator_type = validator_for(schema)
+                validator_type.check_schema(schema)
+            except (KeyError, TypeError, SchemaError):
+                raise ValueError(&#34;Invalid Ollama response schema.&#34;) from None
+            validator = validator_type(schema, registry=Registry())  # never fetch external schema references
+            def validate_schema(data):
+                try:
+                    return validator.is_valid(data)
+                except Unresolvable:
+                    raise ModelRequestError(&#34;Ollama response schemas must resolve all references locally.&#34;) from None
 
-        # Prepare the API parameters
         chat_api_params = {
             &#34;model&#34;: model,
             &#34;messages&#34;: current_messages,
+            &#34;max_tokens&#34;: max_completion_tokens,
+            &#34;temperature&#34;: temperature,
+            &#34;top_p&#34;: top_p,
+            &#34;frequency_penalty&#34;: frequency_penalty,
+            &#34;presence_penalty&#34;: presence_penalty,
+            &#34;stop&#34;: stop,
+            &#34;response_format&#34;: wire_format,
             &#34;options&#34;: {
-                &#34;temperature&#34;: temperature,
-                &#34;top_p&#34;: top_p,
-                &#34;frequency_penalty&#34;: frequency_penalty,
-                &#34;presence_penalty&#34;: presence_penalty,
-                &#34;stop&#34;: stop,
-                &#34;num_ctx&#34;: num_ctx,  # special Ollama parameter for the input size
+                &#34;num_ctx&#34;: num_ctx,
             },
             &#34;stream&#34;: False,
             &#34;n&#34;: n,
@@ -384,85 +497,163 @@ class OllamaClient(LLMCacheBase):
             k: v for k, v in chat_api_params[&#34;options&#34;].items() if v is not None
         }
 
-        i = 0
-        while i &lt; max_attempts:
-            try:
-                i += 1
+        def validate(response):
+            message = self._extract_response(response)
+            structured = wire_format and wire_format.get(&#34;type&#34;) in {&#34;json_object&#34;, &#34;json_schema&#34;}
+            typed = isinstance(response_format, type) and enable_pydantic_model_return
+            if &#34;refusal&#34; in message:
+                if typed:
+                    raise ModelRequestError(&#34;Ollama returned a refusal, not the requested typed result.&#34;)
+                return message, True
+            if message.get(&#34;finish_reason&#34;) == &#34;length&#34;:
+                if typed:
+                    raise OllamaTruncationError(&#34;Ollama reached the token limit before a typed result.&#34;)
+                return message, False
+            if structured:
+                try:
+                    data = json.loads(message[&#34;content&#34;])
+                except json.JSONDecodeError as error:
+                    # Older servers can omit the finish reason even on truncated JSON.
+                    content = message[&#34;content&#34;].strip()
+                    incomplete = (content.startswith((&#34;{&#34;, &#34;[&#34;)) and
+                                  (error.pos &gt;= len(message[&#34;content&#34;].rstrip()) or error.msg.startswith(&#34;Unterminated string&#34;)))
+                    if &#34;finish_reason&#34; not in message and incomplete and not typed:
+                        return message, False
+                    raise OllamaProtocolError(&#34;malformed structured JSON&#34;) from None
+                if isinstance(response_format, type):
+                    try:
+                        parsed = response_format.model_validate_json(message[&#34;content&#34;])
+                    except ValueError:
+                        raise OllamaProtocolError(&#34;response does not match the requested model&#34;) from None
+                    if typed:
+                        return parsed, True
+                elif ((wire_format[&#34;type&#34;] == &#34;json_object&#34; and not isinstance(data, dict))
+                      or (validate_schema is not None and not validate_schema(data))):
+                    raise OllamaProtocolError(&#34;response does not match the requested JSON format&#34;)
+            return message, True
 
-                start_time = time.monotonic()
-                logger.debug(f&#34;Sending request to Ollama API. Attempt {i}&#34;)
+        return self._validated_request(
+            str((model, chat_api_params)), &#34;chat/completions&#34;, chat_api_params, validate, timeout,
+            attempts=max_attempts, delay=waiting_time, backoff=exponential_backoff_factor,
+            output_tokens=completion_reservation(max_completion_tokens, n),
+        )
 
-                # Check cache first
-                cache_key = str((model, chat_api_params))
-                if self.cache_api_calls and (cache_key in self.api_cache):
-                    response = self.api_cache[cache_key]
-                else:
-                    logger.info(
-                        f&#34;Waiting {waiting_time} seconds before next API request...&#34;
-                    )
-                    time.sleep(waiting_time)
+    def _validated_request(self, key, endpoint, payload, validate, timeout, **policy):
+        &#34;&#34;&#34;Validate both cache hits and wire replies. Only wire requests consume attempts.&#34;&#34;&#34;
+        from tinytroupe.clients import InvalidRequestError
 
-                    # Make the API call
-                    response = self._make_request(
-                        &#34;chat/completions&#34;,
-                        method=&#34;POST&#34;,
-                        json=chat_api_params,
-                        timeout=timeout,
-                    )
+        profile = config_manager.active_profile_name
+        target = f&#34;Ollama {endpoint} profile {profile!r}&#34;
+        if config_manager.local_only:
+            require_local_route(&#34;ollama&#34;, self.base_url, payload[&#34;model&#34;], endpoint, profile)
+        self._thread_local.last_cache_key = key
+        with self._cache_lock:
+            response = self._cached_payload(key)
+            if response is not None or (self.cache_api_calls and self.api_cache.get(key, ...) is None):
+                try:
+                    result, cacheable = validate(response)
+                except (OllamaProtocolError, OllamaTruncationError):
+                    cacheable = False
+                if cacheable:
+                    self._record(response, True)
+                    logger.info(&#34;Ollama cache hit operation=%s&#34;, endpoint)
+                    return result
+                del self.api_cache[key]
+                self._save_cache()
+                logger.warning(&#34;Discarded invalid Ollama cache entry for %s.&#34;, endpoint)
 
-                    # Cache the response if caching is enabled
-                    if self.cache_api_calls:
-                        self.api_cache[cache_key] = response
-                        self._save_cache()
+        def fetch():
+            response = self._make_request(endpoint, json=payload, timeout=timeout)
+            self._record(response, False)
+            result, cacheable = validate(response)
+            return response, result, cacheable
 
-                end_time = time.monotonic()
-                logger.debug(
-                    f&#34;Got response in {end_time - start_time:.2f} seconds after {i} attempts&#34;
-                )
+        try:
+            response, result, cacheable = request_with_retry(fetch, retry_errors=(OllamaProtocolError,), **policy)
+        except OllamaProtocolError as error:
+            attempts = policy.get(&#34;attempts&#34;) or config_manager.get(&#34;max_attempts&#34;)
+            raise OllamaProtocolError(f&#34;{target} failed after {attempts} attempt(s): {error}.&#34;) from None
+        except requests.HTTPError as error:
+            status = error.response.status_code
+            if status in {408, 409, 429} or status &gt;= 500:
+                raise ModelRequestError(f&#34;{target} exhausted retries (HTTP {status}).&#34;) from None
+            raise InvalidRequestError(f&#34;{target} refused the request (HTTP {status}).&#34;) from None
+        except requests.Timeout:
+            raise TimeoutError(f&#34;{target} timed out; request attempts exhausted.&#34;) from None
+        except requests.RequestException:
+            raise ConnectionError(f&#34;{target} connection failed.&#34;) from None
+        if cacheable and self.cache_api_calls:
+            with self._cache_lock:
+                self.api_cache[key] = response
+                self._save_cache()
+        usage = response.get(&#34;usage&#34;)
+        usage = usage if isinstance(usage, dict) else {}
+        if endpoint == &#34;chat/completions&#34;:
+            reason = response[&#34;choices&#34;][0].get(&#34;finish_reason&#34;)
+            def token_count(key):
+                return usage[key] if type(usage.get(key)) is int else &#34;unreported&#34;
 
-                # Extract and return the relevant part of the response
-                return utils.sanitize_dict(self._extract_response(response))
-
-            except requests.exceptions.RequestException as e:
-                logger.error(f&#34;[{i}] Request error: {e}&#34;)
-                if &#34;Invalid request&#34; in str(e):
-                    raise InvalidRequestError(str(e))
-                aux_exponential_backoff()
-
-            except Exception as e:
-                logger.error(f&#34;[{i}] Error: {e}&#34;)
-                aux_exponential_backoff()
-
-        logger.error(f&#34;Failed to get response after {max_attempts} attempts&#34;)
-        return None
+            logger.info(&#34;Ollama completion finish_reason=%s prompt_tokens=%s completion_tokens=%s&#34;,
+                        reason if reason in (&#34;length&#34;, &#34;stop&#34;, &#34;content_filter&#34;, &#34;tool_calls&#34;) else &#34;unreported&#34;,
+                        token_count(&#34;prompt_tokens&#34;), token_count(&#34;completion_tokens&#34;))
+        return result
 
     def _make_request(self, endpoint, method=&#34;POST&#34;, **kwargs):
         &#34;&#34;&#34;
         Makes a request to the Ollama API.
         &#34;&#34;&#34;
         url = f&#34;{self.base_url}/{endpoint}&#34;
-        logger.debug(f&#34;Making {method} request to {url}&#34;)
-        logger.debug(f&#34;Request parameters: {kwargs}&#34;)
-
-        response = requests.request(method, url, **kwargs)
+        if config_manager.local_only:
+            require_local_route(&#34;ollama&#34;, url, kwargs.get(&#34;json&#34;, {}).get(&#34;model&#34;, &#34;&#34;), endpoint, &#34;Ollama&#34;)
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.request(method, loopback_url(url), allow_redirects=False, **kwargs)
+        else:
+            if bounded_requests():
+                kwargs[&#34;allow_redirects&#34;] = False  # a redirected POST would bypass the attempt reservation
+            response = requests.request(method, url, **kwargs)
+        if 300 &lt;= response.status_code &lt; 400:
+            raise requests.HTTPError(response=response)
         response.raise_for_status()
+        try:
+            return response.json()
+        except ValueError:
+            raise OllamaProtocolError(&#34;response is not JSON&#34;) from None
 
-        return response.json()
+    @config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+    def get_embedding(self, text, model=None, timeout=None):
+        &#34;&#34;&#34;Use Ollama&#39;s OpenAI-compatible embeddings endpoint.&#34;&#34;&#34;
+        def validate(response):
+            try:
+                vector = response[&#34;data&#34;][0][&#34;embedding&#34;]
+                if isinstance(vector, list) and vector and all(type(v) in (int, float) for v in vector):
+                    return vector, True
+            except (TypeError, KeyError, IndexError):
+                pass
+            raise OllamaProtocolError(&#34;invalid embeddings envelope&#34;)
+
+        return self._validated_request(json.dumps([&#34;embedding&#34;, model, text]), &#34;embeddings&#34;,
+                                       {&#34;model&#34;: model, &#34;input&#34;: [text]}, validate, timeout, output_tokens=0)
 
     def _extract_response(self, response):
         &#34;&#34;&#34;
         Extracts the relevant information from the API response.
         &#34;&#34;&#34;
-        logger.debug(f&#34;Extracting from response: {response}&#34;)
         try:
-            return {
-                &#34;role&#34;: response[&#34;choices&#34;][0][&#34;message&#34;][&#34;role&#34;],
-                &#34;content&#34;: response[&#34;choices&#34;][0][&#34;message&#34;][&#34;content&#34;],
-            }
-        except (KeyError, IndexError) as e:
-            logger.error(f&#34;Error extracting response: {e}&#34;)
-            logger.error(f&#34;Response structure: {response}&#34;)
-            raise ValueError(&#34;Invalid response format from Ollama&#34;)
+            choice = response[&#34;choices&#34;][0]
+            payload = choice[&#34;message&#34;]
+            message = {&#34;role&#34;: payload[&#34;role&#34;], &#34;content&#34;: payload[&#34;content&#34;]}
+            if isinstance(payload.get(&#34;refusal&#34;), str) and payload[&#34;refusal&#34;]:
+                message[&#34;refusal&#34;] = payload[&#34;refusal&#34;]
+            if message[&#34;role&#34;] != &#34;assistant&#34; or not (
+                isinstance(message[&#34;content&#34;], str) or (message[&#34;content&#34;] is None and &#34;refusal&#34; in message)
+            ):
+                raise OllamaProtocolError(&#34;invalid assistant message&#34;)
+            if choice.get(&#34;finish_reason&#34;) is not None:
+                message[&#34;finish_reason&#34;] = choice[&#34;finish_reason&#34;]
+            return utils.sanitize_dict(message)
+        except (TypeError, KeyError, IndexError):
+            raise OllamaProtocolError(&#34;missing or malformed chat completion envelope&#34;) from None
 
     def get_models(self):
         &#34;&#34;&#34;
@@ -471,62 +662,9 @@ class OllamaClient(LLMCacheBase):
         try:
             response = self._make_request(&#34;models&#34;, method=&#34;GET&#34;)
             return response.get(&#34;models&#34;, [])
-        except Exception as e:
-            logger.error(f&#34;Error getting models: {e}&#34;)
-            return []
-
-    def _count_tokens(self, messages: list, model: str):
-        &#34;&#34;&#34;
-        Count the number of tokens in a list of messages using Ollama&#39;s API.
-
-        Args:
-            messages (list): A list of dictionaries representing the conversation history.
-            model (str): The name of the model to use for encoding the string.
-
-        Returns:
-            int or None: The number of tokens in the messages, or None if an error occurs.
-        &#34;&#34;&#34;
-        try:
-            # Combine all message content into a single string
-            combined_text = &#34;&#34;
-            for message in messages:
-                # Add role/name if present
-                if &#34;name&#34; in message:
-                    combined_text += f&#34;{message[&#39;name&#39;]}: &#34;
-                if &#34;role&#34; in message:
-                    combined_text += f&#34;{message[&#39;role&#39;]}: &#34;
-                # Add message content
-                if &#34;content&#34; in message:
-                    combined_text += f&#34;{message[&#39;content&#39;]}\n&#34;
-
-            # Prepare the request payload
-            payload = {
-                &#34;model&#34;: model,
-                &#34;input&#34;: combined_text,
-                &#34;options&#34;: {
-                    &#34;temperature&#34;: 0  # Set to 0 since we only care about token count
-                },
-            }
-
-            # Make the request to Ollama&#39;s API
-            temp_url = self.base_url.replace(
-                &#34;/v1&#34;, &#34;&#34;
-            )  # Not sure what happened in their API, complete hack
-            response = requests.post(f&#34;{temp_url}/api/embed&#34;, json=payload)
-            response.raise_for_status()
-
-            # Extract token count from response
-            data = response.json()
-            token_count = data.get(&#34;prompt_eval_count&#34;, 0)
-
-            return token_count
-
-        except requests.exceptions.RequestException as e:
-            logger.error(f&#34;Error making request to Ollama API: {e}&#34;)
-            return None
-        except Exception as e:
-            logger.error(f&#34;Error counting tokens: {e}&#34;)
-            return None</code></pre>
+        except requests.RequestException:
+            logger.error(&#34;Ollama model discovery failed.&#34;)
+            return []</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
@@ -534,6 +672,45 @@ class OllamaClient(LLMCacheBase):
 </ul>
 <h3>Methods</h3>
 <dl>
+<dt id="tinytroupe.clients.ollama_client.OllamaClient.get_cost_stats"><code class="name flex">
+<span>def <span class="ident">get_cost_stats</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_cost_stats(self):
+    with self._cache_lock:
+        return self._stats.copy()</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ollama_client.OllamaClient.get_embedding"><code class="name flex">
+<span>def <span class="ident">get_embedding</span></span>(<span>self, text, model=None, timeout=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Use Ollama's OpenAI-compatible embeddings endpoint.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+def get_embedding(self, text, model=None, timeout=None):
+    &#34;&#34;&#34;Use Ollama&#39;s OpenAI-compatible embeddings endpoint.&#34;&#34;&#34;
+    def validate(response):
+        try:
+            vector = response[&#34;data&#34;][0][&#34;embedding&#34;]
+            if isinstance(vector, list) and vector and all(type(v) in (int, float) for v in vector):
+                return vector, True
+        except (TypeError, KeyError, IndexError):
+            pass
+        raise OllamaProtocolError(&#34;invalid embeddings envelope&#34;)
+
+    return self._validated_request(json.dumps([&#34;embedding&#34;, model, text]), &#34;embeddings&#34;,
+                                   {&#34;model&#34;: model, &#34;input&#34;: [text]}, validate, timeout, output_tokens=0)</code></pre>
+</details>
+</dd>
 <dt id="tinytroupe.clients.ollama_client.OllamaClient.get_models"><code class="name flex">
 <span>def <span class="ident">get_models</span></span>(<span>self)</span>
 </code></dt>
@@ -550,9 +727,23 @@ class OllamaClient(LLMCacheBase):
     try:
         response = self._make_request(&#34;models&#34;, method=&#34;GET&#34;)
         return response.get(&#34;models&#34;, [])
-    except Exception as e:
-        logger.error(f&#34;Error getting models: {e}&#34;)
+    except requests.RequestException:
+        logger.error(&#34;Ollama model discovery failed.&#34;)
         return []</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ollama_client.OllamaClient.reset_cost_stats"><code class="name flex">
+<span>def <span class="ident">reset_cost_stats</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def reset_cost_stats(self):
+    with self._cache_lock:
+        self._stats = dict(input_tokens=0, output_tokens=0, total_tokens=0, model_calls=0, cached_calls=0)</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.clients.ollama_client.OllamaClient.send_message"><code class="name flex">
@@ -567,6 +758,7 @@ class OllamaClient(LLMCacheBase):
 <pre><code class="python">@config_manager.config_defaults(
     model=&#34;model&#34;,
     temperature=&#34;temperature&#34;,
+    max_completion_tokens=&#34;max_completion_tokens&#34;,
     top_p=&#34;top_p&#34;,
     frequency_penalty=&#34;frequency_penalty&#34;,
     presence_penalty=&#34;presence_penalty&#34;,
@@ -584,7 +776,7 @@ def send_message(
     dedent_messages=True,
     model=None,
     temperature=None,
-    max_completion_tokens=None,  # Ollama doesn&#39;t use max_completion_tokens
+    max_completion_tokens=None,
     top_p=None,
     frequency_penalty=None,
     presence_penalty=None,
@@ -603,30 +795,49 @@ def send_message(
     Sends a message to the Ollama API and returns the response.
     &#34;&#34;&#34;
 
-    from tinytroupe.clients import (  # avoid circular import
-        InvalidRequestError,
-        NonTerminalError,
-    )
+    wire_format = response_format
+    if isinstance(response_format, type) and issubclass(response_format, BaseModel):
+        wire_format = {
+            &#34;type&#34;: &#34;json_schema&#34;,
+            &#34;json_schema&#34;: {&#34;name&#34;: response_format.__name__, &#34;schema&#34;: response_format.model_json_schema()},
+        }
+    elif response_format is not None and not isinstance(response_format, dict):
+        raise TypeError(&#34;response_format must be a chat completions format dictionary or a Pydantic model class&#34;)
+    validate_schema = None
+    if isinstance(response_format, dict) and response_format.get(&#34;type&#34;) == &#34;json_schema&#34;:
+        try:
+            from jsonschema.exceptions import SchemaError
+            from jsonschema.validators import validator_for
+            from referencing import Registry
+            from referencing.exceptions import Unresolvable
+        except ImportError:
+            raise ValueError(&#34;Ollama JSON Schema dictionaries require jsonschema &gt;= 4.18 and referencing.&#34;) from None
 
-    def aux_exponential_backoff():
-        nonlocal waiting_time
-        logger.info(
-            f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-        )
-        time.sleep(waiting_time)
-        waiting_time = waiting_time * exponential_backoff_factor
+        try:
+            schema = response_format[&#34;json_schema&#34;][&#34;schema&#34;]
+            validator_type = validator_for(schema)
+            validator_type.check_schema(schema)
+        except (KeyError, TypeError, SchemaError):
+            raise ValueError(&#34;Invalid Ollama response schema.&#34;) from None
+        validator = validator_type(schema, registry=Registry())  # never fetch external schema references
+        def validate_schema(data):
+            try:
+                return validator.is_valid(data)
+            except Unresolvable:
+                raise ModelRequestError(&#34;Ollama response schemas must resolve all references locally.&#34;) from None
 
-    # Prepare the API parameters
     chat_api_params = {
         &#34;model&#34;: model,
         &#34;messages&#34;: current_messages,
+        &#34;max_tokens&#34;: max_completion_tokens,
+        &#34;temperature&#34;: temperature,
+        &#34;top_p&#34;: top_p,
+        &#34;frequency_penalty&#34;: frequency_penalty,
+        &#34;presence_penalty&#34;: presence_penalty,
+        &#34;stop&#34;: stop,
+        &#34;response_format&#34;: wire_format,
         &#34;options&#34;: {
-            &#34;temperature&#34;: temperature,
-            &#34;top_p&#34;: top_p,
-            &#34;frequency_penalty&#34;: frequency_penalty,
-            &#34;presence_penalty&#34;: presence_penalty,
-            &#34;stop&#34;: stop,
-            &#34;num_ctx&#34;: num_ctx,  # special Ollama parameter for the input size
+            &#34;num_ctx&#34;: num_ctx,
         },
         &#34;stream&#34;: False,
         &#34;n&#34;: n,
@@ -639,57 +850,46 @@ def send_message(
         k: v for k, v in chat_api_params[&#34;options&#34;].items() if v is not None
     }
 
-    i = 0
-    while i &lt; max_attempts:
-        try:
-            i += 1
+    def validate(response):
+        message = self._extract_response(response)
+        structured = wire_format and wire_format.get(&#34;type&#34;) in {&#34;json_object&#34;, &#34;json_schema&#34;}
+        typed = isinstance(response_format, type) and enable_pydantic_model_return
+        if &#34;refusal&#34; in message:
+            if typed:
+                raise ModelRequestError(&#34;Ollama returned a refusal, not the requested typed result.&#34;)
+            return message, True
+        if message.get(&#34;finish_reason&#34;) == &#34;length&#34;:
+            if typed:
+                raise OllamaTruncationError(&#34;Ollama reached the token limit before a typed result.&#34;)
+            return message, False
+        if structured:
+            try:
+                data = json.loads(message[&#34;content&#34;])
+            except json.JSONDecodeError as error:
+                # Older servers can omit the finish reason even on truncated JSON.
+                content = message[&#34;content&#34;].strip()
+                incomplete = (content.startswith((&#34;{&#34;, &#34;[&#34;)) and
+                              (error.pos &gt;= len(message[&#34;content&#34;].rstrip()) or error.msg.startswith(&#34;Unterminated string&#34;)))
+                if &#34;finish_reason&#34; not in message and incomplete and not typed:
+                    return message, False
+                raise OllamaProtocolError(&#34;malformed structured JSON&#34;) from None
+            if isinstance(response_format, type):
+                try:
+                    parsed = response_format.model_validate_json(message[&#34;content&#34;])
+                except ValueError:
+                    raise OllamaProtocolError(&#34;response does not match the requested model&#34;) from None
+                if typed:
+                    return parsed, True
+            elif ((wire_format[&#34;type&#34;] == &#34;json_object&#34; and not isinstance(data, dict))
+                  or (validate_schema is not None and not validate_schema(data))):
+                raise OllamaProtocolError(&#34;response does not match the requested JSON format&#34;)
+        return message, True
 
-            start_time = time.monotonic()
-            logger.debug(f&#34;Sending request to Ollama API. Attempt {i}&#34;)
-
-            # Check cache first
-            cache_key = str((model, chat_api_params))
-            if self.cache_api_calls and (cache_key in self.api_cache):
-                response = self.api_cache[cache_key]
-            else:
-                logger.info(
-                    f&#34;Waiting {waiting_time} seconds before next API request...&#34;
-                )
-                time.sleep(waiting_time)
-
-                # Make the API call
-                response = self._make_request(
-                    &#34;chat/completions&#34;,
-                    method=&#34;POST&#34;,
-                    json=chat_api_params,
-                    timeout=timeout,
-                )
-
-                # Cache the response if caching is enabled
-                if self.cache_api_calls:
-                    self.api_cache[cache_key] = response
-                    self._save_cache()
-
-            end_time = time.monotonic()
-            logger.debug(
-                f&#34;Got response in {end_time - start_time:.2f} seconds after {i} attempts&#34;
-            )
-
-            # Extract and return the relevant part of the response
-            return utils.sanitize_dict(self._extract_response(response))
-
-        except requests.exceptions.RequestException as e:
-            logger.error(f&#34;[{i}] Request error: {e}&#34;)
-            if &#34;Invalid request&#34; in str(e):
-                raise InvalidRequestError(str(e))
-            aux_exponential_backoff()
-
-        except Exception as e:
-            logger.error(f&#34;[{i}] Error: {e}&#34;)
-            aux_exponential_backoff()
-
-    logger.error(f&#34;Failed to get response after {max_attempts} attempts&#34;)
-    return None</code></pre>
+    return self._validated_request(
+        str((model, chat_api_params)), &#34;chat/completions&#34;, chat_api_params, validate, timeout,
+        attempts=max_attempts, delay=waiting_time, backoff=exponential_backoff_factor,
+        output_tokens=completion_reservation(max_completion_tokens, n),
+    )</code></pre>
 </details>
 </dd>
 </dl>
@@ -697,9 +897,52 @@ def send_message(
 <ul class="hlist">
 <li><code><b><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></b></code>:
 <ul class="hlist">
+<li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache" href="openai_client.html#tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache">set_api_cache</a></code></li>
 </ul>
 </li>
+</ul>
+</dd>
+<dt id="tinytroupe.clients.ollama_client.OllamaProtocolError"><code class="flex name class">
+<span>class <span class="ident">OllamaProtocolError</span></span>
+<span>(</span><span>*args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>The provider did not return the requested wire format.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class OllamaProtocolError(ModelRequestError):
+    &#34;&#34;&#34;The provider did not return the requested wire format.&#34;&#34;&#34;</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.model_profiles.ModelRequestError" href="../model_profiles.html#tinytroupe.model_profiles.ModelRequestError">ModelRequestError</a></li>
+<li>builtins.ValueError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+</dd>
+<dt id="tinytroupe.clients.ollama_client.OllamaTruncationError"><code class="flex name class">
+<span>class <span class="ident">OllamaTruncationError</span></span>
+<span>(</span><span>*args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A partial completion cannot be returned as a validated model.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class OllamaTruncationError(ModelRequestError):
+    &#34;&#34;&#34;A partial completion cannot be returned as a validated model.&#34;&#34;&#34;</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.model_profiles.ModelRequestError" href="../model_profiles.html#tinytroupe.model_profiles.ModelRequestError">ModelRequestError</a></li>
+<li>builtins.ValueError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
 </ul>
 </dd>
 </dl>
@@ -721,9 +964,18 @@ def send_message(
 <li>
 <h4><code><a title="tinytroupe.clients.ollama_client.OllamaClient" href="#tinytroupe.clients.ollama_client.OllamaClient">OllamaClient</a></code></h4>
 <ul class="">
+<li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.get_cost_stats" href="#tinytroupe.clients.ollama_client.OllamaClient.get_cost_stats">get_cost_stats</a></code></li>
+<li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.get_embedding" href="#tinytroupe.clients.ollama_client.OllamaClient.get_embedding">get_embedding</a></code></li>
 <li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.get_models" href="#tinytroupe.clients.ollama_client.OllamaClient.get_models">get_models</a></code></li>
+<li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.reset_cost_stats" href="#tinytroupe.clients.ollama_client.OllamaClient.reset_cost_stats">reset_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.ollama_client.OllamaClient.send_message" href="#tinytroupe.clients.ollama_client.OllamaClient.send_message">send_message</a></code></li>
 </ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.clients.ollama_client.OllamaProtocolError" href="#tinytroupe.clients.ollama_client.OllamaProtocolError">OllamaProtocolError</a></code></h4>
+</li>
+<li>
+<h4><code><a title="tinytroupe.clients.ollama_client.OllamaTruncationError" href="#tinytroupe.clients.ollama_client.OllamaTruncationError">OllamaTruncationError</a></code></h4>
 </li>
 </ul>
 </li>

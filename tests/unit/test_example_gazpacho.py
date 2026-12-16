@@ -1,22 +1,47 @@
 """The corrected gazpacho example must retain and report genuine nonresponses."""
 
 import json
-from pathlib import Path
+import runpy
 
 import pandas as pd
 import pytest
 
+from notebook_sources import NOTEBOOKS
 
 pytestmark = pytest.mark.core
+GAZPACHO = NOTEBOOKS / "Bottled Gazpacho Market Research.ipynb"
+
+
+@pytest.mark.parametrize("text,score,supported", [
+    ("I rate it 2 out of 5.", "2", True),
+    ("I rate it 2 out of 5.", "5", False),
+    ("I would try one bottle but cannot rate it.", "1", False),
+    ("I rate it 2. Actually, my rating is 4.", "2", False),
+    ("For bottled gazpacho, I’d say **3 out of 5**—maybe.", "3", True),
+    ("4 — a convenient lunch.", "4", True),
+    ("Interests:\n1. Cooking\n2. Travel\n\n3. Maybe.", "3", True),
+    ("1. Cooking\n2. Travel", "1", False),
+])
+def test_studio_rating_requires_a_public_declaration(text, score, supported):
+    """Synthetic examples distinguish a declared rating from another number in a reply."""
+    program = runpy.run_path(str(NOTEBOOKS.parent / "studio/bottled_gazpacho/simulation.py"))
+    replies = [{"id": "t1", "speaker": "A", "kind": "action", "type": "TALK", "text": text}]
+    ballot = program["public_rating"](replies, "A", text, score)
+    assert ballot == ({"score": score, "turn": "t1", "quote": text} if supported else None)
+
+
+def test_studio_quote_cannot_omit_a_conflicting_public_rating():
+    """A matching quotation alone does not resolve a later contradictory answer."""
+    program = runpy.run_path(str(NOTEBOOKS.parent / "studio/bottled_gazpacho/simulation.py"))
+    replies = [{"id": "t1", "speaker": "A", "kind": "action", "type": "TALK", "text": "Rating: 2."},
+               {"id": "t2", "speaker": "A", "kind": "action", "type": "TALK", "text": "My rating is 4."}]
+    assert program["public_rating"](replies, "A", "Rating: 2.", "2") is None
 
 
 @pytest.fixture
 def score_cell():
     """Load the actual notebook's score statistics, not a copied implementation."""
-    path = Path(__file__).resolve().parents[2] / "examples" / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
-    )
-    notebook = json.loads(path.read_text(encoding="utf-8"))
+    notebook = json.loads(GAZPACHO.read_bytes())
     return next(
         "".join(cell["source"]) for cell in notebook["cells"]
         if "average_score =" in "".join(cell["source"])
@@ -59,10 +84,7 @@ def test_validation_cell_preserves_nonresponses(responses, expected):
     """Import preserves missing observations and the declared scale, not an inferred scale."""
     from tinytroupe.validation import SimulationExperimentEmpiricalValidator
 
-    path = Path(__file__).resolve().parents[2] / "examples" / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
-    )
-    notebook = json.loads(path.read_text(encoding="utf-8"))
+    notebook = json.loads(GAZPACHO.read_bytes())
     cell = next(
         "".join(cell["source"]) for cell in notebook["cells"]
         if 'dataset_name="Bottled Gazpacho Simulation Results"' in "".join(cell["source"])
@@ -93,15 +115,12 @@ def test_control_validation_cell_declares_ordinal_scale(monkeypatch):
     """The actual human-control import declares the same ordered scale as the simulation."""
     from tinytroupe.validation import SimulationExperimentEmpiricalValidator
 
-    examples = Path(__file__).resolve().parents[2] / "examples"
-    notebook = json.loads((examples / (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
-    )).read_text(encoding="utf-8"))
+    notebook = json.loads(GAZPACHO.read_bytes())
     cell = next(
         "".join(cell["source"]) for cell in notebook["cells"]
         if 'dataset_name="Test Gazpacho Survey"' in "".join(cell["source"])
     )
-    monkeypatch.chdir(examples)
+    monkeypatch.chdir(NOTEBOOKS)
     namespace = {"SimulationExperimentEmpiricalValidator": SimulationExperimentEmpiricalValidator}
     exec(cell, namespace)
     dataset = namespace["control_data"]

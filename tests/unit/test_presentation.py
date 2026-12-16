@@ -10,7 +10,6 @@ import pytest
 from rich.text import Text
 
 from testing_utils import setup
-from tinytroupe import config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.environment import TinyWorld
 from tinytroupe.presentation import (
@@ -34,8 +33,8 @@ def translation_client(monkeypatch):
         calls.append(copy.deepcopy(messages))
         return module.TranslationResponse(status="translated", source_language="French", text="Hello [bold]friend[/bold]")
 
-    transport = SimpleNamespace(send_message=send)
-    monkeypatch.setattr(module, "client", lambda: transport)
+    transport = SimpleNamespace(send_message=send, profile_key="test-translation")
+    monkeypatch.setattr(module, "client", lambda **route: transport)
     return calls, transport
 
 
@@ -76,8 +75,8 @@ def test_invalid_truncation_limit(invalid):
         PresentationTruncator(invalid)
 
 
-def test_translation_scope_cache_and_original_toggle(translation_client, monkeypatch):
-    calls, _ = translation_client
+def test_translation_scope_cache_and_original_toggle(translation_client):
+    calls, transport = translation_client
     translator = PresentationTranslator()
     for output in (record("", "TALK"), record("  ", "THINK"), record("payload", "WRITE_DOCUMENT")):
         assert translator.process(output) is output
@@ -92,7 +91,7 @@ def test_translation_scope_cache_and_original_toggle(translation_client, monkeyp
     translator.target_language = "Portuguese"
     assert translator.process(original).display_text().startswith("\N{GLOBE WITH MERIDIANS} Translated from French to Portuguese:")
     assert len(calls) == 2
-    monkeypatch.setitem(config_manager._config, "reasoning_effort", "low")
+    transport.profile_key = "revised-translation-profile"
     translator.process(original)
     assert len(calls) == 3
     translator._CACHE_LIMIT = 2
@@ -249,7 +248,7 @@ def test_validator_receives_original_actions(translation_client, monkeypatch):
             return validation.ValidationResponse(questions=["Describe your day."])
         return validation.ValidationResponse(is_complete=True, score=0.5, justification="Test assessment.")
 
-    monkeypatch.setattr(validation, "client", lambda: SimpleNamespace(send_message=evaluate))
+    monkeypatch.setattr(validation, "client", lambda **route: SimpleNamespace(send_message=evaluate))
     assert validation.TinyPersonValidator.validate_person(person)[0] == 0.5
     assert requests[-1][-1]["content"] == "Bonjour"
     assert translation_client[0]

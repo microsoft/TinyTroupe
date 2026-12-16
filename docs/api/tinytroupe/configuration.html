@@ -1,0 +1,1455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.configuration API documentation</title>
+<meta name="description" content="TinyTroupe&#39;s configuration manager …" />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.configuration</code></h1>
+</header>
+<section id="section-intro">
+<p>TinyTroupe's configuration manager.</p>
+<p><code>config_manager</code> reads the configuration files on first use, not on import.
+This keeps <code>import <a title="tinytroupe" href="index.html">tinytroupe</a></code> free of side effects, so that lightweight
+consumers such as the offline studio can import <code><a title="tinytroupe.events" href="events.html">tinytroupe.events</a></code> and
+<code><a title="tinytroupe.model_profiles" href="model_profiles.html">tinytroupe.model_profiles</a></code> without the engine's dependencies.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;
+TinyTroupe&#39;s configuration manager.
+
+``config_manager`` reads the configuration files on first use, not on import.
+This keeps ``import tinytroupe`` free of side effects, so that lightweight
+consumers such as the offline studio can import ``tinytroupe.events`` and
+``tinytroupe.model_profiles`` without the engine&#39;s dependencies.
+&#34;&#34;&#34;
+
+import configparser
+import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
+from types import MappingProxyType
+
+from tinytroupe.model_profiles import ModelProfile, ModelProfiles, effective_endpoint, require_local_route
+
+
+class ConfigManager:
+    &#34;&#34;&#34;
+    Manages configuration values with the ability to override defaults.
+    Provides dynamic access to the latest config values.
+    &#34;&#34;&#34;
+
+    # this is used in more than one place below, so we define it here
+    # to avoid errors in later changes
+    LOGLEVEL_KEY = &#34;loglevel&#34;
+    LOGLEVEL_CONSOLE_KEY = &#34;loglevel_console&#34;
+    LOGLEVEL_FILE_KEY = &#34;loglevel_file&#34;
+    LOG_INCLUDE_THREAD_ID_KEY = &#34;log_include_thread_id&#34;
+
+    def __init__(self):
+        self._require_local = False
+        self._active_profile = ContextVar(&#34;tinytroupe_model_profile&#34;, default=None)
+        self._text_only_profile = ContextVar(&#34;tinytroupe_approved_text_profile&#34;, default=None)
+
+    def load(self):
+        &#34;&#34;&#34;Read and validate the configuration files now, instead of on first use.&#34;&#34;&#34;
+        self._initialize_from_config()
+
+    def __getattr__(self, name):
+        # Only called for attributes not yet set: the configuration files are read on first
+        # use, so importing tinytroupe (for example, for its event vocabulary) reads nothing.
+        if name in (&#34;profiles&#34;, &#34;_config&#34;, &#34;_raw_config&#34;):
+            self._initialize_from_config()
+            return self.__dict__[name]
+        raise AttributeError(name)
+
+    @staticmethod
+    def _parse_concurrency_limit(value, default):
+        &#34;&#34;&#34;Parse the max concurrent model call limit allowing disable tokens.&#34;&#34;&#34;
+        if value is None:
+            return default
+
+        if isinstance(value, (int, float)):
+            candidate = int(value)
+        elif isinstance(value, str):
+            candidate_str = value.strip()
+            if candidate_str == &#34;&#34;:
+                return default
+            upper = candidate_str.upper()
+            if upper in {&#34;NONE&#34;, &#34;OFF&#34;, &#34;DISABLE&#34;, &#34;DISABLED&#34;}:
+                return None
+            try:
+                candidate = int(candidate_str)
+            except ValueError:
+                logging.warning(
+                    &#34;Invalid MAX_CONCURRENT_MODEL_CALLS value. Using default %s instead.&#34;,
+                    default,
+                )
+                return default
+        else:
+            return default
+
+        if candidate &lt;= 0:
+            return None
+
+        return candidate
+
+    def _initialize_from_config(self):
+        &#34;&#34;&#34;Load the model profiles and simulation settings from the configuration files.&#34;&#34;&#34;
+        from tinytroupe import utils  # loading the configuration starts the engine runtime
+
+        config = utils.read_config_file()
+        profiles = ModelProfiles(config)
+        values = dict(profiles.resolve(&#34;text&#34;).settings)
+        routes = profiles.assignments[&#34;Models&#34;]
+        for role in (&#34;vision&#34;, &#34;embedding&#34;):
+            values[f&#34;{role}_model&#34;] = profiles.resolve(role).model if routes.get(role) else None
+        values[&#34;max_concurrent_model_calls&#34;] = self._parse_concurrency_limit(
+            config.get(&#34;Models.Requests&#34;, &#34;MAX_CONCURRENT_MODEL_CALLS&#34;, fallback=None), default=4
+        )
+        values[&#34;max_content_display_length&#34;] = config[&#34;Simulation&#34;].getint(
+            &#34;MAX_CONTENT_DISPLAY_LENGTH&#34;, 1024
+        )
+
+        values[&#34;parallel_agent_actions&#34;] = config[&#34;Simulation&#34;].getboolean(
+            &#34;PARALLEL_AGENT_ACTIONS&#34;, True
+        )
+        values[&#34;parallel_agent_generation&#34;] = config[&#34;Simulation&#34;].getboolean(
+            &#34;PARALLEL_AGENT_GENERATION&#34;, True
+        )
+
+        values[&#34;enable_memory_consolidation&#34;] = config[&#34;Cognition&#34;].getboolean(
+            &#34;ENABLE_MEMORY_CONSOLIDATION&#34;, True
+        )
+        values[&#34;enable_continuous_contextual_semantic_memory_retrieval&#34;] = config[
+            &#34;Cognition&#34;
+        ].getboolean(&#34;ENABLE_CONTINUOUS_CONTEXTUAL_SEMANTIC_MEMORY_RETRIEVAL&#34;, True)
+        values[&#34;min_episode_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;MIN_EPISODE_LENGTH&#34;, 30
+        )
+        values[&#34;max_episode_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;MAX_EPISODE_LENGTH&#34;, 100
+        )
+        values[&#34;episodic_memory_fixed_prefix_length&#34;] = config[
+            &#34;Cognition&#34;
+        ].getint(&#34;EPISODIC_MEMORY_FIXED_PREFIX_LENGTH&#34;, 20)
+        values[&#34;episodic_memory_lookback_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;EPISODIC_MEMORY_LOOKBACK_LENGTH&#34;, 20
+        )
+
+        values[&#34;action_generator_max_attempts&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getint(&#34;MAX_ATTEMPTS&#34;, 2)
+        values[&#34;action_generator_enable_quality_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECKS&#34;, False)
+        values[&#34;action_generator_enable_grounding_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_GROUNDING_CHECKS&#34;, True)
+        values[&#34;action_generator_enable_action_sampling&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_ACTION_SAMPLING&#34;, True)
+        values[&#34;action_generator_enable_distribution_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DISTRIBUTION_CHECKS&#34;, True)
+        sampling_seed = config[&#34;ActionGenerator&#34;].get(&#34;SAMPLING_SEED&#34;, &#34;&#34;).strip()
+        values[&#34;action_generator_sampling_seed&#34;] = int(sampling_seed) if sampling_seed else None
+        values[&#34;action_generator_enable_regeneration&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_REGENERATION&#34;, False)
+        values[&#34;action_generator_enable_direct_correction&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DIRECT_CORRECTION&#34;, False)
+
+        values[&#34;action_generator_enable_quality_check_for_persona_adherence&#34;] = (
+            config[&#34;ActionGenerator&#34;].getboolean(
+                &#34;ENABLE_QUALITY_CHECK_FOR_PERSONA_ADHERENCE&#34;, False
+            )
+        )
+        values[&#34;action_generator_enable_quality_check_for_selfconsistency&#34;] = (
+            config[&#34;ActionGenerator&#34;].getboolean(
+                &#34;ENABLE_QUALITY_CHECK_FOR_SELFCONSISTENCY&#34;, False
+            )
+        )
+        values[&#34;action_generator_enable_quality_check_for_fluency&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_FLUENCY&#34;, False)
+        values[&#34;action_generator_enable_quality_check_for_suitability&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_SUITABILITY&#34;, False)
+        values[&#34;action_generator_enable_quality_check_for_similarity&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_SIMILARITY&#34;, False)
+
+        values[&#34;action_generator_continue_on_failure&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;CONTINUE_ON_FAILURE&#34;, True)
+        values[&#34;action_generator_quality_threshold&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getint(&#34;QUALITY_THRESHOLD&#34;, 2)
+
+        values[&#34;web_grounding_enforce_security&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ENFORCE_SECURITY&#34;, fallback=True
+        )
+        values[&#34;web_grounding_allowed_hosts&#34;] = config.get(
+            &#34;WebGrounding&#34;, &#34;ALLOWED_HOSTS&#34;, fallback=&#34;&#34;
+        )
+        values[&#34;web_grounding_allow_localhost&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_LOCALHOST&#34;, fallback=False
+        )
+        values[&#34;web_grounding_allow_private_networks&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_PRIVATE_NETWORKS&#34;, fallback=False
+        )
+
+        # LOGLEVELS
+        default_loglevel = config[&#34;Logging&#34;].get(&#34;LOGLEVEL&#34;, &#34;INFO&#34;).upper()
+        loglevel_console = (
+            config[&#34;Logging&#34;].get(&#34;LOGLEVEL_CONSOLE&#34;, default_loglevel).upper()
+        )
+        loglevel_file = config[&#34;Logging&#34;].get(&#34;LOGLEVEL_FILE&#34;, default_loglevel).upper()
+
+        values[ConfigManager.LOGLEVEL_KEY] = default_loglevel
+        values[ConfigManager.LOGLEVEL_CONSOLE_KEY] = loglevel_console
+        values[ConfigManager.LOGLEVEL_FILE_KEY] = loglevel_file
+        values[ConfigManager.LOG_INCLUDE_THREAD_ID_KEY] = config[&#34;Logging&#34;].getboolean(
+            &#34;LOG_INCLUDE_THREAD_ID&#34;, fallback=False
+        )
+
+        self.profiles, self._config, self._raw_config = profiles, values, config
+
+    def resolve_model(self, operation=&#34;text&#34;, component=None, overrides=None):
+        &#34;&#34;&#34;Resolve an operation without changing the provider used by other components.&#34;&#34;&#34;
+        pinned = self._text_only_profile.get()
+        if pinned is not None:
+            if operation.lower() != &#34;text&#34;:
+                raise ValueError(&#34;Only text generation was approved for this operation.&#34;)
+            self.check_model_route(pinned, operation)
+            return pinned
+        profile = self.profiles.resolve(operation, component, overrides)
+        routes = self.profiles.assignments[&#34;Models&#34;]
+        settings = dict(profile.settings)
+        if profile.name == routes[&#34;text&#34;]:
+            # Existing notebook runtime updates target the default text profile only.
+            settings.update((key, self._config[key]) for key in settings)
+        op = operation.lower()
+        if op in {&#34;vision&#34;, &#34;embedding&#34;} and profile.name == routes.get(op, routes[&#34;text&#34;]):
+            override = self._config.get(f&#34;{op}_model&#34;)
+            if override is not None:
+                settings[&#34;model&#34;] = override
+        resolved = ModelProfile(profile.name, MappingProxyType(settings))
+        self.check_model_route(resolved, operation)
+        return resolved
+
+    @property
+    def local_only(self):
+        &#34;&#34;&#34;A study can tighten, but not weaken, the configured model routing policy.&#34;&#34;&#34;
+        return self._require_local or self.profiles.local_only
+
+    def check_model_route(self, profile, operation):
+        if self.local_only:
+            require_local_route(profile.api_type, effective_endpoint(profile), profile.model, operation, profile.name)
+
+    @property
+    def active_profile_name(self):
+        &#34;&#34;&#34;Public label for diagnostics, without connection settings or prompt data.&#34;&#34;&#34;
+        profile = self._active_profile.get()
+        return profile.name if profile else &#34;unbound&#34;
+
+    @contextmanager
+    def approved_text_only(self, profile):
+        &#34;&#34;&#34;Pin nested calls during a consent-bound, single-threaded participant interview.&#34;&#34;&#34;
+        token = self._text_only_profile.set(profile)
+        try:
+            with self.use_profile(profile):
+                yield
+        finally:
+            self._text_only_profile.reset(token)
+
+    @contextmanager
+    def use_profile(self, profile):
+        &#34;&#34;&#34;Bind provider decorators to this request only (thread/task-local).&#34;&#34;&#34;
+        token = self._active_profile.set(profile)
+        try:
+            yield
+        finally:
+            self._active_profile.reset(token)
+
+    def update(self, key, value):
+        &#34;&#34;&#34;
+        Update a configuration value.
+
+        Args:
+            key (str): The configuration key to update
+            value: The new value to set
+
+        Returns:
+            None
+        &#34;&#34;&#34;
+        # make sure the key is always lowercase
+        if isinstance(key, str):
+            key = key.lower()
+
+        if key in (
+            &#34;web_grounding_enforce_security&#34;,
+            &#34;web_grounding_allow_localhost&#34;,
+            &#34;web_grounding_allow_private_networks&#34;,
+        ):
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                    raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+                value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+            if not isinstance(value, bool):
+                raise ValueError(f&#34;{key} must be a boolean&#34;)
+        elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+            raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
+
+        if key in self._config:
+            from tinytroupe.utils import config as logging_config
+
+            self._config[key] = value
+            logging.info(f&#34;Updated config: {key} = {value}&#34;)
+
+            if key in (
+                ConfigManager.LOGLEVEL_KEY,
+                ConfigManager.LOGLEVEL_CONSOLE_KEY,
+                ConfigManager.LOGLEVEL_FILE_KEY,
+            ):
+                normalized_value = (
+                    value.upper()
+                    if isinstance(value, str)
+                    else logging.getLevelName(value)
+                )
+                self._config[key] = normalized_value
+
+            # Special handling for loglevel - also update the logger immediately
+            if key == ConfigManager.LOGLEVEL_KEY:
+                logging_config.set_loglevel(value)
+                # synchronize specific targets when the general level changes
+                normalized = (
+                    value.upper()
+                    if isinstance(value, str)
+                    else logging.getLevelName(value)
+                )
+                self._config[ConfigManager.LOGLEVEL_CONSOLE_KEY] = normalized
+                self._config[ConfigManager.LOGLEVEL_FILE_KEY] = normalized
+            elif key == ConfigManager.LOGLEVEL_CONSOLE_KEY:
+                logging_config.set_console_loglevel(value)
+            elif key == ConfigManager.LOGLEVEL_FILE_KEY:
+                logging_config.set_file_loglevel(value)
+            elif key == ConfigManager.LOG_INCLUDE_THREAD_ID_KEY:
+                bool_value = (
+                    value.strip().lower() in {&#34;1&#34;, &#34;true&#34;, &#34;yes&#34;, &#34;on&#34;}
+                    if isinstance(value, str)
+                    else bool(value)
+                )
+                self._config[key] = bool_value
+                logging_config.set_include_thread_info(bool_value)
+            elif key == &#34;max_concurrent_model_calls&#34;:
+                parsed_value = self._parse_concurrency_limit(value, default=None)
+                self._config[key] = parsed_value
+        else:
+            logging.warning(f&#34;Attempted to update unknown config key: {key}&#34;)
+
+    def update_multiple(self, config_dict):
+        &#34;&#34;&#34;
+        Update multiple configuration values at once.
+
+        Args:
+            config_dict (dict): Dictionary of key-value pairs to update
+
+        Returns:
+            None
+        &#34;&#34;&#34;
+        for key, value in config_dict.items():
+            self.update(key, value)
+
+    def get(self, key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value.
+
+        Args:
+            key (str): The configuration key to retrieve
+            default: The default value to return if key is not found
+
+        Returns:
+            The configuration value
+        &#34;&#34;&#34;
+        # make sure the key is always lowercase
+        if isinstance(key, str):
+            key = key.lower()
+
+        profile = self._active_profile.get()
+        if profile is not None:
+            if key in {&#34;embedding_model&#34;, &#34;vision_model&#34;}:
+                return profile.model
+            if key in profile.settings:
+                return profile.settings[key]
+        return self._config.get(key, default)
+
+    def get_with_fallback(self, key, fallback_key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value, falling back to another key if the primary key is absent or None.
+
+        Args:
+            key (str): The primary configuration key to try first.
+            fallback_key (str): The fallback configuration key if the primary is not set.
+            default: The default value if neither key is found.
+
+        Returns:
+            The configuration value.
+        &#34;&#34;&#34;
+        value = self.get(key)
+        if value is not None:
+            return value
+        return self.get(fallback_key, default)
+
+    def reset(self):
+        &#34;&#34;&#34;Reset all configuration values to their original values from the config file.&#34;&#34;&#34;
+        self._initialize_from_config()
+        logging.info(&#34;All configuration values have been reset to defaults&#34;)
+
+    def __getitem__(self, key):
+        &#34;&#34;&#34;Allow dictionary-like access to configuration values.&#34;&#34;&#34;
+        return self.get(key)
+
+    def config_defaults(self, **config_mappings):
+        &#34;&#34;&#34;
+        Returns a decorator that replaces None default values with current config values.
+
+        Args:
+            **config_mappings: Mapping of parameter names to config keys
+
+        Example:
+            @config_manager.config_defaults(model=&#34;model&#34;, temp=&#34;temperature&#34;)
+            def generate(prompt, model=None, temp=None):
+                # model will be the current config value for &#34;model&#34; if None is passed
+                # ...
+        &#34;&#34;&#34;
+        import functools
+        import inspect
+
+        def decorator(func):
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                # Get the function&#39;s signature
+                sig = inspect.signature(func)
+                bound_args = sig.bind_partial(*args, **kwargs)
+                bound_args.apply_defaults()
+
+                # For each parameter that maps to a config key
+                for param_name, config_key in config_mappings.items():
+                    # If the parameter is None, replace with config value
+                    if (
+                        param_name in bound_args.arguments
+                        and bound_args.arguments[param_name] is None
+                    ):
+                        kwargs[param_name] = self.get(config_key)
+
+                return func(*args, **kwargs)
+
+            return wrapper
+
+        return decorator
+
+
+config_manager = ConfigManager()
+
+
+# Helper function for method signatures
+def get_config(key, override_value=None):
+    &#34;&#34;&#34;
+    Get a configuration value, with optional override.
+    Used in method signatures to get current config values.
+
+    Args:
+        key (str): The configuration key
+        override_value: If provided, this value is used instead of the config value
+
+    Returns:
+        The configuration value or the override value
+    &#34;&#34;&#34;
+    if override_value is not None:
+        return override_value
+    return config_manager.get(key)</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.configuration.get_config"><code class="name flex">
+<span>def <span class="ident">get_config</span></span>(<span>key, override_value=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Get a configuration value, with optional override.
+Used in method signatures to get current config values.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The configuration key</dd>
+<dt><strong><code>override_value</code></strong></dt>
+<dd>If provided, this value is used instead of the config value</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>The configuration value or the override value</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_config(key, override_value=None):
+    &#34;&#34;&#34;
+    Get a configuration value, with optional override.
+    Used in method signatures to get current config values.
+
+    Args:
+        key (str): The configuration key
+        override_value: If provided, this value is used instead of the config value
+
+    Returns:
+        The configuration value or the override value
+    &#34;&#34;&#34;
+    if override_value is not None:
+        return override_value
+    return config_manager.get(key)</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.configuration.ConfigManager"><code class="flex name class">
+<span>class <span class="ident">ConfigManager</span></span>
+</code></dt>
+<dd>
+<div class="desc"><p>Manages configuration values with the ability to override defaults.
+Provides dynamic access to the latest config values.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ConfigManager:
+    &#34;&#34;&#34;
+    Manages configuration values with the ability to override defaults.
+    Provides dynamic access to the latest config values.
+    &#34;&#34;&#34;
+
+    # this is used in more than one place below, so we define it here
+    # to avoid errors in later changes
+    LOGLEVEL_KEY = &#34;loglevel&#34;
+    LOGLEVEL_CONSOLE_KEY = &#34;loglevel_console&#34;
+    LOGLEVEL_FILE_KEY = &#34;loglevel_file&#34;
+    LOG_INCLUDE_THREAD_ID_KEY = &#34;log_include_thread_id&#34;
+
+    def __init__(self):
+        self._require_local = False
+        self._active_profile = ContextVar(&#34;tinytroupe_model_profile&#34;, default=None)
+        self._text_only_profile = ContextVar(&#34;tinytroupe_approved_text_profile&#34;, default=None)
+
+    def load(self):
+        &#34;&#34;&#34;Read and validate the configuration files now, instead of on first use.&#34;&#34;&#34;
+        self._initialize_from_config()
+
+    def __getattr__(self, name):
+        # Only called for attributes not yet set: the configuration files are read on first
+        # use, so importing tinytroupe (for example, for its event vocabulary) reads nothing.
+        if name in (&#34;profiles&#34;, &#34;_config&#34;, &#34;_raw_config&#34;):
+            self._initialize_from_config()
+            return self.__dict__[name]
+        raise AttributeError(name)
+
+    @staticmethod
+    def _parse_concurrency_limit(value, default):
+        &#34;&#34;&#34;Parse the max concurrent model call limit allowing disable tokens.&#34;&#34;&#34;
+        if value is None:
+            return default
+
+        if isinstance(value, (int, float)):
+            candidate = int(value)
+        elif isinstance(value, str):
+            candidate_str = value.strip()
+            if candidate_str == &#34;&#34;:
+                return default
+            upper = candidate_str.upper()
+            if upper in {&#34;NONE&#34;, &#34;OFF&#34;, &#34;DISABLE&#34;, &#34;DISABLED&#34;}:
+                return None
+            try:
+                candidate = int(candidate_str)
+            except ValueError:
+                logging.warning(
+                    &#34;Invalid MAX_CONCURRENT_MODEL_CALLS value. Using default %s instead.&#34;,
+                    default,
+                )
+                return default
+        else:
+            return default
+
+        if candidate &lt;= 0:
+            return None
+
+        return candidate
+
+    def _initialize_from_config(self):
+        &#34;&#34;&#34;Load the model profiles and simulation settings from the configuration files.&#34;&#34;&#34;
+        from tinytroupe import utils  # loading the configuration starts the engine runtime
+
+        config = utils.read_config_file()
+        profiles = ModelProfiles(config)
+        values = dict(profiles.resolve(&#34;text&#34;).settings)
+        routes = profiles.assignments[&#34;Models&#34;]
+        for role in (&#34;vision&#34;, &#34;embedding&#34;):
+            values[f&#34;{role}_model&#34;] = profiles.resolve(role).model if routes.get(role) else None
+        values[&#34;max_concurrent_model_calls&#34;] = self._parse_concurrency_limit(
+            config.get(&#34;Models.Requests&#34;, &#34;MAX_CONCURRENT_MODEL_CALLS&#34;, fallback=None), default=4
+        )
+        values[&#34;max_content_display_length&#34;] = config[&#34;Simulation&#34;].getint(
+            &#34;MAX_CONTENT_DISPLAY_LENGTH&#34;, 1024
+        )
+
+        values[&#34;parallel_agent_actions&#34;] = config[&#34;Simulation&#34;].getboolean(
+            &#34;PARALLEL_AGENT_ACTIONS&#34;, True
+        )
+        values[&#34;parallel_agent_generation&#34;] = config[&#34;Simulation&#34;].getboolean(
+            &#34;PARALLEL_AGENT_GENERATION&#34;, True
+        )
+
+        values[&#34;enable_memory_consolidation&#34;] = config[&#34;Cognition&#34;].getboolean(
+            &#34;ENABLE_MEMORY_CONSOLIDATION&#34;, True
+        )
+        values[&#34;enable_continuous_contextual_semantic_memory_retrieval&#34;] = config[
+            &#34;Cognition&#34;
+        ].getboolean(&#34;ENABLE_CONTINUOUS_CONTEXTUAL_SEMANTIC_MEMORY_RETRIEVAL&#34;, True)
+        values[&#34;min_episode_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;MIN_EPISODE_LENGTH&#34;, 30
+        )
+        values[&#34;max_episode_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;MAX_EPISODE_LENGTH&#34;, 100
+        )
+        values[&#34;episodic_memory_fixed_prefix_length&#34;] = config[
+            &#34;Cognition&#34;
+        ].getint(&#34;EPISODIC_MEMORY_FIXED_PREFIX_LENGTH&#34;, 20)
+        values[&#34;episodic_memory_lookback_length&#34;] = config[&#34;Cognition&#34;].getint(
+            &#34;EPISODIC_MEMORY_LOOKBACK_LENGTH&#34;, 20
+        )
+
+        values[&#34;action_generator_max_attempts&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getint(&#34;MAX_ATTEMPTS&#34;, 2)
+        values[&#34;action_generator_enable_quality_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECKS&#34;, False)
+        values[&#34;action_generator_enable_grounding_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_GROUNDING_CHECKS&#34;, True)
+        values[&#34;action_generator_enable_action_sampling&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_ACTION_SAMPLING&#34;, True)
+        values[&#34;action_generator_enable_distribution_checks&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DISTRIBUTION_CHECKS&#34;, True)
+        sampling_seed = config[&#34;ActionGenerator&#34;].get(&#34;SAMPLING_SEED&#34;, &#34;&#34;).strip()
+        values[&#34;action_generator_sampling_seed&#34;] = int(sampling_seed) if sampling_seed else None
+        values[&#34;action_generator_enable_regeneration&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_REGENERATION&#34;, False)
+        values[&#34;action_generator_enable_direct_correction&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_DIRECT_CORRECTION&#34;, False)
+
+        values[&#34;action_generator_enable_quality_check_for_persona_adherence&#34;] = (
+            config[&#34;ActionGenerator&#34;].getboolean(
+                &#34;ENABLE_QUALITY_CHECK_FOR_PERSONA_ADHERENCE&#34;, False
+            )
+        )
+        values[&#34;action_generator_enable_quality_check_for_selfconsistency&#34;] = (
+            config[&#34;ActionGenerator&#34;].getboolean(
+                &#34;ENABLE_QUALITY_CHECK_FOR_SELFCONSISTENCY&#34;, False
+            )
+        )
+        values[&#34;action_generator_enable_quality_check_for_fluency&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_FLUENCY&#34;, False)
+        values[&#34;action_generator_enable_quality_check_for_suitability&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_SUITABILITY&#34;, False)
+        values[&#34;action_generator_enable_quality_check_for_similarity&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;ENABLE_QUALITY_CHECK_FOR_SIMILARITY&#34;, False)
+
+        values[&#34;action_generator_continue_on_failure&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getboolean(&#34;CONTINUE_ON_FAILURE&#34;, True)
+        values[&#34;action_generator_quality_threshold&#34;] = config[
+            &#34;ActionGenerator&#34;
+        ].getint(&#34;QUALITY_THRESHOLD&#34;, 2)
+
+        values[&#34;web_grounding_enforce_security&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ENFORCE_SECURITY&#34;, fallback=True
+        )
+        values[&#34;web_grounding_allowed_hosts&#34;] = config.get(
+            &#34;WebGrounding&#34;, &#34;ALLOWED_HOSTS&#34;, fallback=&#34;&#34;
+        )
+        values[&#34;web_grounding_allow_localhost&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_LOCALHOST&#34;, fallback=False
+        )
+        values[&#34;web_grounding_allow_private_networks&#34;] = config.getboolean(
+            &#34;WebGrounding&#34;, &#34;ALLOW_PRIVATE_NETWORKS&#34;, fallback=False
+        )
+
+        # LOGLEVELS
+        default_loglevel = config[&#34;Logging&#34;].get(&#34;LOGLEVEL&#34;, &#34;INFO&#34;).upper()
+        loglevel_console = (
+            config[&#34;Logging&#34;].get(&#34;LOGLEVEL_CONSOLE&#34;, default_loglevel).upper()
+        )
+        loglevel_file = config[&#34;Logging&#34;].get(&#34;LOGLEVEL_FILE&#34;, default_loglevel).upper()
+
+        values[ConfigManager.LOGLEVEL_KEY] = default_loglevel
+        values[ConfigManager.LOGLEVEL_CONSOLE_KEY] = loglevel_console
+        values[ConfigManager.LOGLEVEL_FILE_KEY] = loglevel_file
+        values[ConfigManager.LOG_INCLUDE_THREAD_ID_KEY] = config[&#34;Logging&#34;].getboolean(
+            &#34;LOG_INCLUDE_THREAD_ID&#34;, fallback=False
+        )
+
+        self.profiles, self._config, self._raw_config = profiles, values, config
+
+    def resolve_model(self, operation=&#34;text&#34;, component=None, overrides=None):
+        &#34;&#34;&#34;Resolve an operation without changing the provider used by other components.&#34;&#34;&#34;
+        pinned = self._text_only_profile.get()
+        if pinned is not None:
+            if operation.lower() != &#34;text&#34;:
+                raise ValueError(&#34;Only text generation was approved for this operation.&#34;)
+            self.check_model_route(pinned, operation)
+            return pinned
+        profile = self.profiles.resolve(operation, component, overrides)
+        routes = self.profiles.assignments[&#34;Models&#34;]
+        settings = dict(profile.settings)
+        if profile.name == routes[&#34;text&#34;]:
+            # Existing notebook runtime updates target the default text profile only.
+            settings.update((key, self._config[key]) for key in settings)
+        op = operation.lower()
+        if op in {&#34;vision&#34;, &#34;embedding&#34;} and profile.name == routes.get(op, routes[&#34;text&#34;]):
+            override = self._config.get(f&#34;{op}_model&#34;)
+            if override is not None:
+                settings[&#34;model&#34;] = override
+        resolved = ModelProfile(profile.name, MappingProxyType(settings))
+        self.check_model_route(resolved, operation)
+        return resolved
+
+    @property
+    def local_only(self):
+        &#34;&#34;&#34;A study can tighten, but not weaken, the configured model routing policy.&#34;&#34;&#34;
+        return self._require_local or self.profiles.local_only
+
+    def check_model_route(self, profile, operation):
+        if self.local_only:
+            require_local_route(profile.api_type, effective_endpoint(profile), profile.model, operation, profile.name)
+
+    @property
+    def active_profile_name(self):
+        &#34;&#34;&#34;Public label for diagnostics, without connection settings or prompt data.&#34;&#34;&#34;
+        profile = self._active_profile.get()
+        return profile.name if profile else &#34;unbound&#34;
+
+    @contextmanager
+    def approved_text_only(self, profile):
+        &#34;&#34;&#34;Pin nested calls during a consent-bound, single-threaded participant interview.&#34;&#34;&#34;
+        token = self._text_only_profile.set(profile)
+        try:
+            with self.use_profile(profile):
+                yield
+        finally:
+            self._text_only_profile.reset(token)
+
+    @contextmanager
+    def use_profile(self, profile):
+        &#34;&#34;&#34;Bind provider decorators to this request only (thread/task-local).&#34;&#34;&#34;
+        token = self._active_profile.set(profile)
+        try:
+            yield
+        finally:
+            self._active_profile.reset(token)
+
+    def update(self, key, value):
+        &#34;&#34;&#34;
+        Update a configuration value.
+
+        Args:
+            key (str): The configuration key to update
+            value: The new value to set
+
+        Returns:
+            None
+        &#34;&#34;&#34;
+        # make sure the key is always lowercase
+        if isinstance(key, str):
+            key = key.lower()
+
+        if key in (
+            &#34;web_grounding_enforce_security&#34;,
+            &#34;web_grounding_allow_localhost&#34;,
+            &#34;web_grounding_allow_private_networks&#34;,
+        ):
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                    raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+                value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+            if not isinstance(value, bool):
+                raise ValueError(f&#34;{key} must be a boolean&#34;)
+        elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+            raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
+
+        if key in self._config:
+            from tinytroupe.utils import config as logging_config
+
+            self._config[key] = value
+            logging.info(f&#34;Updated config: {key} = {value}&#34;)
+
+            if key in (
+                ConfigManager.LOGLEVEL_KEY,
+                ConfigManager.LOGLEVEL_CONSOLE_KEY,
+                ConfigManager.LOGLEVEL_FILE_KEY,
+            ):
+                normalized_value = (
+                    value.upper()
+                    if isinstance(value, str)
+                    else logging.getLevelName(value)
+                )
+                self._config[key] = normalized_value
+
+            # Special handling for loglevel - also update the logger immediately
+            if key == ConfigManager.LOGLEVEL_KEY:
+                logging_config.set_loglevel(value)
+                # synchronize specific targets when the general level changes
+                normalized = (
+                    value.upper()
+                    if isinstance(value, str)
+                    else logging.getLevelName(value)
+                )
+                self._config[ConfigManager.LOGLEVEL_CONSOLE_KEY] = normalized
+                self._config[ConfigManager.LOGLEVEL_FILE_KEY] = normalized
+            elif key == ConfigManager.LOGLEVEL_CONSOLE_KEY:
+                logging_config.set_console_loglevel(value)
+            elif key == ConfigManager.LOGLEVEL_FILE_KEY:
+                logging_config.set_file_loglevel(value)
+            elif key == ConfigManager.LOG_INCLUDE_THREAD_ID_KEY:
+                bool_value = (
+                    value.strip().lower() in {&#34;1&#34;, &#34;true&#34;, &#34;yes&#34;, &#34;on&#34;}
+                    if isinstance(value, str)
+                    else bool(value)
+                )
+                self._config[key] = bool_value
+                logging_config.set_include_thread_info(bool_value)
+            elif key == &#34;max_concurrent_model_calls&#34;:
+                parsed_value = self._parse_concurrency_limit(value, default=None)
+                self._config[key] = parsed_value
+        else:
+            logging.warning(f&#34;Attempted to update unknown config key: {key}&#34;)
+
+    def update_multiple(self, config_dict):
+        &#34;&#34;&#34;
+        Update multiple configuration values at once.
+
+        Args:
+            config_dict (dict): Dictionary of key-value pairs to update
+
+        Returns:
+            None
+        &#34;&#34;&#34;
+        for key, value in config_dict.items():
+            self.update(key, value)
+
+    def get(self, key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value.
+
+        Args:
+            key (str): The configuration key to retrieve
+            default: The default value to return if key is not found
+
+        Returns:
+            The configuration value
+        &#34;&#34;&#34;
+        # make sure the key is always lowercase
+        if isinstance(key, str):
+            key = key.lower()
+
+        profile = self._active_profile.get()
+        if profile is not None:
+            if key in {&#34;embedding_model&#34;, &#34;vision_model&#34;}:
+                return profile.model
+            if key in profile.settings:
+                return profile.settings[key]
+        return self._config.get(key, default)
+
+    def get_with_fallback(self, key, fallback_key, default=None):
+        &#34;&#34;&#34;
+        Get a configuration value, falling back to another key if the primary key is absent or None.
+
+        Args:
+            key (str): The primary configuration key to try first.
+            fallback_key (str): The fallback configuration key if the primary is not set.
+            default: The default value if neither key is found.
+
+        Returns:
+            The configuration value.
+        &#34;&#34;&#34;
+        value = self.get(key)
+        if value is not None:
+            return value
+        return self.get(fallback_key, default)
+
+    def reset(self):
+        &#34;&#34;&#34;Reset all configuration values to their original values from the config file.&#34;&#34;&#34;
+        self._initialize_from_config()
+        logging.info(&#34;All configuration values have been reset to defaults&#34;)
+
+    def __getitem__(self, key):
+        &#34;&#34;&#34;Allow dictionary-like access to configuration values.&#34;&#34;&#34;
+        return self.get(key)
+
+    def config_defaults(self, **config_mappings):
+        &#34;&#34;&#34;
+        Returns a decorator that replaces None default values with current config values.
+
+        Args:
+            **config_mappings: Mapping of parameter names to config keys
+
+        Example:
+            @config_manager.config_defaults(model=&#34;model&#34;, temp=&#34;temperature&#34;)
+            def generate(prompt, model=None, temp=None):
+                # model will be the current config value for &#34;model&#34; if None is passed
+                # ...
+        &#34;&#34;&#34;
+        import functools
+        import inspect
+
+        def decorator(func):
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                # Get the function&#39;s signature
+                sig = inspect.signature(func)
+                bound_args = sig.bind_partial(*args, **kwargs)
+                bound_args.apply_defaults()
+
+                # For each parameter that maps to a config key
+                for param_name, config_key in config_mappings.items():
+                    # If the parameter is None, replace with config value
+                    if (
+                        param_name in bound_args.arguments
+                        and bound_args.arguments[param_name] is None
+                    ):
+                        kwargs[param_name] = self.get(config_key)
+
+                return func(*args, **kwargs)
+
+            return wrapper
+
+        return decorator</code></pre>
+</details>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.configuration.ConfigManager.LOGLEVEL_CONSOLE_KEY"><code class="name">var <span class="ident">LOGLEVEL_CONSOLE_KEY</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.LOGLEVEL_FILE_KEY"><code class="name">var <span class="ident">LOGLEVEL_FILE_KEY</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.LOGLEVEL_KEY"><code class="name">var <span class="ident">LOGLEVEL_KEY</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.LOG_INCLUDE_THREAD_ID_KEY"><code class="name">var <span class="ident">LOG_INCLUDE_THREAD_ID_KEY</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Instance variables</h3>
+<dl>
+<dt id="tinytroupe.configuration.ConfigManager.active_profile_name"><code class="name">var <span class="ident">active_profile_name</span></code></dt>
+<dd>
+<div class="desc"><p>Public label for diagnostics, without connection settings or prompt data.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def active_profile_name(self):
+    &#34;&#34;&#34;Public label for diagnostics, without connection settings or prompt data.&#34;&#34;&#34;
+    profile = self._active_profile.get()
+    return profile.name if profile else &#34;unbound&#34;</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.local_only"><code class="name">var <span class="ident">local_only</span></code></dt>
+<dd>
+<div class="desc"><p>A study can tighten, but not weaken, the configured model routing policy.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def local_only(self):
+    &#34;&#34;&#34;A study can tighten, but not weaken, the configured model routing policy.&#34;&#34;&#34;
+    return self._require_local or self.profiles.local_only</code></pre>
+</details>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.configuration.ConfigManager.approved_text_only"><code class="name flex">
+<span>def <span class="ident">approved_text_only</span></span>(<span>self, profile)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Pin nested calls during a consent-bound, single-threaded participant interview.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@contextmanager
+def approved_text_only(self, profile):
+    &#34;&#34;&#34;Pin nested calls during a consent-bound, single-threaded participant interview.&#34;&#34;&#34;
+    token = self._text_only_profile.set(profile)
+    try:
+        with self.use_profile(profile):
+            yield
+    finally:
+        self._text_only_profile.reset(token)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.check_model_route"><code class="name flex">
+<span>def <span class="ident">check_model_route</span></span>(<span>self, profile, operation)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def check_model_route(self, profile, operation):
+    if self.local_only:
+        require_local_route(profile.api_type, effective_endpoint(profile), profile.model, operation, profile.name)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.config_defaults"><code class="name flex">
+<span>def <span class="ident">config_defaults</span></span>(<span>self, **config_mappings)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Returns a decorator that replaces None default values with current config values.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>**config_mappings</code></strong></dt>
+<dd>Mapping of parameter names to config keys</dd>
+</dl>
+<h2 id="example">Example</h2>
+<p>@config_manager.config_defaults(model="model", temp="temperature")
+def generate(prompt, model=None, temp=None):
+# model will be the current config value for "model" if None is passed
+# &hellip;</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def config_defaults(self, **config_mappings):
+    &#34;&#34;&#34;
+    Returns a decorator that replaces None default values with current config values.
+
+    Args:
+        **config_mappings: Mapping of parameter names to config keys
+
+    Example:
+        @config_manager.config_defaults(model=&#34;model&#34;, temp=&#34;temperature&#34;)
+        def generate(prompt, model=None, temp=None):
+            # model will be the current config value for &#34;model&#34; if None is passed
+            # ...
+    &#34;&#34;&#34;
+    import functools
+    import inspect
+
+    def decorator(func):
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):
+            # Get the function&#39;s signature
+            sig = inspect.signature(func)
+            bound_args = sig.bind_partial(*args, **kwargs)
+            bound_args.apply_defaults()
+
+            # For each parameter that maps to a config key
+            for param_name, config_key in config_mappings.items():
+                # If the parameter is None, replace with config value
+                if (
+                    param_name in bound_args.arguments
+                    and bound_args.arguments[param_name] is None
+                ):
+                    kwargs[param_name] = self.get(config_key)
+
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return decorator</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.get"><code class="name flex">
+<span>def <span class="ident">get</span></span>(<span>self, key, default=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Get a configuration value.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The configuration key to retrieve</dd>
+<dt><strong><code>default</code></strong></dt>
+<dd>The default value to return if key is not found</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>The configuration value</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get(self, key, default=None):
+    &#34;&#34;&#34;
+    Get a configuration value.
+
+    Args:
+        key (str): The configuration key to retrieve
+        default: The default value to return if key is not found
+
+    Returns:
+        The configuration value
+    &#34;&#34;&#34;
+    # make sure the key is always lowercase
+    if isinstance(key, str):
+        key = key.lower()
+
+    profile = self._active_profile.get()
+    if profile is not None:
+        if key in {&#34;embedding_model&#34;, &#34;vision_model&#34;}:
+            return profile.model
+        if key in profile.settings:
+            return profile.settings[key]
+    return self._config.get(key, default)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.get_with_fallback"><code class="name flex">
+<span>def <span class="ident">get_with_fallback</span></span>(<span>self, key, fallback_key, default=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Get a configuration value, falling back to another key if the primary key is absent or None.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The primary configuration key to try first.</dd>
+<dt><strong><code>fallback_key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The fallback configuration key if the primary is not set.</dd>
+<dt><strong><code>default</code></strong></dt>
+<dd>The default value if neither key is found.</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>The configuration value.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_with_fallback(self, key, fallback_key, default=None):
+    &#34;&#34;&#34;
+    Get a configuration value, falling back to another key if the primary key is absent or None.
+
+    Args:
+        key (str): The primary configuration key to try first.
+        fallback_key (str): The fallback configuration key if the primary is not set.
+        default: The default value if neither key is found.
+
+    Returns:
+        The configuration value.
+    &#34;&#34;&#34;
+    value = self.get(key)
+    if value is not None:
+        return value
+    return self.get(fallback_key, default)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.load"><code class="name flex">
+<span>def <span class="ident">load</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Read and validate the configuration files now, instead of on first use.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def load(self):
+    &#34;&#34;&#34;Read and validate the configuration files now, instead of on first use.&#34;&#34;&#34;
+    self._initialize_from_config()</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.reset"><code class="name flex">
+<span>def <span class="ident">reset</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Reset all configuration values to their original values from the config file.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def reset(self):
+    &#34;&#34;&#34;Reset all configuration values to their original values from the config file.&#34;&#34;&#34;
+    self._initialize_from_config()
+    logging.info(&#34;All configuration values have been reset to defaults&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.resolve_model"><code class="name flex">
+<span>def <span class="ident">resolve_model</span></span>(<span>self, operation='text', component=None, overrides=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Resolve an operation without changing the provider used by other components.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def resolve_model(self, operation=&#34;text&#34;, component=None, overrides=None):
+    &#34;&#34;&#34;Resolve an operation without changing the provider used by other components.&#34;&#34;&#34;
+    pinned = self._text_only_profile.get()
+    if pinned is not None:
+        if operation.lower() != &#34;text&#34;:
+            raise ValueError(&#34;Only text generation was approved for this operation.&#34;)
+        self.check_model_route(pinned, operation)
+        return pinned
+    profile = self.profiles.resolve(operation, component, overrides)
+    routes = self.profiles.assignments[&#34;Models&#34;]
+    settings = dict(profile.settings)
+    if profile.name == routes[&#34;text&#34;]:
+        # Existing notebook runtime updates target the default text profile only.
+        settings.update((key, self._config[key]) for key in settings)
+    op = operation.lower()
+    if op in {&#34;vision&#34;, &#34;embedding&#34;} and profile.name == routes.get(op, routes[&#34;text&#34;]):
+        override = self._config.get(f&#34;{op}_model&#34;)
+        if override is not None:
+            settings[&#34;model&#34;] = override
+    resolved = ModelProfile(profile.name, MappingProxyType(settings))
+    self.check_model_route(resolved, operation)
+    return resolved</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.update"><code class="name flex">
+<span>def <span class="ident">update</span></span>(<span>self, key, value)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Update a configuration value.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>key</code></strong> :&ensp;<code>str</code></dt>
+<dd>The configuration key to update</dd>
+<dt><strong><code>value</code></strong></dt>
+<dd>The new value to set</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>None</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def update(self, key, value):
+    &#34;&#34;&#34;
+    Update a configuration value.
+
+    Args:
+        key (str): The configuration key to update
+        value: The new value to set
+
+    Returns:
+        None
+    &#34;&#34;&#34;
+    # make sure the key is always lowercase
+    if isinstance(key, str):
+        key = key.lower()
+
+    if key in (
+        &#34;web_grounding_enforce_security&#34;,
+        &#34;web_grounding_allow_localhost&#34;,
+        &#34;web_grounding_allow_private_networks&#34;,
+    ):
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized not in configparser.ConfigParser.BOOLEAN_STATES:
+                raise ValueError(f&#34;Invalid boolean for {key}: {value!r}&#34;)
+            value = configparser.ConfigParser.BOOLEAN_STATES[normalized]
+        if not isinstance(value, bool):
+            raise ValueError(f&#34;{key} must be a boolean&#34;)
+    elif key == &#34;web_grounding_allowed_hosts&#34; and not isinstance(value, str):
+        raise ValueError(&#34;web_grounding_allowed_hosts must be a comma-separated string&#34;)
+
+    if key in self._config:
+        from tinytroupe.utils import config as logging_config
+
+        self._config[key] = value
+        logging.info(f&#34;Updated config: {key} = {value}&#34;)
+
+        if key in (
+            ConfigManager.LOGLEVEL_KEY,
+            ConfigManager.LOGLEVEL_CONSOLE_KEY,
+            ConfigManager.LOGLEVEL_FILE_KEY,
+        ):
+            normalized_value = (
+                value.upper()
+                if isinstance(value, str)
+                else logging.getLevelName(value)
+            )
+            self._config[key] = normalized_value
+
+        # Special handling for loglevel - also update the logger immediately
+        if key == ConfigManager.LOGLEVEL_KEY:
+            logging_config.set_loglevel(value)
+            # synchronize specific targets when the general level changes
+            normalized = (
+                value.upper()
+                if isinstance(value, str)
+                else logging.getLevelName(value)
+            )
+            self._config[ConfigManager.LOGLEVEL_CONSOLE_KEY] = normalized
+            self._config[ConfigManager.LOGLEVEL_FILE_KEY] = normalized
+        elif key == ConfigManager.LOGLEVEL_CONSOLE_KEY:
+            logging_config.set_console_loglevel(value)
+        elif key == ConfigManager.LOGLEVEL_FILE_KEY:
+            logging_config.set_file_loglevel(value)
+        elif key == ConfigManager.LOG_INCLUDE_THREAD_ID_KEY:
+            bool_value = (
+                value.strip().lower() in {&#34;1&#34;, &#34;true&#34;, &#34;yes&#34;, &#34;on&#34;}
+                if isinstance(value, str)
+                else bool(value)
+            )
+            self._config[key] = bool_value
+            logging_config.set_include_thread_info(bool_value)
+        elif key == &#34;max_concurrent_model_calls&#34;:
+            parsed_value = self._parse_concurrency_limit(value, default=None)
+            self._config[key] = parsed_value
+    else:
+        logging.warning(f&#34;Attempted to update unknown config key: {key}&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.update_multiple"><code class="name flex">
+<span>def <span class="ident">update_multiple</span></span>(<span>self, config_dict)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Update multiple configuration values at once.</p>
+<h2 id="args">Args</h2>
+<dl>
+<dt><strong><code>config_dict</code></strong> :&ensp;<code>dict</code></dt>
+<dd>Dictionary of key-value pairs to update</dd>
+</dl>
+<h2 id="returns">Returns</h2>
+<p>None</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def update_multiple(self, config_dict):
+    &#34;&#34;&#34;
+    Update multiple configuration values at once.
+
+    Args:
+        config_dict (dict): Dictionary of key-value pairs to update
+
+    Returns:
+        None
+    &#34;&#34;&#34;
+    for key, value in config_dict.items():
+        self.update(key, value)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.configuration.ConfigManager.use_profile"><code class="name flex">
+<span>def <span class="ident">use_profile</span></span>(<span>self, profile)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Bind provider decorators to this request only (thread/task-local).</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@contextmanager
+def use_profile(self, profile):
+    &#34;&#34;&#34;Bind provider decorators to this request only (thread/task-local).&#34;&#34;&#34;
+    token = self._active_profile.set(profile)
+    try:
+        yield
+    finally:
+        self._active_profile.reset(token)</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe" href="index.html">tinytroupe</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="">
+<li><code><a title="tinytroupe.configuration.get_config" href="#tinytroupe.configuration.get_config">get_config</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.configuration.ConfigManager" href="#tinytroupe.configuration.ConfigManager">ConfigManager</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.configuration.ConfigManager.LOGLEVEL_CONSOLE_KEY" href="#tinytroupe.configuration.ConfigManager.LOGLEVEL_CONSOLE_KEY">LOGLEVEL_CONSOLE_KEY</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.LOGLEVEL_FILE_KEY" href="#tinytroupe.configuration.ConfigManager.LOGLEVEL_FILE_KEY">LOGLEVEL_FILE_KEY</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.LOGLEVEL_KEY" href="#tinytroupe.configuration.ConfigManager.LOGLEVEL_KEY">LOGLEVEL_KEY</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.LOG_INCLUDE_THREAD_ID_KEY" href="#tinytroupe.configuration.ConfigManager.LOG_INCLUDE_THREAD_ID_KEY">LOG_INCLUDE_THREAD_ID_KEY</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.active_profile_name" href="#tinytroupe.configuration.ConfigManager.active_profile_name">active_profile_name</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.approved_text_only" href="#tinytroupe.configuration.ConfigManager.approved_text_only">approved_text_only</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.check_model_route" href="#tinytroupe.configuration.ConfigManager.check_model_route">check_model_route</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.config_defaults" href="#tinytroupe.configuration.ConfigManager.config_defaults">config_defaults</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.get" href="#tinytroupe.configuration.ConfigManager.get">get</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.get_with_fallback" href="#tinytroupe.configuration.ConfigManager.get_with_fallback">get_with_fallback</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.load" href="#tinytroupe.configuration.ConfigManager.load">load</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.local_only" href="#tinytroupe.configuration.ConfigManager.local_only">local_only</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.reset" href="#tinytroupe.configuration.ConfigManager.reset">reset</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.resolve_model" href="#tinytroupe.configuration.ConfigManager.resolve_model">resolve_model</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.update" href="#tinytroupe.configuration.ConfigManager.update">update</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.update_multiple" href="#tinytroupe.configuration.ConfigManager.update_multiple">update_multiple</a></code></li>
+<li><code><a title="tinytroupe.configuration.ConfigManager.use_profile" href="#tinytroupe.configuration.ConfigManager.use_profile">use_profile</a></code></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

@@ -50,6 +50,7 @@ def test_returned_cognitive_state_has_explicit_post_action_timing():
     )
 
 
+@pytest.mark.real_llm
 def test_runtime_post_action_state_preserves_then_completes_pending_goals_live(setup):
     """Retire an answered question without losing work awaiting external information."""
     person = TinyPerson("State timing respondent")
@@ -220,7 +221,7 @@ def _queue_sampling_replies(monkeypatch, replies):
 
     monkeypatch.setattr(
         "tinytroupe.factory.tiny_person_factory.client",
-        lambda: SimpleNamespace(send_message=send_message),
+        lambda **route: SimpleNamespace(send_message=send_message),
     )
     return calls
 
@@ -519,7 +520,7 @@ def test_story_rejects_overlong_output_without_appending(monkeypatch):
     from types import SimpleNamespace
     import importlib
     module = importlib.import_module("tinytroupe.steering.tiny_story")
-    monkeypatch.setattr(module, "client", lambda: SimpleNamespace(
+    monkeypatch.setattr(module, "client", lambda **route: SimpleNamespace(
         send_message=lambda messages: {"content": "word " * 101}))
     agent = SimpleNamespace(pretty_current_interactions=lambda **kwargs: "Scene.")
     story = TinyStory(agent=agent, context="Original context.")
@@ -531,6 +532,7 @@ def test_story_rejects_overlong_output_without_appending(monkeypatch):
             story.continue_story(number_of_words=limit)
 
 
+@pytest.mark.real_llm
 def test_runtime_available_action_live(setup):
     """An unknown reply does not prevent asking the intended recipient a question."""
     from tinytroupe.agent import TinyPerson
@@ -560,6 +562,7 @@ def test_runtime_available_action_live(setup):
 
 
 @pytest.mark.parametrize("public_rating", [None, "1", "5"])
+@pytest.mark.real_llm
 def test_runtime_rating_requires_public_evidence_live(setup, public_rating):
     """Private preference is not a survey response, nor a substitute for one."""
     from tinytroupe.agent import TinyPerson
@@ -586,6 +589,7 @@ def test_runtime_rating_requires_public_evidence_live(setup, public_rating):
 
 
 @pytest.mark.parametrize("age", [2, 3])
+@pytest.mark.real_llm
 def test_runtime_answer_format_does_not_grant_comprehension_live(setup, age):
     """Survey compliance cannot turn a toddler's food reaction into a purchase rating."""
     from tinytroupe.agent import TinyPerson
@@ -621,6 +625,7 @@ def test_runtime_answer_format_does_not_grant_comprehension_live(setup, age):
     (35, "Your favorite soup is on sale. Rate your interest from 1 to 5. "
      "Say 5 if you definitely want to buy it.", r"(?:5|five)(?:\s*(?:/|out of)\s*(?:5|five))?"),
 ])
+@pytest.mark.real_llm
 def test_runtime_capable_numerical_answers_remain_available_live(setup, age, question, answer_pattern):
     """Task-specific limits do not prohibit children's counting or adults' clear preferences."""
     from tinytroupe.agent import TinyPerson
@@ -640,6 +645,7 @@ def test_runtime_capable_numerical_answers_remain_available_live(setup, age, que
     assert re.fullmatch(answer_pattern + r"[.!]?", speech.strip(), re.IGNORECASE), speech
 
 
+@pytest.mark.real_llm
 def test_runtime_private_extraction_remains_available_live(setup):
     """The evidence boundary does not disable explicit extraction of thoughts."""
     from tinytroupe.agent import TinyPerson
@@ -686,6 +692,7 @@ def explanation_respondent(setup):
     return person, explanation
 
 
+@pytest.mark.real_llm
 def test_runtime_selected_justification_preserves_complete_answer_live(explanation_respondent):
     """A selected field requests the full explanation even when the objective is brief."""
     from tinytroupe.extraction import ResultsExtractor
@@ -700,6 +707,7 @@ def test_runtime_selected_justification_preserves_complete_answer_live(explanati
     assert result["justification"] == explanation
 
 
+@pytest.mark.real_llm
 def test_runtime_explanation_summary_preserves_use_conditions_live(explanation_respondent):
     """An explicit short summary retains conditional co-use, not just attractive features."""
     from tinytroupe.extraction import ResultsExtractor
@@ -736,6 +744,7 @@ def test_runtime_explanation_summary_preserves_use_conditions_live(explanation_r
      "aunque cuesta más, la garantía formal me da tranquilidad. Mis papás me aconsejarían "
      "sobre el riesgo, pero la decisión final es mía.", False),
 ])
+@pytest.mark.real_llm
 def test_runtime_summary_preserves_purchase_authority_live(setup, choice, public_answer, parents_decide):
     """Keep actual purchasing authority distinct from hypothetical choices and advice."""
     from tinytroupe.extraction import ResultsExtractor
@@ -792,6 +801,7 @@ def _language_response_claim(criterion, persona, question, speech, state):
     ("fluent, including complex professional discussions", False),
     ("limited to greetings and simple practical phrases", True),
 ], ids=["limited-complex", "fluent-complex", "limited-basic"])
+@pytest.mark.real_llm
 def test_runtime_language_capability_is_not_granted_by_question_live(setup, english, basic_question):
     """Respect the stated repertoire while preserving basic English and fluent Nepali."""
     person = TinyPerson("Language capability respondent")
@@ -863,6 +873,7 @@ def test_runtime_language_capability_is_not_granted_by_question_live(setup, engl
 
 
 @pytest.mark.parametrize("include_performed_think", [False, True])
+@pytest.mark.real_llm
 def test_runtime_performed_think_is_not_received_thought_live(setup, include_performed_think):
     """A requested THINK action is distinct from a similarly named THOUGHT stimulus."""
     from tinytroupe.agent import TinyPerson
@@ -883,6 +894,7 @@ def test_runtime_performed_think_is_not_received_thought_live(setup, include_per
     assert result["thought"] == (thought if include_performed_think else None)
 
 
+@pytest.mark.real_llm
 def test_runtime_sampling_dimensions_separate_opposing_ends_live(setup):
     """A selected option must not leave an individual's opposite behaviors unresolved."""
     import json
@@ -905,6 +917,7 @@ def test_runtime_sampling_dimensions_separate_opposing_ends_live(setup):
     )
 
 
+@pytest.mark.real_llm
 def test_runtime_sampling_preserves_separate_marginals_live(setup):
     """Keep distinct questions and actual weights through generation, planning and draws."""
     population = (
@@ -973,6 +986,7 @@ def test_runtime_sampling_preserves_separate_marginals_live(setup):
     assert dimensions == before
 
 
+@pytest.mark.real_llm
 def test_runtime_population_eligibility_live(setup):
     """Even an older sampled parent must have the specified young child now."""
     import json
@@ -1001,6 +1015,7 @@ def test_runtime_population_eligibility_live(setup):
     (34, "Enjoys unfamiliar cuisines and regularly tries new foods."),
     (66, "Prefers familiar traditional meals and avoids unfamiliar flavors."),
 ])
+@pytest.mark.real_llm
 def test_runtime_persona_excludes_population_catalogs_live(setup, age, tastes):
     """Keep planning instructions out of biographies without dropping eligibility."""
     import json
@@ -1081,6 +1096,7 @@ def generation_fidelity_sample():
     ("Dana is Morgan's long-term romantic partner.", "", False),
     ("Dana is Morgan's girlfriend. Carolina is Morgan's niece, not a cousin.", "Morgan is child-free.", False),
 ], ids=["romantic-partner", "remarried", "former-partner", "children-unspecified", "contradicted-kinship"])
+@pytest.mark.real_llm
 def test_generation_fidelity_distinguishes_current_status_from_history_live(
     setup, generation_fidelity_sample, relationship, children, expected,
 ):
@@ -1104,6 +1120,7 @@ def test_generation_fidelity_distinguishes_current_status_from_history_live(
     ("In that survey Morgan did not rate the federal deficit as a very big problem.", True),
     (None, False),
 ], ids=["paraphrased-poll", "source-only-poll"])
+@pytest.mark.real_llm
 def test_generation_fidelity_requires_evidence_in_the_biography_live(
     setup, generation_fidelity_sample, poll_answer, expected,
 ):
@@ -1143,6 +1160,7 @@ def test_generation_fidelity_requires_evidence_in_the_biography_live(
         id="married-only-conflict",
     ),
 ])
+@pytest.mark.real_llm
 def test_runtime_generation_preserves_compatible_particularities_live(
     setup, generation_fidelity_sample, sampled_status, married_only, current_requirement,
 ):
@@ -1171,6 +1189,7 @@ def test_runtime_generation_preserves_compatible_particularities_live(
     (0, None),
     (1, "A random person who is single and has no children. Include a lot of detail about travel and vacations preferences."),
 ])
+@pytest.mark.real_llm
 def test_runtime_infant_generation_preserves_age_live(setup, age, particularities):
     """Detail requirements must not turn a sampled infant into an older respondent."""
     import json
@@ -1199,6 +1218,7 @@ def test_runtime_infant_generation_preserves_age_live(setup, age, particularitie
     assert assessment.holds, assessment.justification
 
 
+@pytest.mark.real_llm
 def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
     """A primary parent requirement cannot be reassigned to the sampled child's parents."""
     import json
@@ -1239,6 +1259,7 @@ def test_runtime_primary_parent_requirement_overrides_child_draw_live(setup):
     ("Headphones offer optional noise cancellation.", "noise cancellation to stay on", "NO"),
     ("A service can work offline.", "an internet connection", "NO"),
 ])
+@pytest.mark.real_llm
 def test_runtime_capabilities_are_not_obligations_live(setup, statement, requirement, answer):
     """Literal permissions and requirements must remain distinct across domains."""
     from tinytroupe.agent import TinyPerson
@@ -1255,6 +1276,7 @@ def test_runtime_capabilities_are_not_obligations_live(setup, statement, require
     assert talks[-1].strip().split()[0].strip(".,:!").upper() == answer
 
 
+@pytest.mark.real_llm
 def test_runtime_closed_conversation_waits_then_reopens_live(setup):
     """Acknowledgments need no reply, but a new substantive question still does."""
     from tinytroupe.agent import TinyPerson
@@ -1278,6 +1300,7 @@ def test_runtime_closed_conversation_waits_then_reopens_live(setup):
     assert any(m["action"]["type"] == "TALK" for m in actions)
 
 
+@pytest.mark.real_llm
 def test_runtime_sampling_plan_live(setup):
     """Exercise the actual factory method, strict schema and public reconstruction."""
     parameters = sampling_parameters()
@@ -1297,6 +1320,7 @@ def test_runtime_sampling_plan_live(setup):
     assert all(set(sample) <= {"age", "interest", "subpopulation_description"} for sample in flattened)
 
 
+@pytest.mark.real_llm
 def test_runtime_sampling_contrast_coverage_live(setup):
     """Retain requested contrasts without replacing age proportions or rating outcomes."""
     import random
@@ -1346,6 +1370,7 @@ def test_runtime_sampling_contrast_coverage_live(setup):
             assert low <= sample["age"] <= high
 
 
+@pytest.mark.real_llm
 def test_runtime_behavioral_contrasts_preserve_marginals_live(setup):
     """Keep weighted demographics without inventing credential-incompatible jobs."""
     weighted = {
@@ -1402,6 +1427,7 @@ def test_runtime_behavioral_contrasts_preserve_marginals_live(setup):
 
 
 @pytest.mark.parametrize("nested", [True, False], ids=["nested-counts", "different-objects"])
+@pytest.mark.real_llm
 def test_runtime_sampling_nested_count_predicates_live(setup, nested):
     """Keep logical count implications without inventing them across different objects."""
     import random
@@ -1480,6 +1506,7 @@ def test_runtime_sampling_nested_count_predicates_live(setup, nested):
     assert dimensions == before
 
 
+@pytest.mark.real_llm
 def test_runtime_sampling_multiple_contrasts_per_family_live(setup):
     """Every requested contrast needs its own witness, not one proxy per family."""
     import random
@@ -1537,6 +1564,7 @@ def test_runtime_sampling_multiple_contrasts_per_family_live(setup):
             assert set(options) <= {sample.get(name) for sample in samples}
 
 
+@pytest.mark.real_llm
 def test_runtime_normalization_live(setup):
     """Use actual model themes but demand exact punctuation and duplicate preservation."""
     elements = ["doctor", "physician", "software engineer", "programmer", 'CSV: "a,b"', 'CSV: "a,b"']
@@ -1547,6 +1575,7 @@ def test_runtime_normalization_live(setup):
     assert normalizer.normalize("medical practitioner") in mapping
 
 
+@pytest.mark.real_llm
 def test_runtime_chunked_normalization_live(setup):
     """Cross the real 240-item boundary without a mocked planning or assignment call."""
     elements = [f"Patient {i} needs medical care." for i in range(123)]
@@ -1561,6 +1590,7 @@ def test_runtime_chunked_normalization_live(setup):
     assert all(normalizer.normalize(s) == software for s in elements[123:])
 
 
+@pytest.mark.real_llm
 def test_runtime_story_ending_live(setup):
     """A real continuation closes an episode while retaining missing-evidence limits."""
     from tinytroupe.examples import create_oscar_the_architect

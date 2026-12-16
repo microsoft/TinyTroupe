@@ -1,21 +1,20 @@
 """Population setup uses observed covariates without exposing survey outcomes."""
 
 import json
-from pathlib import Path
 
 import pandas as pd
 import pytest
 
+from notebook_sources import NOTEBOOKS
 
 pytestmark = pytest.mark.core
-EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 CASES = [
     (
-        "AI-enabled Children Story Telling Market Research 2.ipynb",
+        "AI-enabled Children Storytelling Market Research.ipynb",
         ["Age Range", "Gender Identity", "Kids Toy Buying Frequency"],
     ),
     (
-        "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb",
+        "Bottled Gazpacho Market Research.ipynb",
         ["Age Range", "Gender Identity"],
     ),
 ]
@@ -23,7 +22,7 @@ CASES = [
 
 def population_cells(filename):
     """Read the actual setup and factory-construction cells without running a survey."""
-    notebook = json.loads((EXAMPLES / filename).read_text(encoding="utf-8"))
+    notebook = json.loads((NOTEBOOKS / filename).read_text(encoding="utf-8"))
     sources = [
         "".join(cell["source"]) for cell in notebook["cells"]
         if cell["cell_type"] == "code"
@@ -51,7 +50,7 @@ def test_population_setup_preserves_joint_covariates(monkeypatch, filename, allo
         def __init__(self, **parameters):
             self.parameters = parameters
 
-    monkeypatch.chdir(EXAMPLES)
+    monkeypatch.chdir(NOTEBOOKS)
     monkeypatch.setattr(pd, "read_csv", read_covariates)
     namespace = {"pd": pd, "json": json, "TinyPersonFactory": FactoryCapture}
     setup, construction = population_cells(filename)

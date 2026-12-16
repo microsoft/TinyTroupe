@@ -1,0 +1,38 @@
+.sample-tracks i { border-radius:4px; overflow:hidden; }
+.sample-more { padding:.75rem 0; border-bottom:1px solid var(--line); }
+.sample-more > summary { color:var(--focus); font-weight:700; }
+.sample-head,.sample-tools,.sample-pages { display:flex; align-items:center; justify-content:space-between; gap:.7rem; }
+.sample-head h2,.sample-head p { margin:.2rem 0; }
+.sample-head h2 { font:700 clamp(1.8rem,3.5vw,2.5rem)/1.1 var(--book); }
+.sample-head .sticker { width:clamp(48px,10vw,85px); height:75px; object-fit:contain; }
+.sample-bands { width:100%; border-collapse:collapse; margin:.8rem 0; font-variant-numeric:tabular-nums; }
+.sample-bands :is(td,th) { padding:.4rem .35rem; text-align:end; border-bottom:1px solid var(--line); }
+.sample-bands th:first-child { text-align:start; }
+.sample-bands thead { background:#efe9d9; }
+.sample-bands thead th { font-size:.82rem; color:var(--ink); }
+.sample-bands button { background:none; color:var(--focus); border:0; padding:0; text-decoration:underline; font:inherit; }
+.sample-tracks { width:50%; }
+.sample-tracks i { display:block; height:.38rem; }
+.sample-tracks .quota { background:#ceaa75; }
+.sample-tracks .actual { background:#267b72; margin-top:3px; }
+.sample-lens { display:grid; grid-template-columns:1fr auto; gap:.4rem; background:#e6efe7;
+  padding:1.1rem 1.25rem; border-radius:3px 14px 3px 3px; }
+.sample-lens label { font-weight:700; }
+.sample-lens output { font-variant-numeric:tabular-nums; font-weight:700; color:var(--stage); }
+.sample-lens input,.sample-lens small { grid-column:1/-1; }
+.sample-lens input { padding:0; width:100%; min-height:24px; accent-color:var(--focus); }
+.sample-lens button { justify-self:start; background:transparent; color:var(--focus); border:0; padding:.2rem 0; }
+.sample-directory details > a { display:block; margin:.5rem 0; color:var(--focus); }
+.sample-tools { margin:.8rem 0 .15rem; }
+.sample-plan { padding:0; list-style:none; }
+.sample-plan li { display:flex; gap:.75rem; padding:.4rem 0; border-top:1px solid var(--line); }
+.sample-plan b { min-width:2ch; color:var(--accent); }
+.sample-plan button { color:var(--focus); background:none; border:0; text-align:left; padding:0; font:inherit; text-decoration:underline; }
+.sample-directory label { display:grid; gap:.2rem; font-size:.85rem; font-weight:700; }
+.sample-directory :is(select,input) { width:100%; min-width:0; font:inherit; padding:.5rem; border:1px solid var(--line); border-radius:5px; background:white; color:var(--ink); }
+.sample-filters { display:grid; grid-template-columns:1fr 1fr; gap:.7rem; margin:.7rem 0; }
+.sample-directory label[hidden] { display:none; }
+#sample-count,.sample-directory summary small { display:block; font-size:.8rem; font-weight:500; color:var(--muted); }
+.sample-pages { justify-content:flex-start; margin-top:.65rem; }
+.sample-pages button:disabled { opacity:.55; }
+@container (max-width:420px) { .sample-tracks { width:28%; } }

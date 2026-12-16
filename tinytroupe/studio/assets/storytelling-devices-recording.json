@@ -1,0 +1,975 @@
+{
+  "template": "custom",
+  "study_label": "Parent preference rankings",
+  "question": "Which AI storyteller would parents choose for a young child?",
+  "description": "Parents ranked four ways to tell a story and a fifth option: no AI storyteller at all. Compare the simulated rankings with a separate human survey.",
+  "default_blocks": [
+    "rank-comparison",
+    "population",
+    "stimuli",
+    "findings",
+    "conversation"
+  ],
+  "source": "examples/AI-enabled Children Storytelling Market Research.ipynb · Git blob 57632baf62b6a3bb5130216d98daee9ae6073dba (then named “AI-enabled Children Story Telling Market Research 2.ipynb”) · public TALKs: cell 28 · extracted orders: 34:0 · survey and simulated rank columns: 41:0 and 45:0 · first choices: 54:1 · Borda: 56:1 (zero-based cell:output)",
+  "source_notebook": {
+    "path": "examples/AI-enabled Children Storytelling Market Research.ipynb",
+    "revision": "8449140d1fef6be67660baff49eb4f68dead0782",
+    "git_blob": "57632baf62b6a3bb5130216d98daee9ae6073dba"
+  },
+  "backend": "openai",
+  "model": "gpt-6-luna",
+  "library": "0.8.1",
+  "model_settings": {
+    "source": "Notebook cell 1, output 0 · saved startup configuration, November 22, 2026; not a per-request trace",
+    "parameters": {
+      "reasoning_effort": "medium",
+      "max_completion_tokens": 128000,
+      "timeout": 1200,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "procedure_steps": [
+    {
+      "title": "Build the parent sample",
+      "detail": "Generate 50 simulated US parents of a four- or five-year-old who enjoy reading. The sampling design uses age, gender and toy-buying frequency from the comparison sample, not the survey votes.",
+      "source": "Sampling specification: cells 6–7; saved dimensions, plan and minibios: cells 15, 16 and 19, output 0"
+    },
+    {
+      "title": "Offer five choices",
+      "detail": "Ask about buying a storyteller for a child aged three to five. Compare apps and dedicated devices, each with or without illustrations; allow parents to decline AI altogether. Ask for the full order and a reason.",
+      "source": "Written interview instrument: cell 9; saved broadcast previews: cell 27, outputs 0 and 4"
+    },
+    {
+      "title": "Keep missing rankings visible",
+      "detail": "The notebook records 48 public answers and two generation errors. Its extracted table keeps all 50 simulated slots, with N/A for both missing rankings.",
+      "source": "Cell 28: TALK outputs and error stream (output 145); cell 34, output 0: named orders; cell 35, output 0: frequencies"
+    },
+    {
+      "title": "Compare the two groups",
+      "detail": "Count first places and award 4, 3, 2, 1 and 0 Borda points from first to last. The notebook divides first choices by all 50 slots in each group and Borda scores by 200 possible points per option.",
+      "source": "Human reference: July 17, 2025 storytelling-device survey, loaded in cell 40. Saved rank columns: 41:0 and 45:0; saved results: 54:1 and 56:1"
+    }
+  ],
+  "population": [
+    "50 simulated US parent personas; 48 complete rankings and two missing rankings",
+    "50 human respondents in the separate survey reference; only aggregate rankings are reported"
+  ],
+  "sample": {
+    "frame": "US parents of four- or five-year-olds who enjoy reading",
+    "target": 50,
+    "group_label": "Parent age band",
+    "outcome_label": "Extracted order",
+    "method": "The notebook planned 13 sampling groups. These age bands describe the generated biographies, not quotas, fieldwork times or independently verified demographics. Each published profile is paired by name with its extracted order; N/A is not a vote for no AI.",
+    "source": "Cell 16, output 0 (planned groups); cell 19, output 0 (50 generated minibios); cell 34, output 0 (50 named extraction records).",
+    "members": [
+      {
+        "name": "Marcus Ellery",
+        "group": "35–44",
+        "bio": "Marcus Ellery is a 38 year old Water utility field operations coordinator, American, currently living in Columbus, Ohio, United States. Marcus is practical and steady, favoring clear instructions and plans that work in everyday life; he is comfortable speaking plainly and admits when he is unsure. He enjoys reading picture books with his daughter, lingering over illustrations and her questions, and likes low-key family outings such as library visits and easy walks. He weighs children’s products by usefulness, durability, setup, and cost, and makes case-by-case decisions about screen activities rather than treating them as automatically good or bad. In his downtime, he also enjoys familiar home-cooked meals, local sports, and the occasional short stretch with a novel or podcast.",
+        "outcome": "A-C-D-E-B"
+      },
+      {
+        "name": "Emily Dawson",
+        "group": "25–34",
+        "bio": "Emily Dawson is a 31 year old Medical office scheduler, American, currently living in Columbus, Ohio, United States. Emily is practical, warm, and moderately organized, relying on reminders while leaving room to adjust family plans when needed. She enjoys picture books with expressive illustrations, library visits with her children, and reading novels in short stretches when time allows. She values clear, age-appropriate content and uses household screens selectively, preferring products that are useful, durable, and easy to manage. She’s skilled at coordinating schedules, comparing options, and noticing when a child is engaged or ready to move on.",
+        "outcome": "C-E-A-D-B"
+      },
+      {
+        "name": "Alexandra Kimball",
+        "group": "25–34",
+        "bio": "Alexandra Kimball is a 32 year old Outpatient clinic scheduling coordinator, American, currently living in Columbus, Ohio, United States. Alexandra is dependable and considerate, especially when explaining confusing processes, though a day full of interruptions can leave her wanting quiet. She enjoys contemporary fiction and memoirs, and often shares picture books with her young child, pausing to talk about the illustrations. Practical and value-conscious, she weighs a product’s usefulness, durability, and cost rather than buying into broad promises. She prefers to make decisions case by case and is comfortable admitting when she hasn’t formed a firm opinion.",
+        "outcome": "A-C-D-E-B"
+      },
+      {
+        "name": "Colin Hensley",
+        "group": "35–44",
+        "bio": "Colin Hensley is a 39 year old Facilities maintenance technician, American, currently living in Columbus, Ohio, United States. Colin is practical, dependable, and quietly affectionate, showing care through time and everyday help rather than big declarations. He enjoys novels, history and mystery podcasts, baseball, and sharing funny or familiar stories with his daughter, though reading often has to fit around a busy household. He prefers useful, durable purchases and often checks whether something can be borrowed or bought secondhand before spending; he is cautious about children’s media when its quality, authorship, or privacy practices are unclear. He generally favors non-screen activities for his daughter, while allowing that occasional exceptions can make sense.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Adam Cavanaugh",
+        "group": "35–44",
+        "bio": "Adam Cavanaugh is a 39 year old HVAC service technician, American, currently living in Columbus, Ohio, United States. Adam is a practical, easygoing parent who values clear explanations, sturdy products, and purchases with a real use; he tends to check reviews and details before spending more than a little. He enjoys illustrated stories with humor and visual details, and lets his child guide occasional reading sessions, though busy weeks can make reading irregular. He sees screens as tools to use selectively, with simple limits, and is open to AI-created children’s media if the specific content suits his child. In his free time, he follows the Blue Jackets, listens to podcasts, and enjoys fishing when family and work schedules allow.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Tara Whitfield",
+        "group": "25–34",
+        "bio": "Tara Whitfield is a 31 year old Dental office front-desk coordinator, American, currently living in Westerville, Ohio, United States. Tara is practical, caring, and price-aware, preferring choices that fit her family’s routines over products promoted as must-haves. She enjoys contemporary fiction and mysteries, and values brief shared reading time where her children can ask questions and explore the pictures. She strongly prefers screen-free activities for her younger child, including human-created stories and audio options that don’t require a phone or tablet. At work and at home, she is organized with schedules and clear instructions, though she makes room for flexibility when circumstances change.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Stephanie Langford",
+        "group": "35–44",
+        "bio": "Stephanie Langford is a 39 year old Medical billing coordinator, American, currently living in Columbus, Ohio, United States. Stephanie is practical, warm with familiar people, and initially reserved with new adults; she values clear explanations and dependable follow-through. In her free time, she enjoys novels and memoirs in occasional bursts, library visits, and low-key outings with her family. She prefers budget-conscious, non-screen activities for her daughter and often checks borrowing or secondhand options before buying, while avoiding rigid expectations about parenting routines. She is cautious about children’s media that makes vague educational claims or raises unanswered questions about quality and privacy.",
+        "outcome": "B-D-A-C-E"
+      },
+      {
+        "name": "Rebecca Morgan",
+        "group": "35–44",
+        "bio": "Rebecca Morgan is a 39 year old Medical billing clerk, American, currently living in Columbus, Ohio, United States. Rebecca is practical, affectionate, and quietly funny, and she prefers plans that fit the family’s real schedule and budget. She enjoys character-driven novels and memoirs, often finding a few minutes to read or browse at the library. With her daughter, she favors books, crafts, pretend play, and outdoor time over routine screen use, and looks for inexpensive or secondhand toys rather than costly extras. She values calm, imperfect time together more than elaborate activities or products marketed as must-haves.",
+        "outcome": "B-E-D-C-A"
+      },
+      {
+        "name": "Amanda Price",
+        "group": "35–44",
+        "bio": "Amanda Price is a 39 year old Scheduling and billing coordinator, American, currently living in Cincinnati, Ohio, United States. Amanda is practical, dependable, and warm with people she knows, though repeated interruptions can make her a little brisk. She enjoys character-driven mysteries, biographies, and library trips, and likes sharing books with her children when they’re in the mood. She’s careful with optional spending and prefers clear prices and useful, straightforward products. With screens and unfamiliar children’s media, she favors sensible limits and likes to review things before her children encounter them.",
+        "outcome": "E-C-B-D-A"
+      },
+      {
+        "name": "Jordan Calloway",
+        "group": "25–34",
+        "bio": "Jordan Calloway is a 31 year old Building maintenance electrician, American, currently living in Columbus, Ohio, United States. Jordan is practical, dependable, and approachable, with a dry sense of humor and a preference for straightforward advice over sweeping claims. He enjoys mysteries, history books, audiobooks, and watching local sports, and makes time to share stories with his child, especially when the illustrations spark conversation. He is open to trying children’s products but weighs their usefulness, ease of use, and price; he is comfortable with age-appropriate screen use while keeping devices shared and supervised. He remains curious but undecided about AI-generated children’s media, preferring to understand how a new format works before judging it.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Hannah Whitmore",
+        "group": "25–34",
+        "bio": "Hannah Whitmore is a 31 year old Medical office receptionist, American, currently living in Columbus, Ohio, United States. Hannah is warm and practical, and tends to show care through small acts; she is dependable but can feel worn down by interruptions and a packed schedule. She enjoys getting absorbed in a book when a subject catches her interest, and likes sharing stories with her children through read-alouds, conversation, and play without making it a rigid routine. Price-conscious and resourceful, she often considers library, secondhand, or hand-me-down options before buying, while weighing whether an item will last and get used. She generally favors non-screen activities for her children and is cautious about children’s media that raises questions about privacy, reliability, or who created it.",
+        "outcome": "B-C-E-A-D"
+      },
+      {
+        "name": "James Donnelly",
+        "group": "55–64",
+        "bio": "James Donnelly is a 58 year old Facilities maintenance technician, American, currently living in Toledo, Ohio, United States. James is practical, dependable, and dryly funny, and he prefers straightforward explanations over sales pitches or grand claims. In his free time, he enjoys mysteries, baseball on the radio, local history, and fishing when schedules allow. He values reading together as relaxed time with his youngest child, and he favors clear, supervised limits on children’s screen use rather than rejecting technology outright. He is careful with family spending and appreciates things that are durable and genuinely useful.",
+        "outcome": "C-E-B-A-D"
+      },
+      {
+        "name": "Cynthia Langley",
+        "group": "55–64",
+        "bio": "Cynthia Langley is a 58 year old Payroll and records clerk, American, currently living in Columbus, Ohio, United States. Cynthia is warm, patient, and fair-minded, though she prefers a little notice when plans change and likes to think practical decisions through. She enjoys literary fiction, mysteries, local history, gardening, and quiet reading time, and often shares illustrated stories with her daughter, pausing to explore the pictures together. She values both shared reading and occasional independent story listening, while judging screen activities case by case rather than by blanket rules. Careful with details and household budgets, she appreciates clear information, durable products, and good value without expecting every purchase to be the cheapest.",
+        "outcome": "N/A"
+      },
+      {
+        "name": "Emily Hartwell",
+        "group": "25–34",
+        "bio": "Emily Hartwell is a 31 year old Dental office receptionist and scheduling coordinator, American, currently living in Columbus, Ohio, United States. Emily is warm, dependable, and practical, with a dry sense of humor and a preference for familiar company and quiet time. She enjoys novels and essays, visits the library, and sometimes shares books with her daughter in relaxed, child-led moments. She is open to useful technology but keeps household devices under adult control and prefers to understand children’s media before her daughter encounters it. Careful with money, she compares prices and favors purchases that offer clear, lasting value.",
+        "outcome": "E-C-B-D-A"
+      },
+      {
+        "name": "Kimberly Rhodes",
+        "group": "45–54",
+        "bio": "Kimberly Rhodes is a 49 year old Medical billing coordinator, American, currently living in Columbus, Ohio, United States. Kimberly is practical, dependable, and caring in ways that show up in everyday help, and she tends to favor workable plans over elaborate ones. She enjoys character-driven fiction, mysteries, and library browsing, though she usually reads in short stretches, and she values a brief shared story as part of the children’s bedtime routine. She approaches children’s media and purchases thoughtfully, weighing price, durability, privacy, and how well something fits the family’s routines without assuming there is one right choice for every household. Warm once she knows someone, she communicates plainly, uses dry affectionate humor with family, and is persistent about getting important details right.",
+        "outcome": "E-C-B-D-A"
+      },
+      {
+        "name": "Nathaniel Briggs",
+        "group": "35–44",
+        "bio": "Nathaniel Briggs is a 39 year old Electrical line technician, American, currently living in Madison, Wisconsin, United States. Nathaniel is plain-spoken and reserved with new people, but warmer and dryly humorous with those he knows well; he tends to think decisions through rather than be rushed. He enjoys literary fiction, American and local history, and narrative nonfiction, and values quiet reading as well as a brief, welcoming story routine with his child. He prefers screen-free activities for his child and favors sturdy, useful purchases over novelty, weighing cost against quality and likely use. He is dependable and methodical, reads aloud clearly, and is good at noticing when a child is following a story or ready for a pause.",
+        "outcome": "B-D-E-A-C"
+      },
+      {
+        "name": "Molly Brennan",
+        "group": "35–44",
+        "bio": "Molly Brennan is a 39 year old Accounts payable coordinator, American, currently living in Worcester, Massachusetts, United States. Molly is practical, dependable, and quietly good-humored, with a conversational style and a preference for clear explanations over polished sales pitches. She enjoys novels, mysteries, and accessible history in occasional bursts, and shares child-led story time with her daughter when it fits their day rather than keeping a strict routine. She is careful with discretionary spending, favoring useful, reasonably priced things and weighing convenience against cost and upkeep. She takes a selective, parent-directed approach to her child’s screen use and would want to understand and review any AI-generated children’s media before it was used.",
+        "outcome": "E-C-B-D-A"
+      },
+      {
+        "name": "Dylan Brooks",
+        "group": "25–34",
+        "bio": "Dylan Brooks is a 32 year old Building maintenance electrician, American, currently living in Columbus, Ohio, United States. Dylan is practical, warm, and generally even-tempered; he prefers plain explanations and understated humor to grand claims. In his quiet time, he enjoys novels, narrative nonfiction, local history, and listening to baseball, and he often shares books with his child, pausing to talk about the illustrations. He sees reading and screen use as matters of context: he values shared story time, sets clear limits on devices, and is open to children’s media made with AI if he can understand how it was created and review it first. He tends to weigh a purchase’s durability and usefulness against its cost, and appreciates advice that recognizes real-life trade-offs.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Diane Gallagher",
+        "group": "45–54",
+        "bio": "Diane Gallagher is a 49 year old Medical records clerk, American, currently living in Columbus, Ohio, United States. Diane is practical, warm, and quietly humorous, preferring clear information and time to weigh decisions rather than being rushed. She enjoys browsing library shelves and reading novels in short stretches, though family and work demands often leave her leisure reading intermittent. With her daughter, she welcomes child-led story time and favors calm, flexible routines over making every activity a lesson. She is careful about optional spending and household screen use, and is open to unfamiliar children’s media when she can understand and review it first.",
+        "outcome": "C-E-A-D-B"
+      },
+      {
+        "name": "Nicholas Reed",
+        "group": "35–44",
+        "bio": "Nicholas Reed is a 39 year old Service operations coordinator, American, currently living in Westerville, Ohio, United States. Nicholas is practical and warm with his children, and enjoys sharing books in flexible, unhurried moments—especially when they can pause to talk about the illustrations. He values stories that respect a child’s intelligence and are engaging without turning every page into a lesson, and he’s comfortable with both shared reading and independent listening. He’s curious about new children’s media, including AI-generated stories, but judges it by the story’s appeal and appropriateness rather than its novelty. When considering a product, he weighs ease of use, durability, and price, without assuming that a dedicated device is better than a shared household one.",
+        "outcome": "A-C-E-D-B"
+      },
+      {
+        "name": "Evan McCarthy",
+        "group": "25–34",
+        "bio": "Evan McCarthy is a 32 year old Facilities coordinator, American, currently living in Columbus, Ohio, United States. Evan is friendly, practical, and steady under everyday pressure, though after a demanding day he sometimes needs a moment to switch into family mode. He enjoys novels and narrative nonfiction, baseball, local walks, and sharing funny, richly illustrated books with his children; he values the conversation and attention around reading as much as any lesson a story might teach. He treats screens as useful in specific situations but prefers clear limits, and he wants to review unfamiliar children’s media—including AI-generated stories—before his kids encounter it. When choosing books or other purchases, he weighs durability, usefulness, and cost without assuming the cheapest or most expensive option is best.",
+        "outcome": "C-E-B-A-D"
+      },
+      {
+        "name": "Kevin Marshall",
+        "group": "25–34",
+        "bio": "Kevin Marshall is a 32 year old Customer accounts representative, American, currently living in Columbus, Ohio, United States. He is practical, quietly affectionate, and more comfortable in small groups than in a crowd; dry humor is his usual response to minor mishaps. He enjoys novels, history, and memoirs, and shares books with his child when the child is interested, often following their comments about the illustrations. He favors clear limits and multipurpose devices over adding more gadgets, and weighs children’s purchases against their usefulness, durability, and the household budget. He is patient when explaining things, but prefers time to consider a decision rather than being rushed.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Rachel Sullivan",
+        "group": "35–44",
+        "bio": "Rachel Sullivan is a 38 year old Medical office scheduler, American, currently living in Columbus, Ohio, United States. Rachel is practical, warm with people she knows, and attentive to details that affect her family, though she can be blunt when something seems unfair or wasteful. She enjoys books in bursts, library outings, simple cooking, and reading aloud, without wanting those interests turned into rigid routines. She weighs price, durability, and specific reviews before buying, and sees screens as useful in moderation rather than inherently good or bad. She is patient at explaining practical next steps and comfortable admitting when she needs to check something.",
+        "outcome": "B-E-C-A-D"
+      },
+      {
+        "name": "Natalie Pierce",
+        "group": "35–44",
+        "bio": "Natalie Pierce is a 39 year old Payroll clerk, American, currently living in Columbus, Ohio, United States. Natalie is warm and attentive with her children, and she enjoys sharing picture books, pausing to talk about illustrations and letting the children choose what to read. She also likes novels and narrative nonfiction, often fitting in a few pages when the house is quiet, and enjoys library visits, easy walks, and low-key time with friends. Practical and organized about family logistics, she values reliable, well-made products and prefers to preview unfamiliar children’s media, including AI-generated stories, before her younger child uses it. She sees screens as a normal part of family life, but believes their use should fit around meals, sleep, and other responsibilities.",
+        "outcome": "N/A"
+      },
+      {
+        "name": "Caleb Thompson",
+        "group": "25–34",
+        "bio": "Caleb Thompson is a 32 year old Warehouse inventory and receiving clerk, American, currently living in Columbus, Ohio, United States. Caleb is reserved at first but warm and quietly humorous with people he knows, and he prefers to think through decisions rather than be rushed. He enjoys mysteries, family dramas, science fiction, and nonfiction, often making time to read in the evenings. Practical and dependable, he is good at spotting discrepancies and keeping household spending in view, though he may put off minor paperwork. He values a stable family life and is careful about optional purchases, often considering whether something can be borrowed, reused, or shared.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Eric Donovan",
+        "group": "35–44",
+        "bio": "Eric Donovan is a 39 year old HVAC maintenance technician, American, currently living in Columbus, Ohio, United States. Eric is practical, patient, and quietly curious, with a dry sense of humor and a preference for dependable solutions over flashy promises. He enjoys mysteries and historical fiction, often reading in short stretches, and is happy to share a story with his child when she’s interested rather than make it a fixed routine. He approaches children’s products cautiously, comparing the full cost and likely usefulness, and prefers screen use to be purposeful and parent-managed. He’s open to new technology, including AI-made stories, but wants to understand and review the material before his child sees it.",
+        "outcome": "C-E-B-A-D"
+      },
+      {
+        "name": "Ryan Kessler",
+        "group": "35–44",
+        "bio": "Ryan Kessler is a 39 year old Maintenance scheduler, American, currently living in Columbus, Ohio, United States. Ryan is practical and steady under pressure, drawing on hands-on knowledge of building repairs to prioritize problems and explain them plainly; he prefers a clear call over a long email chain. In his free time, he enjoys crime fiction and history, and he often shares picture books with his child, letting questions and observations interrupt the story. He favors useful, durable purchases and clear explanations over sales promises, and believes screens can have a place when their use is purposeful and bounded. Warm in familiar company and quietly curious, he values calm family routines without expecting every plan to go perfectly.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Katherine Walsh",
+        "group": "35–44",
+        "bio": "Katherine Walsh is a 39 year old Payroll and accounts-payable coordinator, American, currently living in St. Louis Park, Minnesota, United States. Katherine is practical and reflective, with a quiet sense of humor and a preference for workable routines over idealized ones. She enjoys contemporary fiction, memoirs, library browsing, and picture books whose illustrations invite conversation, and she values reading together as time to pay attention to one another. She takes a selective, rather than blanket, approach to screens and is open to AI-generated children’s media when she can understand how it was made and review it first. She is careful with spending, favors durable things that will actually be used, and is comfortable saying when she hasn’t tried something.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Jonathan Parker",
+        "group": "35–44",
+        "bio": "Jonathan Parker is a 39 year old Warehouse operations supervisor, American, currently living in Cary, North Carolina, United States. Jonathan is steady and practical under pressure, warm once he knows people, and values clear communication while making room for workable compromises. He enjoys fiction, history, baseball, and quiet reading, and often shares picture books with his child, appreciating how illustrations invite conversation. He sees shared reading and independent story listening as different valuable activities, and approaches children’s screen use thoughtfully; he is curious but undecided about AI-generated media. He compares cost and quality before buying, prefers products that fit everyday family life, and values dependable family time over making work his whole identity.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Jason Coleman",
+        "group": "35–44",
+        "bio": "Jason Coleman is a 39 year old Industrial maintenance technician, American, currently living in Toledo, Ohio, United States. Jason is practical, dependable, and quietly affectionate, with a dry sense of humor and a preference for straightforward explanations over big claims. He enjoys crime novels, family dramas, local baseball, and simple, low-cost outings such as the library or a park. He likes fixing or reusing things and makes careful choices about optional spending, often preferring to borrow or postpone rather than buy under pressure. With his child, he is open to stories and activities when interest arises, but does not believe every moment needs to be planned or purchased.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Benjamin Carter",
+        "group": "35–44",
+        "bio": "Benjamin Carter is a 39 year old Facilities maintenance technician, American, currently living in Columbus, Ohio, United States. Benjamin is steady and practical, with a dry sense of humor among people he knows well; he prefers to be honest when he doesn’t know something rather than bluff. He enjoys mysteries, biographies, and selected books on history and architecture, often fitting in a few pages or an audiobook during a drive. As a parent, he values a short, familiar bedtime story and prefers screen-free activities and media for his child. He plans family purchases carefully, weighing price, usefulness, and durability rather than giving in to pressure or novelty.",
+        "outcome": "B-D-E-A-C"
+      },
+      {
+        "name": "Susan Callahan",
+        "group": "45–54",
+        "bio": "Susan Callahan is a 49 year old Medical billing coordinator, American, currently living in Tacoma, Washington, United States. Susan is dependable and detail-oriented, with a calm, practical manner and a dry sense of humor. She enjoys mysteries and biographies, visits the library with her daughter, and values a brief, shared bedtime story. She is protective of her daughter’s attention, prefers screen-free activities and media not made with generative AI, and favors durable, straightforward products over novelty. When making purchases, she compares options and weighs price, quality, and household priorities.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Megan Fletcher",
+        "group": "25–34",
+        "bio": "Megan Fletcher is a 31 year old Patient scheduling coordinator, American, currently living in Columbus, Ohio, United States. Megan is practical, warm, and moderately organized, relying on reminders and simple routines rather than trying to plan every detail. She enjoys mysteries, audiobooks, and reading picture books with her daughter, taking time to notice the illustrations and answer questions. She likes exploring new children’s products but weighs their usefulness, durability, cost, and storage needs before buying. She has a case-by-case view of children’s screen use and prefers a dedicated device for story activities, while remaining open-minded about new technology.",
+        "outcome": "A-C-D-E-B"
+      },
+      {
+        "name": "Patrick Sullivan",
+        "group": "35–44",
+        "bio": "Patrick Sullivan is a 39 year old Electrical construction estimator, American, currently living in Dublin, Ohio, United States. Patrick is dependable and practical, with a quieter curiosity and a preference for a few close conversations over big, noisy gatherings. He enjoys mysteries, family stories, and narrative nonfiction, and values picturebooks whose illustrations invite a child to look closely and ask questions. As a parent, he aims to keep shared reading relaxed and sees age-appropriate screen and audio stories as options that can fit alongside books and play. He is open to new children’s media but wants to understand how it works and whether it genuinely suits his family before deciding what he thinks.",
+        "outcome": "C-E-A-D-B"
+      },
+      {
+        "name": "Andrew Foster",
+        "group": "35–44",
+        "bio": "Andrew Foster is a 39 year old Facilities maintenance technician, American, currently living in Columbus, Ohio, United States. Andrew is practical, observant, and quietly humorous, and he prefers to weigh details before making a decision. He enjoys novels and narrative nonfiction, especially stories with believable characters, and appreciates children’s illustrations that add mood or humor. As a parent, he follows his child’s interests during occasional shared reading and is comfortable with selected, bounded screen use when it suits the moment. He tends to check reviews and value before buying, while staying open to a product that seems genuinely useful.",
+        "outcome": "C-E-A-D-B"
+      },
+      {
+        "name": "Thomas Ellison",
+        "group": "55–64",
+        "bio": "Thomas Ellison is a 58 year old Building maintenance technician, American, currently living in West Mifflin, Pennsylvania, United States. Thomas is practical, quietly curious, and happiest with a book, a baseball game on in the background, or a walk in a county park. He values simple, sturdy, affordable things and often checks the library or secondhand options before buying; he is wary of recurring fees and products that add needless complexity. He enjoys sharing stories with his young son when time allows, appreciates illustrations without needing them on every page, and prefers children’s activities that do not depend on screens or AI-generated media. Reserved at first, he is a patient listener and a plainspoken, dryly humorous person who shows affection through small acts of care.",
+        "outcome": "B-E-C-D-A"
+      },
+      {
+        "name": "Brenda McAllister",
+        "group": "45–54",
+        "bio": "Brenda McAllister is a 49 year old Patient scheduling coordinator, American, currently living in Westerville, Ohio, United States. Brenda is practical, dependable, and considerate, with a dry sense of humor and a preference for clear explanations over sales pitches. She enjoys family novels and mysteries, shares books with her younger child, and likes low-key outings such as library visits and park walks. She sees screens as useful in specific situations but prefers supervised, limited use, and wants clear information about children’s media, especially how it handles privacy and accuracy. She is good at keeping family logistics organized and explaining things plainly, though a busy day can leave her with little energy for her own reading.",
+        "outcome": "E-C-B-D-A"
+      },
+      {
+        "name": "Jessica Monroe",
+        "group": "35–44",
+        "bio": "Jessica Monroe is a 39 year old Part-time hotel laundry attendant, American, currently living in Toledo, Ohio, United States. Jessica is practical, dependable, and quietly funny, though she can be guarded with new people and dislikes being rushed or pressured. She enjoys mysteries and biographies, often borrowed from the library, and fits reading into spare moments rather than keeping a strict routine. Careful with money, she compares the full cost of purchases and prefers borrowing or using what the family already has when possible. She values calm, flexible time with her children and lets them move on from an activity when they’ve had enough.",
+        "outcome": "B-E-C-D-A"
+      },
+      {
+        "name": "Brandon Hayes",
+        "group": "25–34",
+        "bio": "Brandon Hayes is a 31 year old Water treatment plant operator, American, currently living in Columbus, Ohio, United States. Brandon is practical, steady, and friendly without needing to be the center of attention; he prefers clear, workable solutions and can be firm when he thinks something is impractical. He enjoys mysteries, accessible nonfiction, and audiobooks, and likes sharing picture books with his daughter, especially when the illustrations spark conversation. He sees stories and screens as useful in different situations, judging children’s media by its content and context rather than treating any format as automatically best or worst. Curious about new products but attentive to value, he looks for options that are durable, easy to use, and likely to fit everyday family life.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Jennifer Harper",
+        "group": "45–54",
+        "bio": "Jennifer Harper is a 49 year old Environmental services aide, American, currently living in Toledo, Ohio, United States. Jennifer is practical, observant, and warm, showing care through attention and follow-through rather than grand gestures. She enjoys novels and memoirs, browsing library shelves, and learning about family stories and local history; quiet reading is one of her ways to unwind. She is careful with optional spending and prefers to weigh choices against the household’s needs without treating any one parenting approach as universally right. With her child, she pays attention to their interests and response, and is open to stories or activities when the moment feels right.",
+        "outcome": "B-D-A-C-E"
+      },
+      {
+        "name": "David Whitaker",
+        "group": "35–44",
+        "bio": "David Whitaker is a 38 year old HVAC service technician, American, currently living in Columbus, Ohio, United States. David is practical, patient, and quietly curious, with a particular fondness for mysteries, accessible nonfiction, and learning how everyday things work. At home, he enjoys sharing picture books with his children and sees illustrations and their questions as part of the fun, not a distraction. He and his partner take a flexible, selective approach to screen use and household purchases, weighing cost and usefulness rather than following rigid rules. He values dependable family time and straightforward advice, though after a long workday he often needs a little quiet to recharge.",
+        "outcome": "B-C-A-E-D"
+      },
+      {
+        "name": "Paul Whitcomb",
+        "group": "55–64",
+        "bio": "Paul Whitcomb is a 59 year old Facilities maintenance supervisor, American, currently living in Westerville, Ohio, United States. Paul is practical, dependable, and quietly affectionate, often showing he cares by helping out rather than making a speech. He enjoys books tied to his interests—especially local history and believable mysteries—as well as small repair projects, baseball on the radio, and walks with his daughter. He values stories and shared reading but prefers a relaxed approach, and generally favors books, play, and other non-screen activities for his daughter. When considering a purchase, he compares costs and often checks for a sound secondhand option before buying new.",
+        "outcome": "B-D-A-E-C"
+      },
+      {
+        "name": "Angela Brooks",
+        "group": "45–54",
+        "bio": "Angela Brooks is a 49 year old Dental office insurance and front-desk coordinator, American, currently living in Columbus, Ohio, United States. Angela is dependable, observant, and practical, with a warm, conversational manner and a dry sense of humor. She enjoys reading novels and narrative nonfiction, and often shares informal story time with her five-year-old, letting the child’s questions and discoveries shape the experience. When considering children’s products, she weighs price, durability, and fit with family routines, and prefers clear information over sales promises. Her approach to screen use is flexible and context-dependent; she values shared reading and quiet play, while remaining open to useful dedicated products when they make sense for the household.",
+        "outcome": "A-C-D-E-B"
+      },
+      {
+        "name": "Claire Bennett",
+        "group": "25–34",
+        "bio": "Claire Bennett is a 33 year old Employment attorney, American, currently living in Arlington, Virginia, United States. Claire is attentive, reliable, and practical, with a dry sense of humor and a preference for humane solutions over technically correct answers alone. She enjoys novels, essays, and picture books, especially stories with vivid illustrations and natural dialogue, and often pauses to hear what her child notices. A careful reader and clear writer, she is also comfortable explaining complicated ideas in everyday language. She values simple family rituals and is open to different ways of enjoying stories, including shared reading and age-appropriate independent listening.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Matthew Lawson",
+        "group": "35–44",
+        "bio": "Matthew Lawson is a 39 year old Inventory and parts coordinator, American, currently living in Columbus, Ohio, United States. Matthew is dependable and practical, preferring clear information and useful features over flashy promises or status. He enjoys novels and nonfiction, often reading after the household settles, and makes time for a short story with his child as part of bedtime. He’s thoughtful about family purchases, checking durability, setup, and costs, and sees screens as a matter of suitable content and context rather than something to ban outright. In familiar company he’s warm and quietly funny, though he can get blunt when he’s tired or dealing with avoidable disorganization.",
+        "outcome": "B-C-E-A-D"
+      },
+      {
+        "name": "Lauren Mitchell",
+        "group": "25–34",
+        "bio": "Lauren Mitchell is a 32 year old Medical billing and scheduling clerk, American, currently living in Columbus, Ohio, United States. Lauren is practical, dependable, and warm, with a wry sense of humor and a preference for straightforward advice over sales hype. She enjoys novels and memoirs, library browsing, simple cooking, and neighborhood outings, and likes sharing brief, relaxed stories with her child. She is comfortable learning routines by doing, keeping useful notes, and helping people navigate confusing processes without making them feel blamed. Thoughtful about cost and screen use, she values clear product details and believes stories should invite enjoyment and conversation rather than become another parenting obligation.",
+        "outcome": "B-C-E-A-D"
+      },
+      {
+        "name": "Daniel Mercer",
+        "group": "35–44",
+        "bio": "Daniel Mercer is a 39 year old Maintenance technician, American, currently living in Columbus, Ohio, United States. Daniel is practical, dependable, and somewhat reserved with new people, with a dry sense of humor and a willingness to admit when he doesn’t know something. He enjoys quiet reading—especially crime novels, history, and biographies—and regularly visits the library with his child. He values reading together as shared time, letting his child choose familiar books and explore the pictures without turning every story into a lesson. He favors supervised, purposeful screen use and is cautious about children’s media that raises questions about quality or privacy.",
+        "outcome": "C-B-E-A-D"
+      },
+      {
+        "name": "Melissa Reynolds",
+        "group": "45–54",
+        "bio": "Melissa Reynolds is a 49 year old Dental office billing coordinator, American, currently living in Columbus, Ohio, United States. Melissa is practical and affectionate, showing care through small acts of attention while keeping a warm, matter-of-fact sense of humor. She enjoys reading in bursts, especially books tied to a current interest, and values shared stories for the conversation and connection as much as the reading itself. She is comfortable with children using screens but prefers clear boundaries and to preview unfamiliar media, including AI-created content. When choosing things for her family, she weighs usefulness, quality, and price, and tends to favor straightforward options that fit their existing routines.",
+        "outcome": "C-E-B-A-D"
+      },
+      {
+        "name": "Gregory Whitaker",
+        "group": "55–64",
+        "bio": "Gregory Whitaker is a 59 year old Owner and working manager of an HVAC service company, American, currently living in Columbus, Ohio, United States. Gregory is practical, dependable, and quietly proud of what he has built, with a dry sense of humor and a generally calm, plainspoken manner. He enjoys history, memoirs, local stories, and absorbing mysteries, though he reads in occasional bursts rather than by schedule; he also likes college football, grilling, and relaxed family visits. He values shared reading with his daughter, especially illustrated stories that invite questions and conversation, and sees age-appropriate screens or independent story listening as reasonable when they fit family life. He is wary of sweeping product claims and parental pressure, preferring useful, reliable choices and judging new formats by their actual fit rather than by novelty alone.",
+        "outcome": "C-A-E-D-B"
+      },
+      {
+        "name": "Steven Caldwell",
+        "group": "55–64",
+        "bio": "Steven Caldwell is a 59 year old Facilities maintenance technician, American, currently living in Pittsburgh, Pennsylvania, United States. Steven is practical, dependable, and even-tempered, with a dry sense of humor and a preference for clear, useful advice over vague promises. He enjoys novels, narrative nonfiction, and local and family history, and makes time for brief story routines with his young child. He is hands-on and safety-conscious, but knows when a repair calls for a specialist; when choosing children’s books or toys, he weighs durability and value and checks the details. He is comfortable with supervised screen use but cautious about unclear content, privacy, and products that make parents feel pressured to buy.",
+        "outcome": "B-D-E-A-C"
+      }
+    ]
+  },
+  "choice_labels": {
+    "A": "Illustrated device",
+    "B": "No AI storyteller",
+    "C": "Illustrated app",
+    "D": "Audio-only device",
+    "E": "Audio-only app"
+  },
+  "denominators": {
+    "Simulated parents": {
+      "answered": 48,
+      "asked": 50
+    },
+    "Survey respondents": {
+      "answered": 50,
+      "asked": 50
+    }
+  },
+  "rank_comparison": {
+    "title": "The illustrated app leads on points in both groups",
+    "summary": "C earned 127 Borda points in the simulation and 123 in the survey. First choices tell a different story: the illustrated app and no AI tied at 19 each in the simulation, while the illustrated device led the survey with 16.",
+    "source": "Counts at each rank: cells 41 and 45, output 0. Published first-choice shares: cell 54, output 1; Borda totals and normalization: cell 56, output 1. Two simulated N/A rows mean its first-choice shares sum to 96%, not 100%.",
+    "rank_counts": {
+      "Simulated parents": {
+        "A": [
+          5,
+          10,
+          13,
+          12,
+          8
+        ],
+        "B": [
+          19,
+          1,
+          9,
+          0,
+          19
+        ],
+        "C": [
+          19,
+          14,
+          3,
+          3,
+          9
+        ],
+        "D": [
+          0,
+          11,
+          5,
+          22,
+          10
+        ],
+        "E": [
+          5,
+          12,
+          18,
+          11,
+          2
+        ]
+      },
+      "Survey respondents": {
+        "A": [
+          16,
+          7,
+          11,
+          11,
+          5
+        ],
+        "B": [
+          7,
+          3,
+          5,
+          5,
+          30
+        ],
+        "C": [
+          12,
+          16,
+          9,
+          9,
+          4
+        ],
+        "D": [
+          9,
+          11,
+          11,
+          16,
+          3
+        ],
+        "E": [
+          6,
+          13,
+          14,
+          9,
+          8
+        ]
+      }
+    }
+  },
+  "findings": [
+    {
+      "title": "The same $10 app fits one household and not another",
+      "detail": "Jordan puts the illustrated app first because pictures and a low price fit an existing sharing arrangement. Caleb puts it last: a cheap app still needs a device the children are allowed to use.",
+      "evidence": [
+        "s28-2",
+        "s28-86"
+      ],
+      "excerpts": {
+        "s28-2": "The illustrated app comes first for me: it’s only $10, and I like having pictures with a story.",
+        "s28-86": "The apps are only $10, but they still need that device access; between those, I’d pick the audio-only app."
+      },
+      "next_question": "How would the same parents rank the apps if a shared device were available only at particular times?"
+    },
+    {
+      "title": "Choosing no AI is different from not answering",
+      "detail": "Colin gives a complete ranking: no AI first, then the audio-only device if he had to choose one. Marcus gives a complete ranking in the other direction, putting no AI last. Neither is one of the two missing responses.",
+      "evidence": [
+        "s28-8",
+        "s28-26"
+      ],
+      "excerpts": {
+        "s28-8": "I’d rather skip an AI story device for now; I’d want clearer answers about the stories’ authorship, quality, and privacy before using one with Maya.",
+        "s28-26": "I wouldn’t rule out AI storytelling altogether, so B is last."
+      }
+    },
+    {
+      "title": "A first choice can depend on a feature that wasn't promised",
+      "detail": "Claire puts the illustrated app first on condition that she can review each story in advance. Amanda, who puts audio first, explicitly says advance review is unclear. Neither answer establishes that the feature exists.",
+      "evidence": [
+        "s28-125",
+        "s28-14"
+      ],
+      "excerpts": {
+        "s28-125": "I’d choose the $10 illustrated app first, provided I can review each new story for suitability before Elliot first sees or hears it.",
+        "s28-14": "I’m not against AI stories, but I’d want to know how they’re made and review unfamiliar ones before the kids hear them; it isn’t clear whether either app lets me do that in advance."
+      },
+      "next_question": "If advance review were explicitly offered or withheld, would the ordering change?"
+    }
+  ],
+  "quality_review": {
+    "summary": "The illustrated app led on full-order points in both groups, but the simulation did not reproduce the survey’s first-choice leader. Agreement on one measure is not agreement on both.",
+    "criteria": [
+      {
+        "aspect": "Coverage",
+        "judgment": "Two simulated rankings were missing",
+        "reason": "The two errors in cell 28 correspond to N/A in cell 34; each percentage in the notebook uses all 50 slots per group. No replacement responses were added."
+      },
+      {
+        "aspect": "Reference agreement",
+        "judgment": "Different first-choice patterns",
+        "reason": "Nineteen simulated parents put no AI first; seven survey respondents did. The dedicated audio-only device was first for nine survey respondents and for none of the simulated parents."
+      },
+      {
+        "aspect": "What the words establish",
+        "judgment": "Reasons are simulated, not survey testimony",
+        "reason": "These source turns illustrate different household access constraints. They do not explain why the human survey respondents voted as they did.",
+        "turns": [
+          "s28-2",
+          "s28-86"
+        ]
+      }
+    ],
+    "source": "Editorial comparison of cell 28 public TALKs, cell 34:0 extracted orders and the aggregate tables in cells 54:1 and 56:1."
+  },
+  "limitations": "One simulated audience and one separate survey, not paired respondents, observed purchases or a population estimate. The notebook keeps two missing simulated rankings in its denominators. Cost, format and household access vary together; these rankings cannot isolate a single feature’s effect. Only simulated participants are quoted.",
+  "stimuli": {
+    "The buying question": "So the main question for you to rank the options is this: what kind of AI-enabled story-telling device would you buy for your very young children (3 to 5 y.o.)?",
+    "A · Illustrated device": "DEDICATED SINGLE-PURPOSE DEVICE (AUDIO + IMAGES): A single-purpose portable device, where there are no apps or anything else. There is just a single button to turn it ON or OFF, plus a screen, and when ON the child can talk to an animated story-teller, ask stories and the device then tells the requested stories aloud, including related story illustrations too shown on a screen, all on demand. The child can interrupt it at any time too. There is nothing else, no other apps, no other info, nothing, it is just a story-teller device. The stories are told aloud and include static images (like a book, but on the screen). No parent supervision needed. PRICE: Would cost the same as a regular low-end smartphone or tablet.",
+    "B · No AI storyteller": "NOTHING: I would rather NOT use ANY AI-enabled device or app for story-telling to my children.",
+    "C · Illustrated app": "APP FOR A COMPATIBLE PHONE OR TABLET (AUDIO + IMAGES): An app that requires access to a compatible smartphone or tablet, which the child can open any time, and then interact by voice with an animated storyteller. The child can talk to the app, ask for stories and then the stories are told aloud and include related story illustrations (like a book, but on the screen). The child can interrupt it at any time too. No parent supervision needed while using the app. PRICE: Would cost the same as any cheap app (US$ 10).",
+    "D · Audio-only device": "DEDICATED SINGLE-PURPOSE DEVICE (AUDIO-ONLY): A single-purpose portable device, where there are no apps or anything else. There is just a single button to turn it ON or OFF, no screens, and when ON the child can talk to it, ask stories and the device then tells the requested stories aloud (no images) on demand. The child can interrupt it at any time too. There is nothing else, no other apps, no other info, nothing, it is just a story-teller device. The stories are told aloud and have no images or videos - there's just a soft LED light to indicate whether the device is ON or OFF. No parent supervision needed PRICE: Would cost the same as a regular low-end smartphone or tablet.",
+    "E · Audio-only app": "APP FOR A COMPATIBLE PHONE OR TABLET (AUDIO-ONLY): An app that requires access to a compatible smartphone or tablet, which the child can open any time, and then interact by voice. The child can talk to the app, ask for stories and then the stories would be told aloud on demand, no images nor videos though. The child can interrupt it at any time too. No parent supervision needed while using the app. PRICE: Would cost the same as any cheap app (US$ 10).",
+    "Household access and product assumptions": "Clarification: the app options require access to a compatible smartphone or tablet. This requirement does not assert that you personally own such a device. Judge access from your actual household circumstances. The listed prices and other product features remain unchanged. Additional details for this hypothetical comparison: - All four AI options can be used with a parent present or with the child independently. Parents may choose when to allow access and whether to be present. No option requires unrestricted access or unsupervised use. - A and C include story illustrations, but the number and frequency of those illustrations are unspecified. Do not assume either sparse or frequent images. - The descriptions do not state whether parents can review generated content before the child's first use of that content. That remains unspecified, not established as either available or unavailable. Reviewing content during use does not by itself establish that advance review is possible. These details do not change the household's ownership or access arrangements, the prices, or any other listed product feature."
+  },
+  "turns": [
+    {
+      "id": "s28-2",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Jordan Calloway",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. The illustrated app comes first for me: it’s only $10, and I like having pictures with a story. The dedicated illustrated device has the same kind of content, but costs as much as a low-end phone or tablet, so I’d put it second. I’d rank the audio-only app ahead of the audio- only dedicated device for the same price reason. We have shared-device access for Eli with permission, and we could decide when to allow it or be there with him; I’m not treating “no supervision needed” as a reason to leave him on his own. I’m curious enough to try an AI story option, so “nothing” goes last, though that doesn’t mean I’d make it a regular thing.",
+      "source": "Cell 28, output 2 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-5",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Hannah Whitmore",
+      "round": 1,
+      "text": "Ranking: B, C, E, A, D. I’d put no AI story device first for our family, mostly because I’d want to be cautious about the story quality, privacy, and who’s making the creative choices. I’m not saying every AI story would be bad, but I wouldn’t make it our go-to. Between the options, the $10 apps seem easier to justify than a dedicated device that costs as much as a low-end phone or tablet. Our kids don’t have their own devices, and I’d still want to decide when a shared one was available. Within each pair, I’d choose the version with illustrations, though the description doesn’t say how many there’d be.",
+      "source": "Cell 28, output 5 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-8",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Colin Hensley",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. I’d rather skip an AI story device for now; I’d want clearer answers about the stories’ authorship, quality, and privacy before using one with Maya. If I had to choose among the devices, D is my first pick: it’s dedicated to stories and doesn’t add a screen. A is next; illustrations can be nice, but they’re not essential to a story. I’d put the apps after the dedicated devices because they depend on access to an adult household phone or tablet, even though the apps cost $10 compared with the dedicated devices’ low- end phone or tablet price. Between the apps, I’d favor audio-only over adding a screen. The descriptions don’t say whether generated stories can be reviewed before a child first hears them, so I wouldn’t assume that either way.",
+      "source": "Cell 28, output 8 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-11",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Nathaniel Briggs",
+      "round": 1,
+      "text": "Ranking: B, D, E, A, C. I’d rather not use an AI-enabled storyteller for my child, so B comes first. If I had to rank the others, I’d put audio-only ahead of stories with images, and a dedicated device ahead of an app. The app options would mean using a household phone or tablet, which generally isn’t available to our child. I can see how pictures might help with a story, but that doesn’t outweigh my concerns here. None of the AI options gets around my objection to AI-generated children’s media.",
+      "source": "Cell 28, output 11 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-14",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Amanda Price",
+      "round": 1,
+      "text": "Ranking: E, C, B, D, A. The $10 audio-only app would be my first choice, with the illustrated app next. I’d keep access under our control rather than treat “can open any time” as a reason to leave a device available. I’m not against AI stories, but I’d want to know how they’re made and review unfamiliar ones before the kids hear them; it isn’t clear whether either app lets me do that in advance. I put no AI app ahead of the dedicated devices because those cost as much as a low-end phone or tablet for one purpose, when an app is far less of a purchase. And between the dedicated options, I’d rather have audio-only than add a screen just for illustrations.",
+      "source": "Cell 28, output 14 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-17",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Adam Cavanaugh",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. C comes first: it includes illustrations, costs $10, and could be used on a compatible shared household device at the times we allow it. A has the illustrations too, so I’d put it ahead of the audio-only app, but a dedicated device at the price of a low-end phone or tablet is harder to justify when a multipurpose device can do the job. E beats D for me because it’s the cheaper app option, even without pictures. I wouldn’t rule out AI stories altogether; I’d just want the actual stories to be suitable for my kid and keep use bounded.",
+      "source": "Cell 28, output 17 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-20",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Kimberly Rhodes",
+      "round": 1,
+      "text": "Ranking: E, C, B, D, A. I’d put the $10 audio-only app first, if I understood what information it collects and was comfortable with that. We could make the shared tablet available for a short, supervised use; that wouldn’t mean Evan had it whenever he wanted. C is next at the same $10, and pictures can add something, though I don’t need them for a story. I’d choose no AI storytelling over paying the price of a low-end phone or tablet for either dedicated device. D edges out A for me because the pictures are a nice extra, not a must-have. I wouldn’t count on being able to review a story before Evan first hears it, since that isn’t stated.",
+      "source": "Cell 28, output 20 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-23",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Nicholas Reed",
+      "round": 1,
+      "text": "Ranking: A, C, E, D, B. Justification: I’d put the illustrated dedicated storyteller first. It’s only for stories, includes pictures, and doesn’t depend on having a shared phone or tablet available with permission. C comes next: it’s much cheaper, and the pictures matter to me, assuming we’re allowing the child to use a compatible household device. E beats D for me because both are audio-only, but the app costs $10 while the dedicated device costs about as much as a low-end phone or tablet. I’d put no AI storyteller last; I’m curious to see how this kind of story works for a young kid, even though I’d want to judge the actual stories for myself.",
+      "source": "Cell 28, output 23 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-26",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Marcus Ellery",
+      "round": 1,
+      "text": "Ranking: A, C, D, E, B. A is my first choice because it’s dedicated to stories and includes pictures, which gives Nora something to look at and talk about. C comes next: it’s much cheaper than either dedicated device, and it also has illustrations; we could use a shared household device when access is allowed. D keeps the dedicated format I prefer, but it has no pictures and costs as much as A. E is cheaper, but it’s audio-only on a general-purpose device. I wouldn’t rule out AI storytelling altogether, so B is last. I’d want to encounter an example of the stories before deciding whether they suit our family. The description doesn’t say whether parents can review them before a child’s first use.",
+      "source": "Cell 28, output 26 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-29",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Emily Hartwell",
+      "round": 1,
+      "text": "Ranking: E, C, B, D, A. The $10 audio-only app is my first choice, with the illustrated app next; either would only work for me if I could review the stories before Nora encountered them. That review option isn’t clear from the description. We’d keep any phone or tablet use adult-controlled. I’d rather opt out than pay low-end-phone-or-tablet money for a dedicated story device, and the screen on A doesn’t add enough for me to move it ahead of the others.",
+      "source": "Cell 28, output 29 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-32",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Molly Brennan",
+      "round": 1,
+      "text": "Ranking: E, C, B, D, A. The apps are $10, compared with the dedicated devices costing as much as a low-end phone or tablet, and I'd rather not add another single-purpose thing. I'd lean audio-only for this, though illustrations aren't a dealbreaker. Nora doesn't use our household devices, so I'd only consider an app with adult-controlled access. And I'd want to know how the stories are made and review them before she first hears them; the descriptions don't promise that. If that couldn't be done, I'd pass on the AI options. The dedicated devices are less appealing to me, especially the one with a screen at the same price as a low-end device.",
+      "source": "Cell 28, output 32 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-35",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Evan McCarthy",
+      "round": 1,
+      "text": "Ranking: C, E, B, A, D. C would be my first choice if I could review each generated story before the kids encounter it; the description doesn’t say whether that’s possible. I like that it includes illustrations, though how many there are isn’t specified. E is next: it’s also a $10 app, just audio-only. Both apps are much cheaper than either dedicated device, which costs about as much as a low-end smartphone or tablet. I’d still make app use depend on permission to use the household’s shared device. I put no AI storytelling ahead of the dedicated devices because I’m not sure I’d spend that much on one, especially without knowing whether I could review stories in advance. Between A and D, I’d take A for the illustrations.",
+      "source": "Cell 28, output 35 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-38",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Alexandra Kimball",
+      "round": 1,
+      "text": "Ranking: A, C, D, E, B. I’d put the dedicated device with images first: a single-purpose story setup appeals to me, and pictures are part of how Milo engages with a story. C is listed at $10 and also includes illustrations, so it’s a reasonable second choice, but it would have to fit our existing use of shared devices rather than mean open access whenever he wants. D keeps the dedicated format, but it costs the same as A and has no images. E is listed at $10, though it relies on a shared phone or tablet and is audio-only. I’d put B last because I’m open to a particular AI story product if it seems like a good fit, not because I’m already sold on AI stories. I’d want to understand what it generates; the descriptions don’t say whether parents can review a story before the child first hears it.",
+      "source": "Cell 28, output 38 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-41",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Emily Dawson",
+      "round": 1,
+      "text": "Ranking: C, E, A, D, B. I’d put the $10 illustrated app first, assuming the stories are suitable and we can keep access to times we choose. The pictures matter to me, and using an app avoids adding another dedicated device. E is next because it has the same app price and format, just without images. I’d put A ahead of D because A includes illustrations, but both dedicated devices cost about as much as a low-end phone or tablet. I wouldn’t rule out AI storytelling altogether; I’d just want the content to be right for the kids and use it on our terms.",
+      "source": "Cell 28, output 41 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-44",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Dylan Brooks",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. The $10 illustrated app comes first for me: I like that the pictures can give Elliot something to notice and talk about, and it’s a lot less than a dedicated device priced like a low-end smartphone or tablet. We have shared household devices, so access would still be with permission—not Elliot having a device of their own. I’d put the illustrated dedicated device next, then the $10 audio-only app, then the similarly priced audio-only dedicated device. I’m open to AI stories, but I’d want a plain explanation of how they’re made and a chance to review them before Elliot first encounters them. The description doesn’t tell me if advance review is possible, so I’d check that before using any of them. B is last because I’m not against AI storytelling outright.",
+      "source": "Cell 28, output 44 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-47",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tara Whitfield",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. I’d rather not use AI-generated stories for Milo, so B is my clear first choice. Among the AI options, D is the best fit for me: it’s audio-only and dedicated to stories. A still has a screen, but I’d put a story-only device ahead of relying on a general-purpose phone or tablet app. The dedicated devices cost as much as a low-end smartphone or tablet, while the apps cost $10. I’d rank E above C because it’s audio-only; A ranks above E because it’s dedicated rather than an app for a household device.",
+      "source": "Cell 28, output 47 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-50",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Rebecca Morgan",
+      "round": 1,
+      "text": "Ranking: B, E, D, C, A. I’d rather not use an AI storyteller for Lily. If I’m comparing the options anyway, I prefer audio-only over adding screen images. E is just $10, though it would still need an adult to make a household phone or tablet available. D avoids that shared-device piece and has no screen, but it costs as much as a low-end phone or tablet. The image options come after those; C costs less than A, and A and D are the most expensive options here.",
+      "source": "Cell 28, output 50 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-53",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Stephanie Langford",
+      "round": 1,
+      "text": "Ranking: B, D, A, C, E. I’d rather not use an AI story device for Maya, mostly because I’d want confidence in the stories’ accuracy and age- appropriateness before she used them. If I had to choose among the AI options, D would be my first pick: it’s dedicated and audio-only, so it avoids a screen. A is also dedicated and includes illustrations, which I do like, but the screen gives me pause. The apps are only $10, compared with the dedicated devices costing as much as a low-end phone or tablet, but they require access to a household device Maya generally isn’t allowed to use. I’d still be cautious about any of them.",
+      "source": "Cell 28, output 53 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-56",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Kevin Marshall",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. C is my first choice because it’s the illustrated option for just $10, and it can use a shared household tablet instead of adding another device. I’d allow access at selected times and be nearby if Eli needed me. A comes next because the pictures matter to me, but it costs as much as a low-end smartphone or tablet; I’d rather avoid another dedicated item at that price. E is also $10, but it’s audio-only, so I’d put it below the illustrated options. D is audio-only too and costs as much as a low-end smartphone or tablet, which makes it a harder sell than E. B is last because AI storytelling could be useful if the actual stories are suitable for Eli. I wouldn’t assume there’s a way to review them in advance.",
+      "source": "Cell 28, output 56 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-59",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "James Donnelly",
+      "round": 1,
+      "text": "Ranking: C, E, B, A, D. The apps are listed at $10, and I’d rather not add another single-purpose thing to the house. I’d put the illustrated app ahead of audio-only; the pictures could give Nora and me something to notice together, though we don’t need a picture on every page. I’d only consider either app with permitted access to the shared household device, clear information about what happens to a child’s data, and an adult able to review the stories before she uses them. If that doesn’t work, I’d rather use no AI story-teller than buy a dedicated one.",
+      "source": "Cell 28, output 59 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-62",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Diane Gallagher",
+      "round": 1,
+      "text": "Ranking: C, E, A, D, B. The $10 apps are easier to justify than either dedicated device, which costs as much as a low-end smartphone or tablet, and I’d put the illustrated app slightly ahead of audio-only. The descriptions don’t say how often illustrations appear, so that’s only a modest plus. I’d keep Evelyn’s access parent-controlled, not let her open one whenever she wants. Before she encounters any generated story, I’d want to know how it was made and review it; the descriptions don’t say whether advance review is possible.",
+      "source": "Cell 28, output 62 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-65",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Rachel Sullivan",
+      "round": 1,
+      "text": "Ranking: B, E, C, A, D. I mean, my first choice would be not to use an AI storyteller for the kids. I’d want more confidence about the quality of the stories and how the service handles a child’s information before relying on it. If I were choosing among the AI options, I’d put the $10 audio-only app first and the illustrated app next; they cost the same, and pictures are nice but not essential to a story. Either app would depend on an adult making the shared tablet available. I’d put the dedicated devices below those because they cost about as much as a low-end phone or tablet. Between the two, I’d rank the illustrated one higher since pictures can add something for Nora, but I wouldn’t pay that much just for a storyteller.",
+      "source": "Cell 28, output 65 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-68",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Ryan Kessler",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. I’d put the $10 illustrated app first, with tablet access allowed for a chosen activity and within our usual limits. The illustrations are a plus, though the description doesn’t say how many there are. The illustrated dedicated device comes next, but it costs as much as a low-end phone or tablet. After that I’d take the $10 audio-only app over the audio-only dedicated device at that same higher price. I’m open to AI stories, so I wouldn’t choose no AI storytelling over those options. Before Elliot encounters unfamiliar AI stories, I’d want to understand how they’re made and review them. The descriptions don’t say whether advance review is possible, so that would need sorting out before use.",
+      "source": "Cell 28, output 68 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-71",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Eric Donovan",
+      "round": 1,
+      "text": "Ranking: C, E, B, A, D. I’d put the $10 apps first because they avoid buying another dedicated device. If we used one on a household phone or tablet, we’d still decide when Nora could use it; she wouldn’t have independent access. I’d put the illustrated app ahead of audio-only, though the descriptions don’t say how many illustrations there’d be. I’d rather choose no AI than pay the price of a low-end phone or tablet for a dedicated story device. I’d put A ahead of D because it at least includes pictures, but both are expensive for a single- purpose device. I’d also want to know how the stories are made and review them before Nora encounters them; it isn’t clear whether either app allows that in advance.",
+      "source": "Cell 28, output 71 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-74",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Jonathan Parker",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. I’d put the illustrated app first: it has the pictures I value in a story, and at $10 it’s a much easier first try than a dedicated device priced like a low-end phone or tablet. We have shared devices Mason can use with permission, so an app is workable without giving him his own device. A gets the same illustrated experience, but that price is a bigger ask. For the audio-only choices, E costs $10 while D is priced like a low-end phone or tablet, so E comes first. I’m curious enough about AI story-telling to try one of these, but I’d still want to see how it actually works for him.",
+      "source": "Cell 28, output 74 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-77",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Susan Callahan",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. I’d rather not use AI storytelling for Nora. Of the options that use it, the dedicated audio-only device is the best fit for me: it avoids a screen and doesn’t rely on an app on a household phone or tablet. The dedicated device with images comes next, though the screen is a drawback. I’d put the audio-only app ahead of the app with images, but both require access to a household device, which Nora generally doesn’t use.",
+      "source": "Cell 28, output 77 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-80",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Jason Coleman",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. For Eli, I’d rather not use an AI storyteller right now. He doesn’t have a story-listening routine, and I’m not convinced we need to start one this way. If I had to pick among the devices, I’d put the audio- only dedicated one first; it seems like the simpler version, though paying the same as a low-end phone or tablet for either dedicated device is a lot. The apps cost $10, but they need access to a compatible phone or tablet, and there’s little or no access to one for Eli to use. So I’d put those below the dedicated options, with the audio-only app ahead of the one with pictures.",
+      "source": "Cell 28, output 80 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-83",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Megan Fletcher",
+      "round": 1,
+      "text": "Ranking: A, C, D, E, B. I’d put the dedicated illustrated storyteller first because a single-purpose device feels like the better fit for this activity, and I like having pictures to look at along with a story. C comes next: it’s only $10 and includes illustrations, though it would depend on a shared phone or tablet being available for Lily to use. D has the dedicated format, but it costs the same as A and has no images. E is cheaper, but it’s audio-only and relies on a shared device. I wouldn’t rule out AI story-telling altogether, so B is last.",
+      "source": "Cell 28, output 83 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-86",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Caleb Thompson",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. I’d rather stick with an ordinary book or read together when it comes up than buy an AI story device. If I were choosing among these, I’d put the dedicated ones ahead of the apps because the apps need a phone or tablet the kids can use, and that isn’t how things work at our house. D edges out A for me; audio-only seems like enough, and the illustrations aren’t a big selling point. The dedicated devices cost about as much as a low-end phone or tablet, though, so I’m not eager to buy one. The apps are only $10, but they still need that device access; between those, I’d pick the audio-only app.",
+      "source": "Cell 28, output 86 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-89",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Patrick Sullivan",
+      "round": 1,
+      "text": "Ranking: C, E, A, D, B. The apps are the best fit for me at $10, assuming we can make the shared phone or tablet available with permission. I’d put the illustrated app first because pictures matter to me in children’s stories. The audio-only app still offers a simple way to hear a story, and it’s much less than buying a dedicated device. Between the dedicated options, I’d take the one with illustrations, but at that price I’d rather not add another device. I wouldn’t rule out AI stories altogether, so “nothing” comes last.",
+      "source": "Cell 28, output 89 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-92",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Benjamin Carter",
+      "round": 1,
+      "text": "Ranking: B, D, E, A, C. I’d rather not use AI storytelling for Mia. If I’m comparing the AI options, the dedicated audio device is the best fit: it’s screen-free and doesn’t depend on handing her a household phone or tablet. I’d put the audio app next, then the dedicated device with images, and the image app last. The lower price of the apps is a point in their favor, but it doesn’t make the phone or tablet a good fit for her, and adding pictures doesn’t change my concern about screen use.",
+      "source": "Cell 28, output 92 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-95",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Jennifer Harper",
+      "round": 1,
+      "text": "Ranking: B, D, A, C, E. I’d rather not use an AI device or app for stories; a book or somebody telling the story is enough. If I had to put the AI options in order, the audio-only dedicated one feels sufficient, and the images on A don’t make me want to pay that same low-end-phone-or-tablet price. The apps are only $10, which is a lot less than either dedicated device, but they still need access to a compatible phone or tablet, and we have little or no access for the child. Between the apps, C edges E because illustrations might add something, though how many there’d be isn’t stated.",
+      "source": "Cell 28, output 95 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-98",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Thomas Ellison",
+      "round": 1,
+      "text": "Ranking: B, E, C, D, A. I’d choose none of the AI storytelling options for Eli. If I have to rank the others, the $10 audio-only app comes first; at least it doesn’t add pictures on a screen. The illustrated app is next. The dedicated devices cost the same as a low-end phone or tablet, which is a lot to spend on something I don’t want him using for stories. Our household devices are adult devices, and Eli’s access is limited and supervised—not something I’d make his regular storytelling setup.",
+      "source": "Cell 28, output 98 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-101",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Brenda McAllister",
+      "round": 1,
+      "text": "Ranking: E, C, B, D, A. The $10 audio-only app would be my first pick; the illustrations in C could be a nice extra, so I’d put that second, but I don’t think every story needs pictures. Our household tablet is an adult device that’s only sometimes made available to Lily, so I’d still control when she could use an app. I’d rather not add a dedicated device at the price of a low-end phone or tablet when one device can serve several purposes. That puts B ahead of the two dedicated options, and D ahead of A because audio is enough for me. Before I let Lily use any of them, I’d want clear answers about what information is collected and whether stories are checked before she hears them. The descriptions don’t say.",
+      "source": "Cell 28, output 101 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-104",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Katherine Walsh",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. C comes first for the $10 price and the illustrations, which I think can add something to a story. I’d want to know how the stories are made and be able to review each one before Eli encounters it; the description doesn’t say whether that’s possible. The app would need to be used on a shared household device with permission, not treated as his own or as open-ended access. A is next: it also has illustrations, but costs as much as a low-end smartphone or tablet. E is a less expensive app, but has no images. D is audio-only and costs as much as a low-end smartphone or tablet. I’d put B last because I’m open to AI storytelling if I can understand and review what he’ll hear.",
+      "source": "Cell 28, output 104 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-107",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Jessica Monroe",
+      "round": 1,
+      "text": "Ranking: B, E, C, D, A. For this particular activity, I’d rather use neither an AI app nor a dedicated story device. That’s not a general no to AI stories; these formats just don’t fit what I’d choose for Caleb. If I’m ranking the options, I’d put the $10 apps ahead of the dedicated devices, which cost as much as a low-end phone or tablet. The apps still need access to a compatible phone or tablet, and we have little or no access to one for sharing. Between the audio-only and illustrated versions, I’d lean audio-only; pictures can be nice, but they aren’t a must for me.",
+      "source": "Cell 28, output 107 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-110",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Andrew Foster",
+      "round": 1,
+      "text": "Ranking: C, E, A, D, B. I’d put the $10 illustrated app first, as long as I can review each story and decide it’s suitable for Eli before he uses it the first time. Whether that kind of advance review is possible isn’t stated, so I wouldn’t assume it is. The shared tablet is already available for selected use, and I prefer a multipurpose device over adding a dedicated one. C also has illustrations, which I think can add a lot to a story. E is next: it’s still a $10 app on a device we have, just without the pictures. The dedicated devices cost the same as a low-end smartphone or tablet, which is a bigger outlay for another thing to keep track of. I’d take the illustrated one, A, over the audio-only one, D. I’m open to AI storytelling if the actual stories suit Eli, so I’d choose one of these over no AI storytelling.",
+      "source": "Cell 28, output 110 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-113",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "David Whitaker",
+      "round": 1,
+      "text": "Ranking: B, C, A, E, D. I’d rather not use any of these unless I can review the generated story before Lily encounters it; that part isn’t clear from the descriptions. If advance review is possible, I’d put the illustrated app first: it’s $10 rather than the cost of a low-end phone or tablet for a dedicated device, and the pictures give us something to look at and talk about together. The illustrated dedicated device comes next. I’d put the audio app ahead of the audio-only device for the same price reason. The app options would still depend on having permission to use a shared household device.",
+      "source": "Cell 28, output 113 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-116",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Paul Whitcomb",
+      "round": 1,
+      "text": "Ranking: B, D, A, E, C. I’d rather not use an AI storyteller for Molly. I’ve got reservations about the quality and privacy side of it, and I generally prefer non-screen things for her. If I were choosing one of the AI options anyway, I’d put the dedicated audio device first: it’s just for stories, and doesn’t mean handing over a shared phone or tablet. The dedicated one with pictures comes next; pictures can be nice, but I’d still rather keep it single- purpose. The apps are cheaper, at $10 compared with the dedicated devices costing about as much as a low-end phone or tablet, but they rely on access to a shared household device, which makes them a poorer fit for us. Between those, I’d take audio-only over adding images on the phone or tablet.",
+      "source": "Cell 28, output 116 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-119",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Melissa Reynolds",
+      "round": 1,
+      "text": "Ranking: C, E, B, A, D. The $10 app with illustrations is my first choice; pictures give Ethan something to point out and talk about, and it can use a multipurpose device rather than adding another gadget. The audio-only app is next, since it’s the same low app price, though I’d miss the pictures. I’d put no AI storytelling ahead of either dedicated device: those cost as much as a low-end phone or tablet, and I’d want to review unfamiliar AI stories before Ethan encounters them, which isn’t established for any of these options. Between the dedicated devices, I’d choose the one with images over audio-only. I’d still decide when the app can be used and keep it to agreed access times.",
+      "source": "Cell 28, output 119 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-122",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Angela Brooks",
+      "round": 1,
+      "text": "Ranking: A, C, D, E, B. I’d choose the dedicated illustrated storyteller first: it keeps the activity separate from a shared phone or tablet, and the illustrations are a real plus for stories in our house. C comes next because it also has illustrations and costs $10, though it would need access to a compatible household device. D is ahead of E for me because it’s dedicated, even though D costs the same as a low-end smartphone or tablet and E is only $10. I’d put the audio-only options below the ones with images, and B last because I’d be open to trying an AI story option in a suitable situation. I’d still want to decide when it’s used and whether I’m there; I’m not assuming any of them need to be used unsupervised.",
+      "source": "Cell 28, output 122 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-125",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Claire Bennett",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. I’d choose the $10 illustrated app first, provided I can review each new story for suitability before Elliot first sees or hears it. It could be used on a shared household device with permission. The dedicated illustrated device is next: I like that it includes pictures, but at the price of a low-end smartphone or tablet, the app seems the more sensible option. I’d rank the audio-only app ahead of the audio-only dedicated device because it costs $10 rather than as much as a low-end phone or tablet. I wouldn’t rule out AI storytelling, but I’d want that advance review to be possible for whichever option we used.",
+      "source": "Cell 28, output 125 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-128",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Steven Caldwell",
+      "round": 1,
+      "text": "Ranking: B, D, E, A, C. I’d choose no AI story-teller for now. I have real reservations about the quality, reliability, and privacy of AI-made children’s stories, and I’d want to know more before bringing that into the routine. If I were choosing among them, I’d put the dedicated audio-only device first: it keeps story time off the household screen, though paying as much as a low-end tablet for an audio-only player is a steep ask. The $10 audio app is a lot cheaper, but it needs access to a shared phone or tablet. I put the dedicated illustrated device ahead of its app for the same reason of keeping the story use separate, despite the price. I like pictures in a story, but they aren’t a must. Any device access would still be up to an adult here.",
+      "source": "Cell 28, output 128 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-131",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Matthew Lawson",
+      "round": 1,
+      "text": "Ranking: B, C, E, A, D. For this set of choices, I’d rather pass on AI storytelling first. The stories are made on demand for a young kid, and the descriptions don’t settle my concerns about their quality or privacy. If I were going to try one, I’d put the $10 apps ahead of either dedicated device; that’s a lot less than low-end smartphone or tablet money, and we have a shared household tablet an adult can make available. I’d lean toward C over E, and A over D, because pictures can give Caleb something to notice, though we don’t know how many or how often they’d appear. I wouldn’t treat any of these as open-ended solo device time; I’d choose when it’s available and stay nearby.",
+      "source": "Cell 28, output 131 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-134",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Brandon Hayes",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. C is my first choice because it has illustrations, which matter to me in a kids’ story, and it’s a $10 app rather than a dedicated device that costs the same as a low-end phone or tablet. We have household devices Lily can use with permission, so that could work without being her own device or giving her unrestricted access. A has the pictures too, but at the higher dedicated-device price. E is still a less expensive app, but it doesn’t have the illustrations; D is audio-only at the dedicated-device price. I’d choose one of the AI options over none, but I’m curious rather than fully sold. I’d want to understand what Lily would see and how the content is produced before forming a firm view. The description doesn’t say whether parents can review stories in advance, so I’m not assuming that’s available.",
+      "source": "Cell 28, output 134 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-137",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Lauren Mitchell",
+      "round": 1,
+      "text": "Ranking: B, C, E, A, D. I’d put no AI storytelling first for now, because the description doesn’t tell me enough about privacy or whether I could review the stories before Mason first hears them. I’m not assuming those protections aren’t available; I’d just want clearer information before feeling comfortable. If I were choosing among the AI options, I’d put the $10 apps ahead of the dedicated devices, since the household tablet could be made available without buying another device. I’d keep access adult-managed, not open-ended. I slightly prefer the illustrated versions, though pictures aren’t a must for a story, so C edges out E and A edges out D. The dedicated options cost much more than the apps, which matters for something optional.",
+      "source": "Cell 28, output 137 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-140",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Gregory Whitaker",
+      "round": 1,
+      "text": "Ranking: C, A, E, D, B. I’d put the $10 illustrated app first, assuming we can allow her access to a shared household phone or tablet for it. I like having pictures with a story, and it’s a much cheaper add-on than a dedicated device priced like a low-end phone or tablet. The illustrated dedicated unit comes next: simple and self-contained, but that’s a lot more for one purpose. I’d put the audio-only app ahead of the audio-only dedicated device for the same price reason. I wouldn’t rule out any of the AI options, but I’d want to be able to check each particular story for suitability before she first hears it. The descriptions don’t say whether advance review is available, so that would matter to my choice.",
+      "source": "Cell 28, output 140 · public TALK; display wrapping normalized"
+    },
+    {
+      "id": "s28-143",
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Daniel Mercer",
+      "round": 1,
+      "text": "Ranking: C, B, E, A, D. C is my first choice because it’s the cheap app on a device the household already uses, and I do like having more than one use for a device. But that’s conditional: I’d only consider any of these if an adult could review each unfamiliar story before Owen used it for the first time, and the content’s reliability and privacy practices were clear and acceptable. The description doesn’t say whether advance review is possible. If those conditions aren’t met, I’d rather not use AI storytelling at all, so B comes next. E is still an app and costs $10, but I’d rather have illustrations; how many or how often they appear isn’t stated. A and D cost the same as a low-end phone or tablet and are single-purpose, so they’re harder for me to justify. I’d put A above D because at least it includes images.",
+      "source": "Cell 28, output 143 · public TALK; display wrapping normalized"
+    }
+  ]
+}

@@ -35,11 +35,11 @@ from typing import Optional, List
 
 from tinytroupe.clients import client
 from tinytroupe.agent import TinyPerson
-from tinytroupe import config
+from tinytroupe import config_manager
 import tinytroupe.utils as utils
 
 
-default_max_content_display_length = config[&#34;OpenAI&#34;].getint(&#34;MAX_CONTENT_DISPLAY_LENGTH&#34;, 1024)
+default_max_content_display_length = config_manager.get(&#34;max_content_display_length&#34;, 1024)
 
 
 class ValidationResponse(BaseModel):
@@ -53,8 +53,10 @@ class ValidationResponse(BaseModel):
 
 class TinyPersonValidator:
 
-    @staticmethod
-    def validate_person(person, expectations=None, include_agent_spec=True, max_content_length=default_max_content_display_length) -&gt; tuple[float, str]:
+    @classmethod
+    def validate_person(cls, person, expectations=None, include_agent_spec=True,
+                        max_content_length=default_max_content_display_length, *,
+                        model_profiles: dict[str, str] | None = None) -&gt; tuple[float, str]:
         &#34;&#34;&#34;
         Validate a TinyPerson instance using OpenAI&#39;s LLM.
 
@@ -69,6 +71,7 @@ class TinyPersonValidator:
             expectations (str, optional): The expectations to be used in the validation process. Defaults to None.
             include_agent_spec (bool, optional): Whether to include the agent specification in the prompt. Defaults to False.
             max_content_length (int, optional): The maximum length of the content to be displayed when rendering the conversation.
+            model_profiles: Optional per-operation profiles for the interviewer; not used by the person.
 
         Returns:
             float: The confidence score of the validation process (0.0 to 1.0), or None if the validation process fails.
@@ -117,7 +120,8 @@ class TinyPersonValidator:
         current_messages.append({&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: system_prompt})
         current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: user_prompt})
 
-        message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+        interviewer = client(component=cls.__name__, overrides=model_profiles)
+        message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
         while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
             cur_iteration += 1
@@ -149,7 +153,7 @@ class TinyPersonValidator:
                 current_messages[0][&#34;content&#34;] = chevron.render(
                     check_agent_prompt_template, prompt_values,
                 )
-                message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+                message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
             else:
                 # If no questions but not complete, something went wrong
                 logger.warning(&#34;LLM did not provide questions but validation is not complete&#34;)
@@ -183,8 +187,10 @@ class TinyPersonValidator:
 </summary>
 <pre><code class="python">class TinyPersonValidator:
 
-    @staticmethod
-    def validate_person(person, expectations=None, include_agent_spec=True, max_content_length=default_max_content_display_length) -&gt; tuple[float, str]:
+    @classmethod
+    def validate_person(cls, person, expectations=None, include_agent_spec=True,
+                        max_content_length=default_max_content_display_length, *,
+                        model_profiles: dict[str, str] | None = None) -&gt; tuple[float, str]:
         &#34;&#34;&#34;
         Validate a TinyPerson instance using OpenAI&#39;s LLM.
 
@@ -199,6 +205,7 @@ class TinyPersonValidator:
             expectations (str, optional): The expectations to be used in the validation process. Defaults to None.
             include_agent_spec (bool, optional): Whether to include the agent specification in the prompt. Defaults to False.
             max_content_length (int, optional): The maximum length of the content to be displayed when rendering the conversation.
+            model_profiles: Optional per-operation profiles for the interviewer; not used by the person.
 
         Returns:
             float: The confidence score of the validation process (0.0 to 1.0), or None if the validation process fails.
@@ -247,7 +254,8 @@ class TinyPersonValidator:
         current_messages.append({&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: system_prompt})
         current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: user_prompt})
 
-        message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+        interviewer = client(component=cls.__name__, overrides=model_profiles)
+        message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
         while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
             cur_iteration += 1
@@ -279,7 +287,7 @@ class TinyPersonValidator:
                 current_messages[0][&#34;content&#34;] = chevron.render(
                     check_agent_prompt_template, prompt_values,
                 )
-                message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+                message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
             else:
                 # If no questions but not complete, something went wrong
                 logger.warning(&#34;LLM did not provide questions but validation is not complete&#34;)
@@ -295,7 +303,7 @@ class TinyPersonValidator:
 <h3>Static methods</h3>
 <dl>
 <dt id="tinytroupe.validation.tiny_person_validator.TinyPersonValidator.validate_person"><code class="name flex">
-<span>def <span class="ident">validate_person</span></span>(<span>person, expectations=None, include_agent_spec=True, max_content_length=4000) ‑> tuple[float, str]</span>
+<span>def <span class="ident">validate_person</span></span>(<span>person, expectations=None, include_agent_spec=True, max_content_length=4000, *, model_profiles: dict[str, str] | None = None) ‑> tuple[float, str]</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Validate a TinyPerson instance using OpenAI's LLM.</p>
@@ -314,6 +322,8 @@ exhaustion never substitutes a score for an incomplete assessment.</p>
 <dd>Whether to include the agent specification in the prompt. Defaults to False.</dd>
 <dt><strong><code>max_content_length</code></strong> :&ensp;<code>int</code>, optional</dt>
 <dd>The maximum length of the content to be displayed when rendering the conversation.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Optional per-operation profiles for the interviewer; not used by the person.</dd>
 </dl>
 <h2 id="returns">Returns</h2>
 <dl>
@@ -326,8 +336,10 @@ exhaustion never substitutes a score for an incomplete assessment.</p>
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">@staticmethod
-def validate_person(person, expectations=None, include_agent_spec=True, max_content_length=default_max_content_display_length) -&gt; tuple[float, str]:
+<pre><code class="python">@classmethod
+def validate_person(cls, person, expectations=None, include_agent_spec=True,
+                    max_content_length=default_max_content_display_length, *,
+                    model_profiles: dict[str, str] | None = None) -&gt; tuple[float, str]:
     &#34;&#34;&#34;
     Validate a TinyPerson instance using OpenAI&#39;s LLM.
 
@@ -342,6 +354,7 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
         expectations (str, optional): The expectations to be used in the validation process. Defaults to None.
         include_agent_spec (bool, optional): Whether to include the agent specification in the prompt. Defaults to False.
         max_content_length (int, optional): The maximum length of the content to be displayed when rendering the conversation.
+        model_profiles: Optional per-operation profiles for the interviewer; not used by the person.
 
     Returns:
         float: The confidence score of the validation process (0.0 to 1.0), or None if the validation process fails.
@@ -390,7 +403,8 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
     current_messages.append({&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: system_prompt})
     current_messages.append({&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: user_prompt})
 
-    message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+    interviewer = client(component=cls.__name__, overrides=model_profiles)
+    message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
 
     while cur_iteration &lt; max_iterations and message is not None and not message.is_complete:
         cur_iteration += 1
@@ -422,7 +436,7 @@ def validate_person(person, expectations=None, include_agent_spec=True, max_cont
             current_messages[0][&#34;content&#34;] = chevron.render(
                 check_agent_prompt_template, prompt_values,
             )
-            message = client().send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
+            message = interviewer.send_message(current_messages, response_format=ValidationResponse, enable_pydantic_model_return=True)
         else:
             # If no questions but not complete, something went wrong
             logger.warning(&#34;LLM did not provide questions but validation is not complete&#34;)

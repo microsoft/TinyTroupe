@@ -5,6 +5,7 @@ from typing import Union
 import inspect
 
 from tinytroupe.utils import logger
+from tinytroupe.events import event_style
 
 
 ################################################################################
@@ -73,40 +74,7 @@ def indent_at_current_level(text: str) -> str:
 
 
 class RichTextStyle:
-    
-    # Consult color options here: https://rich.readthedocs.io/en/stable/appendix/colors.html
-
-    STIMULUS_CONVERSATION_STYLE = "bold italic cyan1"
-    STIMULUS_THOUGHT_STYLE = "dim italic cyan1"
-    STIMULUS_DEFAULT_STYLE = "italic"
-    
-    ACTION_DONE_STYLE = "grey82"
-    ACTION_TALK_STYLE = "bold green3"
-    ACTION_THINK_STYLE = "green"
-    ACTION_DEFAULT_STYLE = "purple"
-
-    INTERVENTION_DEFAULT_STYLE = "bright_magenta"
-
     @classmethod
     def get_style_for(cls, kind:str, event_type:str=None):
-        if kind == "stimulus" or kind=="stimuli":
-            if event_type == "CONVERSATION":
-                return cls.STIMULUS_CONVERSATION_STYLE
-            elif event_type == "THOUGHT":
-                return cls.STIMULUS_THOUGHT_STYLE
-            else:
-                return cls.STIMULUS_DEFAULT_STYLE
-            
-        elif kind == "action":
-            if event_type == "DONE":
-                return cls.ACTION_DONE_STYLE
-            elif event_type == "TALK":
-                return cls.ACTION_TALK_STYLE
-            elif event_type == "THINK":
-                return cls.ACTION_THINK_STYLE
-            else:
-                return cls.ACTION_DEFAULT_STYLE
-        
-        elif kind == "intervention":
-            return cls.INTERVENTION_DEFAULT_STYLE
+        return event_style(kind, event_type).rich
 

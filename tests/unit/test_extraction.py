@@ -189,6 +189,7 @@ def test_word_processor_long_windows_export_path(tmp_path):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_normalizer():
     # Define the concepts to be normalized
     concepts = [

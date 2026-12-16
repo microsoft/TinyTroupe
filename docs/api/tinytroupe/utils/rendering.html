@@ -33,6 +33,7 @@ from typing import Union
 import inspect
 
 from tinytroupe.utils import logger
+from tinytroupe.events import event_style
 
 
 ################################################################################
@@ -101,42 +102,9 @@ def indent_at_current_level(text: str) -&gt; str:
 
 
 class RichTextStyle:
-
-    # Consult color options here: https://rich.readthedocs.io/en/stable/appendix/colors.html
-
-    STIMULUS_CONVERSATION_STYLE = &#34;bold italic cyan1&#34;
-    STIMULUS_THOUGHT_STYLE = &#34;dim italic cyan1&#34;
-    STIMULUS_DEFAULT_STYLE = &#34;italic&#34;
-
-    ACTION_DONE_STYLE = &#34;grey82&#34;
-    ACTION_TALK_STYLE = &#34;bold green3&#34;
-    ACTION_THINK_STYLE = &#34;green&#34;
-    ACTION_DEFAULT_STYLE = &#34;purple&#34;
-
-    INTERVENTION_DEFAULT_STYLE = &#34;bright_magenta&#34;
-
     @classmethod
     def get_style_for(cls, kind:str, event_type:str=None):
-        if kind == &#34;stimulus&#34; or kind==&#34;stimuli&#34;:
-            if event_type == &#34;CONVERSATION&#34;:
-                return cls.STIMULUS_CONVERSATION_STYLE
-            elif event_type == &#34;THOUGHT&#34;:
-                return cls.STIMULUS_THOUGHT_STYLE
-            else:
-                return cls.STIMULUS_DEFAULT_STYLE
-
-        elif kind == &#34;action&#34;:
-            if event_type == &#34;DONE&#34;:
-                return cls.ACTION_DONE_STYLE
-            elif event_type == &#34;TALK&#34;:
-                return cls.ACTION_TALK_STYLE
-            elif event_type == &#34;THINK&#34;:
-                return cls.ACTION_THINK_STYLE
-            else:
-                return cls.ACTION_DEFAULT_STYLE
-
-        elif kind == &#34;intervention&#34;:
-            return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
+        return event_style(kind, event_type).rich</code></pre>
 </details>
 </section>
 <section>
@@ -285,78 +253,10 @@ inject_html_css_style_prefix('<div style="color: red;">Hello</div>', 'font-size:
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class RichTextStyle:
-
-    # Consult color options here: https://rich.readthedocs.io/en/stable/appendix/colors.html
-
-    STIMULUS_CONVERSATION_STYLE = &#34;bold italic cyan1&#34;
-    STIMULUS_THOUGHT_STYLE = &#34;dim italic cyan1&#34;
-    STIMULUS_DEFAULT_STYLE = &#34;italic&#34;
-
-    ACTION_DONE_STYLE = &#34;grey82&#34;
-    ACTION_TALK_STYLE = &#34;bold green3&#34;
-    ACTION_THINK_STYLE = &#34;green&#34;
-    ACTION_DEFAULT_STYLE = &#34;purple&#34;
-
-    INTERVENTION_DEFAULT_STYLE = &#34;bright_magenta&#34;
-
     @classmethod
     def get_style_for(cls, kind:str, event_type:str=None):
-        if kind == &#34;stimulus&#34; or kind==&#34;stimuli&#34;:
-            if event_type == &#34;CONVERSATION&#34;:
-                return cls.STIMULUS_CONVERSATION_STYLE
-            elif event_type == &#34;THOUGHT&#34;:
-                return cls.STIMULUS_THOUGHT_STYLE
-            else:
-                return cls.STIMULUS_DEFAULT_STYLE
-
-        elif kind == &#34;action&#34;:
-            if event_type == &#34;DONE&#34;:
-                return cls.ACTION_DONE_STYLE
-            elif event_type == &#34;TALK&#34;:
-                return cls.ACTION_TALK_STYLE
-            elif event_type == &#34;THINK&#34;:
-                return cls.ACTION_THINK_STYLE
-            else:
-                return cls.ACTION_DEFAULT_STYLE
-
-        elif kind == &#34;intervention&#34;:
-            return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
+        return event_style(kind, event_type).rich</code></pre>
 </details>
-<h3>Class variables</h3>
-<dl>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.ACTION_DEFAULT_STYLE"><code class="name">var <span class="ident">ACTION_DEFAULT_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.ACTION_DONE_STYLE"><code class="name">var <span class="ident">ACTION_DONE_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.ACTION_TALK_STYLE"><code class="name">var <span class="ident">ACTION_TALK_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.ACTION_THINK_STYLE"><code class="name">var <span class="ident">ACTION_THINK_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.INTERVENTION_DEFAULT_STYLE"><code class="name">var <span class="ident">INTERVENTION_DEFAULT_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_CONVERSATION_STYLE"><code class="name">var <span class="ident">STIMULUS_CONVERSATION_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_DEFAULT_STYLE"><code class="name">var <span class="ident">STIMULUS_DEFAULT_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-<dt id="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_THOUGHT_STYLE"><code class="name">var <span class="ident">STIMULUS_THOUGHT_STYLE</span></code></dt>
-<dd>
-<div class="desc"></div>
-</dd>
-</dl>
 <h3>Static methods</h3>
 <dl>
 <dt id="tinytroupe.utils.rendering.RichTextStyle.get_style_for"><code class="name flex">
@@ -370,26 +270,7 @@ inject_html_css_style_prefix('<div style="color: red;">Hello</div>', 'font-size:
 </summary>
 <pre><code class="python">@classmethod
 def get_style_for(cls, kind:str, event_type:str=None):
-    if kind == &#34;stimulus&#34; or kind==&#34;stimuli&#34;:
-        if event_type == &#34;CONVERSATION&#34;:
-            return cls.STIMULUS_CONVERSATION_STYLE
-        elif event_type == &#34;THOUGHT&#34;:
-            return cls.STIMULUS_THOUGHT_STYLE
-        else:
-            return cls.STIMULUS_DEFAULT_STYLE
-
-    elif kind == &#34;action&#34;:
-        if event_type == &#34;DONE&#34;:
-            return cls.ACTION_DONE_STYLE
-        elif event_type == &#34;TALK&#34;:
-            return cls.ACTION_TALK_STYLE
-        elif event_type == &#34;THINK&#34;:
-            return cls.ACTION_THINK_STYLE
-        else:
-            return cls.ACTION_DEFAULT_STYLE
-
-    elif kind == &#34;intervention&#34;:
-        return cls.INTERVENTION_DEFAULT_STYLE</code></pre>
+    return event_style(kind, event_type).rich</code></pre>
 </details>
 </dd>
 </dl>
@@ -423,14 +304,6 @@ def get_style_for(cls, kind:str, event_type:str=None):
 <li>
 <h4><code><a title="tinytroupe.utils.rendering.RichTextStyle" href="#tinytroupe.utils.rendering.RichTextStyle">RichTextStyle</a></code></h4>
 <ul class="">
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.ACTION_DEFAULT_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.ACTION_DEFAULT_STYLE">ACTION_DEFAULT_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.ACTION_DONE_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.ACTION_DONE_STYLE">ACTION_DONE_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.ACTION_TALK_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.ACTION_TALK_STYLE">ACTION_TALK_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.ACTION_THINK_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.ACTION_THINK_STYLE">ACTION_THINK_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.INTERVENTION_DEFAULT_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.INTERVENTION_DEFAULT_STYLE">INTERVENTION_DEFAULT_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_CONVERSATION_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.STIMULUS_CONVERSATION_STYLE">STIMULUS_CONVERSATION_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_DEFAULT_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.STIMULUS_DEFAULT_STYLE">STIMULUS_DEFAULT_STYLE</a></code></li>
-<li><code><a title="tinytroupe.utils.rendering.RichTextStyle.STIMULUS_THOUGHT_STYLE" href="#tinytroupe.utils.rendering.RichTextStyle.STIMULUS_THOUGHT_STYLE">STIMULUS_THOUGHT_STYLE</a></code></li>
 <li><code><a title="tinytroupe.utils.rendering.RichTextStyle.get_style_for" href="#tinytroupe.utils.rendering.RichTextStyle.get_style_for">get_style_for</a></code></li>
 </ul>
 </li>

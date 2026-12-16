@@ -29,7 +29,7 @@ def isolate_inference_and_agents(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Unexpected inference in a deterministic sampler test.")
 
-    monkeypatch.setattr(client(), "send_message", forbidden)
+    monkeypatch.setattr(client().transport, "send_message", forbidden)
     yield
     TinyPerson.all_agents.clear()
     TinyPerson.all_agents.update(original_agents)
@@ -81,7 +81,7 @@ def transport(monkeypatch, generator, responses=None):
             content = {pointer: [] for pointer in schema.model_fields}
         return {"role": "assistant", "content": json.dumps(content)}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     return seen
 
 
@@ -282,7 +282,7 @@ def test_unchecked_distribution_still_requires_valid_probabilities(monkeypatch):
     before = generator.action_sampler.to_json()
     invalid = distribution().model_dump()
     invalid["options"][0]["probability"] = 0.24
-    monkeypatch.setattr(client(), "send_message", lambda *a, **k: {
+    monkeypatch.setattr(client().transport, "send_message", lambda *a, **k: {
         "role": "assistant", "content": json.dumps(invalid),
     })
     with pytest.raises(ActionSamplingError, match="no choice was sampled"):
@@ -306,12 +306,56 @@ def test_multimodal_context_reaches_proposal_and_realization(monkeypatch, verifi
     generator.generate_next_actions(actor(), messages)
     for request, kwargs in (seen[0], seen[2 if verification else 1]):
         assert request[0] == messages[0]
-        assert kwargs["model"] == config_manager.get_with_fallback("vision_model", "model")
+        assert "model" not in kwargs  # The selected vision profile supplies it.
         assert kwargs["dedent_messages"] is False
     assert len(seen) == (4 if verification else 2)
     if verification:
         assert image in seen[1][0][1]["content"]
         assert image in seen[3][0][1]["content"]
+
+
+@pytest.mark.parametrize("has_image", [True, False])
+def test_actor_and_reviewer_have_independent_operation_profiles(monkeypatch, has_image):
+    """Exercise native proposal, distribution check, realization and turn check."""
+    from tinytroupe.clients.openai_client import OpenAIClient
+    from tinytroupe.model_profiles import ModelProfile, capture_model_use
+
+    operation = "vision" if has_image else "text"
+    settings = config_manager.resolve_model().settings
+    for name in ("actor-test", "review-test"):
+        monkeypatch.setitem(config_manager.profiles.definitions, name, ModelProfile(
+            name, {**settings, "api_type": "openai", "model": name},
+        ))
+    generator = ActionGenerator(
+        model_profiles={operation: "review-test"}, action_sampler=ActionSampler(seed=1),
+        enable_quality_check_for_persona_adherence=False,
+        enable_quality_check_for_selfconsistency=False, enable_quality_check_for_fluency=False,
+    )
+    person = TinyPerson("Profile routing respondent", action_generator=generator,
+                        model_profiles={operation: "actor-test"})
+    calls = []
+
+    def send(self, messages, response_format, **params):
+        calls.append(config_manager.get("model"))
+        assert "model" not in params
+        if response_format is ActionDistribution:
+            content = distribution().model_dump()
+        elif response_format is generator._response_model():
+            content = turn(generator)
+        else:
+            content = {pointer: [] for pointer in response_format.model_fields}
+        return {"role": "assistant", "content": json.dumps(content)}
+
+    monkeypatch.setattr(OpenAIClient, "send_message", send)
+    parts = [{"type": "text", "text": "An invitation."}]
+    if has_image:
+        parts.append({"type": "image_url", "image_url": {"url": "https://example.invalid/invitation"}})
+    with capture_model_use() as used:
+        generator.generate_next_actions(person, [{"role": "user", "content": parts}])
+        assert {(r["component"], r["operation"], r["profile"]) for r in used()} == {
+            ("TinyPerson", operation, "actor-test"), ("ActionGenerator", operation, "review-test"),
+        }
+    assert calls == ["actor-test", "review-test", "actor-test", "review-test"]
 
 
 def test_malformed_realizations_retry_without_redrawing_or_committing_technical_data(monkeypatch):
@@ -372,7 +416,7 @@ def test_semantic_selection_mismatch_is_repaired_without_redrawing(monkeypatch, 
     transport(monkeypatch, generator, [turn(generator, text="Yes, thank you.")])
     reports = []
 
-    def check(prompt, context, schema):
+    def check(prompt, context, schema, component):
         reports.append(copy.deepcopy(context))
         assert context["grounding_context"]["selected_action_option"]["id"] == 1
         if prompt == "turn_repair.mustache":
@@ -400,7 +444,7 @@ def test_selection_rejection_never_commits_or_resamples(monkeypatch):
     )
     seen = transport(monkeypatch, generator, [turn(generator, text="Yes, please.")])
 
-    def reject(prompt, context, schema):
+    def reject(prompt, context, schema, component):
         decisions = {pointer: [] for pointer in schema.model_fields}
         decisions["/actions/0/content"] = ["selection_mismatch"]
         return json.dumps(decisions)
@@ -453,7 +497,7 @@ def test_sampled_done_allows_private_deliberation_without_a_new_choice(monkeypat
             result = {pointer: [] for pointer in schema.model_fields}
         return {"role": "assistant", "content": json.dumps(result)}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     person = TinyPerson(f"Private deliberation before DONE {multi} {grounding}", action_generator=generator)
     person.listen("That concludes our conversation; nothing else is needed.")
     emitted = person.act(return_actions=True, communication_display=False)
@@ -480,7 +524,7 @@ def test_sampled_done_rejects_public_or_external_activity(multi, action_type):
 def test_invalid_technical_response_fails_without_fallback(monkeypatch):
     generator = ActionGenerator(enable_quality_checks=False)
     original = generator.action_sampler.to_json()
-    monkeypatch.setattr(client(), "send_message", lambda *a, **k: {
+    monkeypatch.setattr(client().transport, "send_message", lambda *a, **k: {
         "content": json.dumps(turn(generator)), "role": "assistant",
     })
     with pytest.raises(ActionSamplingError, match="no choice was sampled"):
@@ -571,9 +615,9 @@ def test_direct_correction_receives_the_fixed_choice(monkeypatch):
     monkeypatch.setattr(generator, "_check_action_quality", lambda *a, **k: next(qualities))
     monkeypatch.setattr(
         "tinytroupe.utils.extract_observed_vs_expected_rules",
-        lambda value: feedback.append(value) or "Preserve the refusal.",
+        lambda value, model_component: feedback.append(value) or "Preserve the refusal.",
     )
-    monkeypatch.setattr("tinytroupe.utils.correct_according_to_rule", lambda value, _: "No, thanks.")
+    monkeypatch.setattr("tinytroupe.utils.correct_according_to_rule", lambda value, _, model_component: "No, thanks.")
     actions = generator.generate_next_actions(actor(), MESSAGES)[0]
     assert actions[0]["content"] == "No, thanks."
     assert generator.direct_correction_attempts == 1
@@ -620,7 +664,7 @@ def test_custom_actions_are_dispatched_only_after_realization(monkeypatch):
             result = {pointer: [] for pointer in schema.model_fields}
         return {"role": "assistant", "content": json.dumps(result)}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     person.listen("Please use the local test tool.")
     person.act(communication_display=False)
     assert performed == [{"type": "CUSTOM_TOOL", "content": "Realized tool argument.", "target": ""}]

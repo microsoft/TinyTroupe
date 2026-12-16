@@ -15,6 +15,7 @@ from tinytroupe.examples import create_oscar_the_architect, create_oscar_the_arc
 from tinytroupe.environment import TinyWorld
 
 
+@pytest.mark.real_llm
 def test_intervention_1(setup):
     oscar = create_oscar_the_architect()
 
@@ -90,6 +91,7 @@ def test_intervention_batch_iteration(setup):
     as_list_result = batch.as_list()
     assert as_list_result == interventions_list
 
+@pytest.mark.real_llm
 def test_intervention_batch_in_world(setup):
     """Test that a batch can be used directly with TinyWorld"""
     oscar = create_oscar_the_architect()

@@ -1,0 +1,31 @@
+"""Editable offline TV ballot analysis. Change AD_OF_INTEREST to inspect an original ad.
+
+All three ads stay in the denominator. This program does not generate shoppers,
+ask a model or assign the archived choices to new participants.
+"""
+
+from collections import Counter
+import json
+from pathlib import Path
+
+
+AD_OF_INTEREST = "3"
+
+
+def study(run, publish):
+    archive = json.loads((Path(__file__).parent / "inputs/recording.json").read_text(encoding="utf-8"))
+    labels, ballots = archive["choice_labels"], archive["ballots"]
+    if AD_OF_INTEREST not in labels:
+        raise ValueError(f"Choose one recorded ad: {', '.join(labels)}.")
+    counts = Counter(ballots)
+    if counts.keys() - labels.keys():
+        raise ValueError("The archived ballots contain an unknown option.")
+    run.update(kind="recorded", study_label="TV ballot reanalysis", source=archive["source"],
+               default_blocks=["ranking", "creatives"], stimuli=archive["stimuli"], choice_labels=labels,
+               ballots=ballots, comparison={"Simulated": {k: counts[k] for k in labels}},
+               denominators=archive["denominators"], population=archive["population"],
+               model_settings={"model_free": True, "source": "Offline recount of notebook cell 23"},
+               description=f"{labels[AD_OF_INTEREST]} received {counts[AD_OF_INTEREST]} of {len(ballots)} "
+                           "archived first choices. These are the original votes, not another sample.",
+               limitations=archive["limitations"])
+    publish()

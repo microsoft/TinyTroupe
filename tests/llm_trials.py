@@ -1,16 +1,14 @@
 """Pytest policy for whole-test retries with fresh TinyTroupe model responses."""
 
-from functools import wraps
 from pathlib import Path
-from threading import Event, Lock
+from threading import Lock
 
 import pytest
 
-from tinytroupe.clients import AzureClient, LLMCacheBase, OllamaClient, OpenAIClient
+from tinytroupe.clients import LLMCacheBase
 from tinytroupe.control import Simulation
 
 
-_uses_model = pytest.StashKey[Event]()
 _patch = pytest.StashKey[pytest.MonkeyPatch]()
 
 
@@ -27,18 +25,10 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     retries = config.getoption("--llm-attempts") - 1
     for item in items:
-        used = item.stash[_uses_model] = Event()
+        # A provider-shaped fixture, loopback HTTP reply, cached response and
+        # actual inference can all traverse the very same client method.
         if item.get_closest_marker("real_llm"):
-            used.set()
-        item.add_marker(pytest.mark.flaky(reruns=retries, condition=used.is_set))
-
-
-def _observe(method, used):
-    @wraps(method)
-    def observed(*args, **kwargs):
-        used.set()
-        return method(*args, **kwargs)
-    return observed
+            item.add_marker(pytest.mark.flaky(reruns=retries))
 
 
 def refresh_trial_cache(patch):
@@ -78,15 +68,9 @@ def refresh_trial_cache(patch):
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
-    patch = item.stash[_patch] = pytest.MonkeyPatch()
-    used = item.stash[_uses_model]
-    # At this boundary a test using a stubbed send_message never qualifies.
-    # Observe provider setup too: even a cache hit or connection failure counts.
-    for cls, method in ((OpenAIClient, "_setup_from_config"), (AzureClient, "_setup_from_config"),
-                        (OpenAIClient, "_raw_embedding_model_call"), (OllamaClient, "send_message")):
-        patch.setattr(cls, method, _observe(getattr(cls, method), used))
-    if getattr(item, "execution_count", 1) > 1:
-        refresh_trial_cache(patch)
+    if item.get_closest_marker("real_llm") and getattr(item, "execution_count", 1) > 1:
+        item.stash[_patch] = pytest.MonkeyPatch()
+        refresh_trial_cache(item.stash[_patch])
 
 
 @pytest.hookimpl(wrapper=True, tryfirst=True)
@@ -94,13 +78,16 @@ def pytest_runtest_teardown(item):
     try:
         return (yield)
     finally:
-        item.stash[_patch].undo()
+        if _patch in item.stash:
+            item.stash[_patch].undo()
+            del item.stash[_patch]
 
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     report = yield
-    if item.stash[_uses_model].is_set():
+    if item.get_closest_marker("real_llm"):
+        report.user_properties.append(("llm_trial_basis", "declared test dependency; inference not measured"))
         report.user_properties.append(("llm_trials", getattr(item, "execution_count", 1)))
     return report
 
@@ -115,7 +102,8 @@ def pytest_terminal_summary(terminalreporter, config):
                 outcomes[report.nodeid] = (status, trials)
     if not outcomes:
         return
-    terminalreporter.write_sep("=", "Real-LLM test trials")
+    terminalreporter.write_sep("=", "Declared model-dependent test trials")
+    terminalreporter.write_line("Test outcomes, not counts of fresh responses or paid inference.")
     eligible = [(s, n) for s, n in outcomes.values() if s in ("passed", "failed", "error")]
     if eligible:
         for k in range(1, config.getoption("--llm-attempts") + 1):

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shelf Test · Bottled gazpacho</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7ee;color:#173f37;font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:20px 4% 32px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #dcd7c5;padding-bottom:14px}
+header b{font: bold 26px Georgia,serif;letter-spacing:-1px}
+header span{font-size:14px}
+h1,h2{font-family:Georgia,serif;letter-spacing:-.04em;line-height:1.08;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,54px);margin:0 0 12px}
+h2{font-size:29px;margin:10px 0 18px}
+p{margin:10px 0}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;background:#ffe4a1;align-items:center;
+  border-radius:26px 8px;margin:20px 0 28px;overflow:hidden;color:#352e22}
+.hero div{padding:24px 0 24px 32px}
+.hero p{max-width:48ch;margin-bottom:0}
+svg{display:block;width:100%;max-height:236px}
+small{font-weight:750;letter-spacing:.11em;font-size:12px;text-transform:uppercase;color:#945027}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:6%}
+.columns section+section{border-left:1px solid #dcd7c5;padding-left:10%}
+button,select{font:inherit;border:1px solid #b3b7a7;border-radius:9px;color:inherit;background:#fffef8;padding:10px;cursor:pointer}
+button{font-size:15px;font-weight:650}
+button:hover{border-color:#173f37}
+:focus-visible{outline:3px solid #347464;outline-offset:3px}
+.options{display:flex;padding:4px;background:#ebe9db;border-radius:13px;gap:3px}
+.options button{flex:1;background:transparent;border-color:transparent;padding:7px 5px}
+.options button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #46300025}
+.measure{margin-top:18px;font-size:15px}
+.measure strong{font-variant-numeric:tabular-nums}
+.track{height:13px;border-radius:3px;background:#e6e4d8;margin-top:6px}
+.track i{display:block;height:100%;background:#238473;border-radius:3px}
+.measure+.measure i{background:#d86b36}
+.note,dialog p{font-size:14px;color:#53625a}
+.note{margin-top:17px}
+label{display:block;font-size:14px;font-weight:700}
+select{width:100%;margin:5px 0 12px;font-weight:500;font-size:16px}
+.primary{background:#174c40;color:white;border:0;padding:12px 18px}
+.primary:hover{background:#0c382e}
+#review{width:100%;margin-top:6px}
+button:disabled{opacity:.6;cursor:default}
+dialog{border:0;border-radius:20px;padding:26px;color:inherit;background:#fffdf5;width:min(92%,510px)}
+dialog::backdrop{background:#142d28aa}
+blockquote{margin:12px 0;font:20px/1.45 Georgia,serif;overflow-wrap:anywhere}
+#status{font-weight:600;color:#933b26}
+@media(max-width:720px){
+ main{padding:14px 5%}header span{font-size:12px}.columns,.hero{display:block}
+ .hero div{padding:22px 20px 0}svg{height:170px}.columns section+section{padding:20px 0 0;border-left:none;border-top:1px solid #dcd7c5;margin-top:22px}
+}
+</style>
+<main>
+  <header><b>🍅 Shelf Test</b><span>Market research · TinyTroupe</span></header>
+  <div class="hero">
+    <div><small>Product study &nbsp; / &nbsp; Bottled gazpacho</small>
+      <h1>Would you put it in your basket?</h1>
+      <p>Explore a saved study, then try a different label and price with one new simulated shopper.</p>
+    </div>
+    <svg viewBox="0 0 360 240" aria-hidden="true">
+      <circle cx="186" cy="121" r="107" fill="#f7c468"/>
+      <ellipse cx="185" cy="211" rx="128" ry="11" fill="#c08132" opacity=".38"/>
+      <g transform="rotate(8 190 109)" stroke="#562e23" stroke-width="3">
+        <path fill="#c84727" d="M168 36h48v25q0 6 12 14t12 25v94q0 14-15 14h-66q-15 0-15-14v-94q0-17 12-25t12-14Z"/>
+        <rect x="164" y="24" width="56" height="20" rx="5" fill="#235747"/>
+        <path d="M175 52v12q0 6-9 12t-11 16" stroke="#f49360" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <path fill="#fff4d5" d="M144 99q48 8 96 0v77q-48 8-96 0Z"/>
+        <g text-anchor="middle" stroke="none" fill="#74371e" font-family="Georgia" font-weight="bold">
+          <text x="192" y="122" font-size="16">Gazpacho</text>
+          <text id="bottle" x="192" y="142" font-size="10">Lunch on the go</text>
+          <text x="192" y="165" font-size="10">300 mL</text>
+        </g>
+      </g>
+      <g stroke="#6b3121" stroke-width="3">
+        <path d="M92 148c-53-4-51 66 4 64s55-73-4-64Z" fill="#df502c"/>
+        <path d="m90 151-18-13 17 4-3-15 12 14 20-6-13 14 10 6-18-1-12 9Z" fill="#2e7252"/>
+        <path d="M73 162q-9 5-9 16" fill="none" stroke="#ffa373" stroke-width="6" stroke-linecap="round"/>
+      </g>
+      <circle cx="269" cy="164" r="40" fill="#fbf5d9" stroke="#74371e" stroke-width="2" stroke-dasharray="4 3"/>
+      <text id="tag" text-anchor="middle" x="269" y="171" fill="#74371e" font-family="Georgia" font-weight="bold" font-size="23">$3.50</text>
+      <path fill="#fff9db" d="m96 31 5 16 16 5-16 5-5 16-5-16-16-5 16-5Zm181 35 4 11 11 4-11 4-4 11-4-11-11-4 11-4Z"/>
+    </svg>
+  </div>
+  <p id="status" role="status">Loading the recorded study…</p>
+  <div class="columns" id="workspace" hidden>
+    <section>
+      <small>01 &nbsp; / &nbsp; Saved notebook</small>
+      <h2>How likely were they to buy?</h2>
+      <div class="options" aria-label="Purchase intent threshold" role="group">
+        <button id="likely" aria-pressed="true">Likely or certain</button>
+        <button id="certain" aria-pressed="false">Certain only</button>
+      </div>
+      <div id="chart" aria-live="polite"></div>
+      <p class="note" id="caption"></p>
+      <details class="note"><summary>Where the numbers come from</summary>
+        <p>Bottled Gazpacho Market Research, notebook cells 35, 37–40 and 46. Two separate groups reported intentions, not purchases. Neither group saw the label or price on this page.</p>
+      </details>
+    </section>
+    <section>
+      <small>02 &nbsp; / &nbsp; New interview</small>
+      <h2>Try a new pitch</h2>
+      <div id="controls">
+        <label>Front label<select id="label"></select></label>
+        <label>Shelf price (USD)<select id="price"></select></label>
+        <button class="primary" id="review">Review Lisa’s interview →</button>
+        <p class="note" id="notice">Lisa Carter is a simulated data scientist. Reviewing the question makes no model calls.</p>
+      </div>
+      <div id="answers" aria-live="polite"></div>
+    </section>
+  </div>
+  <dialog id="approval" aria-labelledby="title">
+    <small>One simulated shopper · One question</small>
+    <h2 id="title">Ask Lisa Carter</h2>
+    <blockquote id="question"></blockquote>
+    <p id="routes"></p><p id="budget"></p>
+    <p>This sends the question and persona context to the configured provider. Charges depend on usage and pricing. The attempt limit is not a dollar cap.</p>
+    <div class="row"><button id="cancel">Go back</button><button class="primary" id="send">Approve &amp; run once</button></div>
+  </dialog>
+</main>
+<style>[hidden]{display:none!important}</style>
+<script>
+const el = id => document.getElementById(id);
+function showResult(result) {
+  el("controls").hidden = true;
+  el("bottle").textContent = result.choice.label;
+  el("tag").textContent = result.choice.price;
+  el("answers").textContent = result.error || (result.answers.length ? "Lisa Carter · New simulated reply" : "No spoken reply was recorded.");
+  for (const text of result.answers || []) {
+    const quote = document.createElement("blockquote");
+    quote.textContent = text;
+    el("answers").append(quote);
+  }
+}
+async function openStudy() {
+  const response = await fetch("/study");
+  if (!response.ok) throw Error("Could not open the study.");
+  const {counts, choices, ticket, result, reason, routes, limits} = await response.json();
+  function compare(min) {
+    el("likely").setAttribute("aria-pressed", min === 4);
+    el("certain").setAttribute("aria-pressed", min === 5);
+    el("chart").replaceChildren();
+    for (const [group, scores] of Object.entries(counts)) {
+      const total = Object.values(scores).reduce((a,b) => a+b, 0);
+      const n = Object.entries(scores).reduce((s,[k,v]) => s + (Number(k) >= min ? v : 0), 0);
+      const percent = 100 * n / total;
+      const row = document.createElement("div");
+      row.className = "measure";
+      row.innerHTML = '<div class="row"><span></span><strong></strong></div><div class="track"><i></i></div>';
+      row.querySelector("span").textContent = group;
+      row.querySelector("strong").textContent = `${n} / ${total} · ${percent.toFixed(0)}%`;
+      row.querySelector("i").style.width = `${percent}%`;
+      el("chart").append(row);
+    }
+    el("caption").textContent = `Ratings of ${min === 4 ? "4 or 5" : "5"} on a 5-point scale. These are saved results, not a test of your new pitch.`;
+  }
+  compare(4);
+  el("likely").onclick = () => compare(4);
+  el("certain").onclick = () => compare(5);
+  el("status").textContent = "";
+  el("workspace").hidden = false;
+  if (result) return showResult(result);
+  for (const key of ["label","price"]) {
+    for (const value of new Set(choices.map(choice => choice[key]))) el(key).add(new Option(value, value));
+    el(key).onchange = () => { el(key === "price" ? "tag" : "bottle").textContent = el(key).value; };
+  }
+  let selected;
+  el("review").onclick = () => {
+    selected = choices.findIndex(c => c.label === el("label").value && c.price === el("price").value);
+    el("question").textContent = choices[selected].question;
+    el("routes").textContent = routes.join(" · ");
+    el("budget").textContent = `Up to ${limits.max_calls} uncached model attempts, including retries.` +
+      (limits.max_output_tokens == null ? "" : ` Output allowance: ${limits.max_output_tokens} tokens.`);
+    el("send").disabled = Boolean(reason);
+    if (reason) el("budget").textContent += " " + reason;
+    el("approval").showModal();
+  };
+  el("cancel").onclick = () => el("approval").close();
+  el("send").onclick = async () => {
+    el("send").disabled = true;
+    el("approval").close();
+    el("controls").hidden = true;
+    el("answers").textContent = "Waiting for Lisa’s reply…";
+    try {
+      const reply = await fetch("/interview", {method:"POST", headers:{"X-Approval":ticket}, body:String(selected)});
+      const data = await reply.json();
+      if (!reply.ok) el("answers").textContent = data.error;
+      else showResult(data);
+    } catch {
+      el("answers").textContent = "The result is unconfirmed. Reload to check it. Do not submit again.";
+    }
+  };
+}
+openStudy().catch(() => { el("status").textContent = "Could not open the study. Check your local app and reload."; });
+</script>
+</html>

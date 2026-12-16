@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.model_profiles API documentation</title>
+<meta name="description" content="TinyTroupe&#39;s INI model assignments, independent of engine and provider SDKs." />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.model_profiles</code></h1>
+</header>
+<section id="section-intro">
+<p>TinyTroupe's INI model assignments, independent of engine and provider SDKs.</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;TinyTroupe&#39;s INI model assignments, independent of engine and provider SDKs.&#34;&#34;&#34;
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from configparser import ConfigParser
+from contextlib import contextmanager
+from copy import deepcopy
+from dataclasses import dataclass
+import hashlib
+import json
+from ipaddress import ip_address
+import os
+from pathlib import Path
+from threading import Lock
+from types import MappingProxyType
+from urllib.parse import urlsplit
+
+
+OPERATIONS = frozenset({&#34;text&#34;, &#34;embedding&#34;, &#34;vision&#34;, &#34;image_generation&#34;})
+REQUEST_DEFAULTS = {
+    &#34;timeout&#34;: 1200.0, &#34;max_attempts&#34;: 5, &#34;waiting_time&#34;: 1.0,
+    &#34;exponential_backoff_factor&#34;: 5.0, &#34;cache_api_calls&#34;: False,
+    &#34;cache_file_name&#34;: &#34;openai_api_cache.json&#34;,
+}
+_OPTIONS = {
+    &#34;base_url&#34;: None, &#34;azure_api_version&#34;: &#34;2024-12-01-preview&#34;, &#34;azure_chat_deployment&#34;: None,
+    &#34;azure_embedding_model_api_version&#34;: &#34;2023-05-15&#34;,
+    &#34;vision_detail&#34;: &#34;auto&#34;, &#34;max_completion_tokens&#34;: 128000, &#34;num_ctx&#34;: 65536,
+    &#34;reasoning_effort&#34;: None, &#34;temperature&#34;: None, &#34;top_p&#34;: None,
+    &#34;freq_penalty&#34;: None, &#34;presence_penalty&#34;: None,
+}
+_FLOATS = {&#34;temperature&#34;, &#34;top_p&#34;, &#34;freq_penalty&#34;, &#34;presence_penalty&#34;,
+           &#34;timeout&#34;, &#34;waiting_time&#34;, &#34;exponential_backoff_factor&#34;}
+_INTS = {&#34;max_completion_tokens&#34;, &#34;max_attempts&#34;, &#34;num_ctx&#34;}
+
+
+def read_model_config(project_file):
+    &#34;&#34;&#34;Read packaged defaults and the working INI without importing TinyTroupe or an SDK.&#34;&#34;&#34;
+    config, project = ConfigParser(), ConfigParser()
+    defaults = Path(__file__).with_name(&#34;config.ini&#34;)
+    if not defaults.exists():
+        raise ValueError(f&#34;Failed to find default config on: {defaults}&#34;)
+    with defaults.open(encoding=&#34;utf-8&#34;) as stream:
+        config.read_file(stream)
+    if project_file is not None:
+        with Path(project_file).open(encoding=&#34;utf-8&#34;) as stream:
+            project.read_file(stream)
+            stream.seek(0)
+            config.read_file(stream)
+    return config, project
+
+
+def effective_endpoint(profile):
+    &#34;&#34;&#34;Effective provider connection, for private comparison only; never log it.&#34;&#34;&#34;
+    if profile.api_type == &#34;copilot&#34;:
+        return None
+    configured = profile.settings.get(&#34;base_url&#34;)
+    if configured:
+        return configured
+    return {&#34;ollama&#34;: &#34;http://localhost:11434/v1&#34;, &#34;openrouter&#34;: &#34;https://openrouter.ai/api/v1&#34;,
+            &#34;openai&#34;: os.getenv(&#34;OPENAI_BASE_URL&#34;) or &#34;https://api.openai.com/v1&#34;,
+            &#34;azure&#34;: os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;)}.get(profile.api_type)
+
+
+def loopback_url(url):
+    &#34;&#34;&#34;Return a literal loopback URL or None. Do not rely on DNS even for localhost.&#34;&#34;&#34;
+    try:
+        parsed = urlsplit(url or &#34;&#34;)
+        host = parsed.hostname
+        if (not host or parsed.scheme not in {&#34;http&#34;, &#34;https&#34;} or parsed.username is not None
+                or parsed.query or parsed.fragment or &#34;%&#34; in host or &#34;\\&#34; in url or parsed.port == 0):
+            return None
+        ip = ip_address(&#34;127.0.0.1&#34; if host == &#34;localhost&#34; else host)
+        if ip.is_loopback:
+            literal = f&#34;[{ip}]&#34; if ip.version == 6 else str(ip)
+            authority = f&#34;{literal}:{parsed.port}&#34; if parsed.port is not None else literal
+            return parsed._replace(netloc=authority).geturl()
+    except ValueError:
+        pass
+    return None
+
+
+class ModelRequestError(ValueError):
+    &#34;&#34;&#34;A provider or policy failure that higher-level content repair must not retry.&#34;&#34;&#34;
+
+
+def require_local_route(provider, endpoint, model, operation, profile):
+    &#34;&#34;&#34;Only the built-in loopback Ollama transport is supported for local inference.&#34;&#34;&#34;
+    if (provider != &#34;ollama&#34; or not loopback_url(endpoint)
+            or model.strip().lower().endswith((&#34;-cloud&#34;, &#34;:cloud&#34;))):
+        raise ModelRequestError(f&#34;Local-only policy refuses {operation.upper()} profile {profile!r}: &#34;
+                                &#34;select a local Ollama model at a loopback endpoint or disable the route.&#34;)
+
+
+def _options(section, defaults, *, ignore=()):
+    result = defaults.copy()
+    for key, value in section.items():
+        if key in ignore:
+            continue
+        if key not in defaults:
+            raise ValueError(f&#34;Unknown setting {key.upper()} in [{section.name}].&#34;)
+        if key in _FLOATS:
+            value = section.getfloat(key)
+        elif key in _INTS:
+            value = section.getint(key)
+        elif key == &#34;cache_api_calls&#34;:
+            value = section.getboolean(key)
+        if key in {&#34;timeout&#34;, &#34;max_attempts&#34;, &#34;num_ctx&#34;, &#34;max_completion_tokens&#34;} and value &lt;= 0:
+            raise ValueError(f&#34;{key.upper()} in [{section.name}] must be positive.&#34;)
+        if key in {&#34;waiting_time&#34;, &#34;exponential_backoff_factor&#34;} and value &lt; 0:
+            raise ValueError(f&#34;{key.upper()} in [{section.name}] must be nonnegative.&#34;)
+        result[key] = value
+    return result
+
+
+@dataclass(frozen=True)
+class ModelProfile:
+    &#34;&#34;&#34;A resolved provider, model ID and request settings for one operation.&#34;&#34;&#34;
+
+    name: str
+    settings: Mapping
+
+    @property
+    def api_type(self):
+        return self.settings[&#34;api_type&#34;]
+
+    @property
+    def model(self):
+        return self.settings[&#34;model&#34;]
+
+
+class ModelProfiles:
+    &#34;&#34;&#34;Validate definitions once; resolve per-operation choices without mutating defaults.&#34;&#34;&#34;
+
+    def __init__(self, config: ConfigParser):
+        if config.has_section(&#34;OpenAI&#34;):
+            raise ValueError(&#34;Legacy [OpenAI] configuration is no longer supported. &#34;
+                             &#34;Use the migrate-model-config skill to migrate your config.ini.&#34;)
+        if not config.has_section(&#34;Models&#34;):
+            raise ValueError(&#34;Missing [Models] section in the TinyTroupe configuration.&#34;)
+        requests = REQUEST_DEFAULTS.copy()
+        self.local_only = config.getboolean(&#34;Models.Requests&#34;, &#34;LOCAL_ONLY&#34;, fallback=False)
+        if config.has_section(&#34;Models.Requests&#34;):
+            requests = _options(config[&#34;Models.Requests&#34;], requests, ignore={&#34;max_concurrent_model_calls&#34;, &#34;local_only&#34;})
+        self.definitions = {}
+        for section in config.sections():
+            if not section.startswith(&#34;Model:&#34;):
+                continue
+            name = section.removeprefix(&#34;Model:&#34;)
+            values = _options(config[section], {**_OPTIONS, **requests, &#34;api_type&#34;: &#34;&#34;, &#34;model&#34;: &#34;&#34;})
+            if not name.strip() or not values[&#34;api_type&#34;] or not values[&#34;model&#34;]:
+                raise ValueError(f&#34;[{section}] requires a profile name, API_TYPE and MODEL.&#34;)
+            values[&#34;frequency_penalty&#34;] = values.pop(&#34;freq_penalty&#34;)
+            self.definitions[name] = ModelProfile(name, MappingProxyType(values))
+
+        self.assignments = {s: self._routes(config[s], s) for s in config.sections()
+                            if s == &#34;Models&#34; or s.endswith(&#34;.Models&#34;)}
+        if not self.assignments[&#34;Models&#34;].get(&#34;text&#34;):
+            raise ValueError(&#34;Assign a TEXT profile under [Models].&#34;)
+
+    def _routes(self, routes, source):
+        normalized = {}
+        for op, name in routes.items():
+            op = op.lower()
+            if op not in OPERATIONS:
+                raise ValueError(f&#34;Unknown model operation {op.upper()} in {source}.&#34;)
+            if name and name not in self.definitions:
+                raise ValueError(f&#34;Unknown model profile {name!r} for {source} {op.upper()}.&#34;)
+            normalized[op] = name
+        return normalized
+
+    def _binding(self, operation, component, overrides):
+        op = operation.lower()
+        if op not in OPERATIONS:
+            raise ValueError(f&#34;Unknown model operation {operation!r}.&#34;)
+        routes = {}
+
+        def overlay(source, assignments):
+            routes.update({key: (name, source, key) for key, name in assignments.items()})
+
+        overlay(&#34;Models&#34;, self.assignments[&#34;Models&#34;])
+        if component is not None:
+            cls = component if isinstance(component, type) else type(component)
+            names = ([component] if isinstance(component, str)
+                     else [c.__name__ for c in reversed(cls.__mro__)])
+            for name in names:
+                overlay(f&#34;{name}.Models&#34;, self.assignments.get(f&#34;{name}.Models&#34;, {}))
+            instance = getattr(component, &#34;model_profiles&#34;, None)
+            if instance:
+                overlay(&#34;instance&#34;, self._routes(instance, &#34;instance&#34;))
+        if overrides:
+            overlay(&#34;overrides&#34;, self._routes(overrides, &#34;overrides&#34;))
+        return routes.get(op, routes[&#34;text&#34;] if op == &#34;vision&#34; else (None, None, op))
+
+    def resolve(self, operation=&#34;text&#34;, component=None, overrides=None):
+        name, _, _ = self._binding(operation, component, overrides)
+        if not name:
+            raise ValueError(f&#34;No {operation.upper()} model profile configured. Assign one in [Models] &#34;
+                             &#34;or in the component&#39;s .Models section.&#34;)
+        return self.definitions[name]
+
+    def preview(self, project, *, local_only=False, show_destinations=False):
+        &#34;&#34;&#34;Describe configured routes and their source, not credentials or private endpoint names.&#34;&#34;&#34;
+        local_only = self.local_only or local_only
+        components = {&#34;TinyPerson&#34;, &#34;ActionGenerator&#34;, &#34;ResultsExtractor&#34;}
+        components.update(s.removesuffix(&#34;.Models&#34;) for s in self.assignments if s != &#34;Models&#34;)
+        routes = []
+        for component in [None, *sorted(components)]:
+            for operation in sorted(OPERATIONS):
+                name, section, key = self._binding(operation, component, None)
+                row = dict(component=component or &#34;default&#34;, operation=operation,
+                           source=f&#34;[{section}] {key.upper()}&#34; if section else None,
+                           origin=(&#34;project&#34; if project.has_option(section, key) else &#34;packaged&#34;) if section else None,
+                           profile=name or None, status=&#34;disabled&#34;)
+                if name:
+                    profile = self.definitions[name]
+                    endpoint = effective_endpoint(profile)
+                    destination = (&#34;loopback&#34; if loopback_url(endpoint) else &#34;network endpoint&#34;
+                                   if endpoint else &#34;provider-managed or unspecified&#34;)
+                    private_model = profile.api_type == &#34;azure&#34; and operation == &#34;embedding&#34;
+                    model = None if private_model and not show_destinations else profile.model
+                    row.update(provider=profile.api_type, model=model, destination=destination, status=&#34;configured&#34;,
+                               max_attempts=profile.settings[&#34;max_attempts&#34;], timeout=profile.settings[&#34;timeout&#34;])
+                    if ((operation == &#34;image_generation&#34; and profile.api_type in {&#34;azure&#34;, &#34;ollama&#34;, &#34;copilot&#34;, &#34;openrouter&#34;})
+                            or (profile.api_type == &#34;copilot&#34; and operation != &#34;text&#34;)):
+                        row[&#34;status&#34;] = &#34;unsupported&#34;
+                    if show_destinations and profile.api_type == &#34;azure&#34;:
+                        row[&#34;deployment&#34;] = profile.model if private_model else profile.settings[&#34;azure_chat_deployment&#34;] or profile.model
+                    if show_destinations and endpoint:
+                        try:
+                            parsed = urlsplit(endpoint)
+                            row.update(host=parsed.hostname, port=parsed.port)
+                        except ValueError:
+                            row[&#34;status&#34;] = &#34;invalid&#34;
+                    if local_only:
+                        try:
+                            require_local_route(profile.api_type, endpoint, profile.model, operation, name)
+                        except ValueError:
+                            row[&#34;status&#34;] = &#34;blocked&#34;
+                routes.append(row)
+        return {&#34;local_only&#34;: local_only, &#34;ok&#34;: all(r[&#34;status&#34;] in {&#34;configured&#34;, &#34;disabled&#34;} for r in routes),
+                &#34;routes&#34;: routes}
+
+
+# A Studio live run owns its process, but its participants may run in worker threads.
+_usage_lock = Lock()
+_usage = None
+
+
+PUBLIC_PARAMETERS = (&#34;temperature&#34;, &#34;num_ctx&#34;, &#34;reasoning_effort&#34;, &#34;max_completion_tokens&#34;, &#34;max_tokens&#34;,
+                     &#34;top_p&#34;, &#34;reasoning_model&#34;, &#34;presence_penalty&#34;, &#34;frequency_penalty&#34;, &#34;timeout&#34;,
+                     &#34;max_attempts&#34;, &#34;cache_api_calls&#34;)
+MODEL_FAILURES = frozenset({&#34;OllamaProtocolError&#34;, &#34;OllamaTruncationError&#34;, &#34;InvalidRequestError&#34;,
+                            &#34;ModelRequestError&#34;, &#34;ModelLimitExceeded&#34;, &#34;AuthenticationError&#34;, &#34;RateLimitError&#34;,
+                            &#34;APITimeoutError&#34;, &#34;APIConnectionError&#34;})
+DISPATCH_FAILURES = MODEL_FAILURES | {&#34;Transport error&#34;, &#34;Timeout&#34;, &#34;No response&#34;, &#34;Interrupted&#34;}
+
+
+def configured_parameters(settings):
+    &#34;&#34;&#34;Public profile settings, not wire parameters, credentials or connection options.&#34;&#34;&#34;
+    provider = settings.get(&#34;api_type&#34;)
+    keys = PUBLIC_PARAMETERS
+    if provider == &#34;copilot&#34;:
+        keys = (&#34;reasoning_effort&#34;, &#34;reasoning_model&#34;, &#34;timeout&#34;, &#34;cache_api_calls&#34;)
+    omitted = ({&#34;reasoning_effort&#34;, &#34;max_completion_tokens&#34;, &#34;max_tokens&#34;} if provider == &#34;ollama&#34;
+               else {&#34;num_ctx&#34;})
+    return {k: settings.get(k) for k in keys if k not in omitted and settings.get(k) is not None}
+
+
+def text_binding(profile, endpoint, model=None):
+    &#34;&#34;&#34;A private consent receipt. Never persist URLs, credentials or Azure deployment names.&#34;&#34;&#34;
+    model = model or profile.model
+    azure = profile.api_type == &#34;azure&#34;
+    deployment = profile.settings.get(&#34;azure_chat_deployment&#34;) if azure and model == profile.model else None
+    destination = [profile.api_type, endpoint, model, deployment or model,
+                   profile.settings.get(&#34;azure_api_version&#34;) if azure else None]
+    return {&#34;profile&#34;: profile.name, &#34;backend&#34;: profile.api_type, &#34;model&#34;: model,
+            &#34;parameters&#34;: configured_parameters(profile.settings),
+            &#34;destination_sha256&#34;: hashlib.sha256(json.dumps(destination).encode()).hexdigest()}
+
+
+class _ModelUseCapture:
+    def __init__(self):
+        self.rows = {}
+        self._actors = {}
+
+    def __call__(self):
+        with _usage_lock:
+            return deepcopy(list(self.rows.values()))
+
+    def participant_bindings(self):
+        &#34;&#34;&#34;Only completed text dispatches with one unambiguous binding can be continued.&#34;&#34;&#34;
+        with _usage_lock:
+            return deepcopy(self._actors)
+
+    def restore_bindings(self, bindings):
+        &#34;&#34;&#34;Carry verified participant routes across checkpoints, not prior dispatch counts.&#34;&#34;&#34;
+        with _usage_lock:
+            if self.rows or self._actors:
+                raise ValueError(&#34;Restore participant bindings before any model use.&#34;)
+            self._actors = deepcopy(bindings)
+
+
+@contextmanager
+def capture_model_use():
+    &#34;&#34;&#34;Snapshot public dispatch identities, never prompts, connection settings or keys.&#34;&#34;&#34;
+    global _usage
+    capture = _ModelUseCapture()
+    with _usage_lock:
+        if _usage is not None:
+            raise RuntimeError(&#34;A model-use capture is already active in this process.&#34;)
+        _usage = capture
+    try:
+        yield capture
+    finally:
+        with _usage_lock:
+            _usage = None
+
+
+def record_model_use(profile, operation, component=None, model=None, *, participant=None, endpoint=None,
+                     standard_transport=True):
+    &#34;&#34;&#34;Count a logical transport dispatch; retries and cache hits are not new dispatches.&#34;&#34;&#34;
+    with _usage_lock:
+        if _usage is None:
+            return
+        owner = (component if isinstance(component, str) else
+                 (component if isinstance(component, type) else type(component)).__name__
+                 if component is not None else &#34;TinyTroupe&#34;)
+        operation = operation.lower()
+        model = model or profile.model
+        parameters = configured_parameters(profile.settings)
+        # Azure embedding IDs and explicit deployment overrides do not identify a public model.
+        deployment_only = profile.api_type == &#34;azure&#34; and (operation == &#34;embedding&#34; or model != profile.model)
+        public_model = &#34;Deployment withheld&#34; if deployment_only else model
+        key = (owner, operation, profile.name, profile.api_type, public_model, tuple(parameters.items()))
+        row = _usage.rows.setdefault(key, {
+            &#34;component&#34;: owner, &#34;operation&#34;: operation, &#34;profile&#34;: profile.name, &#34;api_type&#34;: profile.api_type,
+            &#34;model&#34;: public_model, &#34;parameters&#34;: parameters, &#34;dispatched&#34;: 0, &#34;completed&#34;: 0, &#34;failures&#34;: {},
+        })
+        row[&#34;dispatched&#34;] += 1
+        binding = None
+        if participant is not None and operation == &#34;text&#34;:
+            row[&#34;participant_text&#34;] = True
+            if standard_transport and not deployment_only and (endpoint or profile.api_type == &#34;copilot&#34;):
+                binding = text_binding(profile, endpoint, model)
+        return _usage, row, participant if operation == &#34;text&#34; else None, binding
+
+
+def finish_model_use(receipt, failure=None):
+    &#34;&#34;&#34;Count a returned result separately from a failed or still-pending dispatch.&#34;&#34;&#34;
+    if receipt is None:
+        return
+    capture, row, participant, binding = receipt
+    with _usage_lock:
+        if failure is not None:
+            if failure not in DISPATCH_FAILURES:
+                failure = &#34;Transport error&#34;
+            row[&#34;failures&#34;][failure] = row[&#34;failures&#34;].get(failure, 0) + 1
+            return
+        row[&#34;completed&#34;] += 1
+        if participant is not None and capture._actors.setdefault(participant, binding) != binding:
+            capture._actors[participant] = None  # Multiple destinations or profiles; do not guess.</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.model_profiles.capture_model_use"><code class="name flex">
+<span>def <span class="ident">capture_model_use</span></span>(<span>)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Snapshot public dispatch identities, never prompts, connection settings or keys.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@contextmanager
+def capture_model_use():
+    &#34;&#34;&#34;Snapshot public dispatch identities, never prompts, connection settings or keys.&#34;&#34;&#34;
+    global _usage
+    capture = _ModelUseCapture()
+    with _usage_lock:
+        if _usage is not None:
+            raise RuntimeError(&#34;A model-use capture is already active in this process.&#34;)
+        _usage = capture
+    try:
+        yield capture
+    finally:
+        with _usage_lock:
+            _usage = None</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.configured_parameters"><code class="name flex">
+<span>def <span class="ident">configured_parameters</span></span>(<span>settings)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Public profile settings, not wire parameters, credentials or connection options.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def configured_parameters(settings):
+    &#34;&#34;&#34;Public profile settings, not wire parameters, credentials or connection options.&#34;&#34;&#34;
+    provider = settings.get(&#34;api_type&#34;)
+    keys = PUBLIC_PARAMETERS
+    if provider == &#34;copilot&#34;:
+        keys = (&#34;reasoning_effort&#34;, &#34;reasoning_model&#34;, &#34;timeout&#34;, &#34;cache_api_calls&#34;)
+    omitted = ({&#34;reasoning_effort&#34;, &#34;max_completion_tokens&#34;, &#34;max_tokens&#34;} if provider == &#34;ollama&#34;
+               else {&#34;num_ctx&#34;})
+    return {k: settings.get(k) for k in keys if k not in omitted and settings.get(k) is not None}</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.effective_endpoint"><code class="name flex">
+<span>def <span class="ident">effective_endpoint</span></span>(<span>profile)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Effective provider connection, for private comparison only; never log it.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def effective_endpoint(profile):
+    &#34;&#34;&#34;Effective provider connection, for private comparison only; never log it.&#34;&#34;&#34;
+    if profile.api_type == &#34;copilot&#34;:
+        return None
+    configured = profile.settings.get(&#34;base_url&#34;)
+    if configured:
+        return configured
+    return {&#34;ollama&#34;: &#34;http://localhost:11434/v1&#34;, &#34;openrouter&#34;: &#34;https://openrouter.ai/api/v1&#34;,
+            &#34;openai&#34;: os.getenv(&#34;OPENAI_BASE_URL&#34;) or &#34;https://api.openai.com/v1&#34;,
+            &#34;azure&#34;: os.getenv(&#34;AZURE_OPENAI_ENDPOINT&#34;)}.get(profile.api_type)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.finish_model_use"><code class="name flex">
+<span>def <span class="ident">finish_model_use</span></span>(<span>receipt, failure=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Count a returned result separately from a failed or still-pending dispatch.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def finish_model_use(receipt, failure=None):
+    &#34;&#34;&#34;Count a returned result separately from a failed or still-pending dispatch.&#34;&#34;&#34;
+    if receipt is None:
+        return
+    capture, row, participant, binding = receipt
+    with _usage_lock:
+        if failure is not None:
+            if failure not in DISPATCH_FAILURES:
+                failure = &#34;Transport error&#34;
+            row[&#34;failures&#34;][failure] = row[&#34;failures&#34;].get(failure, 0) + 1
+            return
+        row[&#34;completed&#34;] += 1
+        if participant is not None and capture._actors.setdefault(participant, binding) != binding:
+            capture._actors[participant] = None  # Multiple destinations or profiles; do not guess.</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.loopback_url"><code class="name flex">
+<span>def <span class="ident">loopback_url</span></span>(<span>url)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return a literal loopback URL or None. Do not rely on DNS even for localhost.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def loopback_url(url):
+    &#34;&#34;&#34;Return a literal loopback URL or None. Do not rely on DNS even for localhost.&#34;&#34;&#34;
+    try:
+        parsed = urlsplit(url or &#34;&#34;)
+        host = parsed.hostname
+        if (not host or parsed.scheme not in {&#34;http&#34;, &#34;https&#34;} or parsed.username is not None
+                or parsed.query or parsed.fragment or &#34;%&#34; in host or &#34;\\&#34; in url or parsed.port == 0):
+            return None
+        ip = ip_address(&#34;127.0.0.1&#34; if host == &#34;localhost&#34; else host)
+        if ip.is_loopback:
+            literal = f&#34;[{ip}]&#34; if ip.version == 6 else str(ip)
+            authority = f&#34;{literal}:{parsed.port}&#34; if parsed.port is not None else literal
+            return parsed._replace(netloc=authority).geturl()
+    except ValueError:
+        pass
+    return None</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.read_model_config"><code class="name flex">
+<span>def <span class="ident">read_model_config</span></span>(<span>project_file)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Read packaged defaults and the working INI without importing TinyTroupe or an SDK.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def read_model_config(project_file):
+    &#34;&#34;&#34;Read packaged defaults and the working INI without importing TinyTroupe or an SDK.&#34;&#34;&#34;
+    config, project = ConfigParser(), ConfigParser()
+    defaults = Path(__file__).with_name(&#34;config.ini&#34;)
+    if not defaults.exists():
+        raise ValueError(f&#34;Failed to find default config on: {defaults}&#34;)
+    with defaults.open(encoding=&#34;utf-8&#34;) as stream:
+        config.read_file(stream)
+    if project_file is not None:
+        with Path(project_file).open(encoding=&#34;utf-8&#34;) as stream:
+            project.read_file(stream)
+            stream.seek(0)
+            config.read_file(stream)
+    return config, project</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.record_model_use"><code class="name flex">
+<span>def <span class="ident">record_model_use</span></span>(<span>profile, operation, component=None, model=None, *, participant=None, endpoint=None, standard_transport=True)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Count a logical transport dispatch; retries and cache hits are not new dispatches.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def record_model_use(profile, operation, component=None, model=None, *, participant=None, endpoint=None,
+                     standard_transport=True):
+    &#34;&#34;&#34;Count a logical transport dispatch; retries and cache hits are not new dispatches.&#34;&#34;&#34;
+    with _usage_lock:
+        if _usage is None:
+            return
+        owner = (component if isinstance(component, str) else
+                 (component if isinstance(component, type) else type(component)).__name__
+                 if component is not None else &#34;TinyTroupe&#34;)
+        operation = operation.lower()
+        model = model or profile.model
+        parameters = configured_parameters(profile.settings)
+        # Azure embedding IDs and explicit deployment overrides do not identify a public model.
+        deployment_only = profile.api_type == &#34;azure&#34; and (operation == &#34;embedding&#34; or model != profile.model)
+        public_model = &#34;Deployment withheld&#34; if deployment_only else model
+        key = (owner, operation, profile.name, profile.api_type, public_model, tuple(parameters.items()))
+        row = _usage.rows.setdefault(key, {
+            &#34;component&#34;: owner, &#34;operation&#34;: operation, &#34;profile&#34;: profile.name, &#34;api_type&#34;: profile.api_type,
+            &#34;model&#34;: public_model, &#34;parameters&#34;: parameters, &#34;dispatched&#34;: 0, &#34;completed&#34;: 0, &#34;failures&#34;: {},
+        })
+        row[&#34;dispatched&#34;] += 1
+        binding = None
+        if participant is not None and operation == &#34;text&#34;:
+            row[&#34;participant_text&#34;] = True
+            if standard_transport and not deployment_only and (endpoint or profile.api_type == &#34;copilot&#34;):
+                binding = text_binding(profile, endpoint, model)
+        return _usage, row, participant if operation == &#34;text&#34; else None, binding</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.require_local_route"><code class="name flex">
+<span>def <span class="ident">require_local_route</span></span>(<span>provider, endpoint, model, operation, profile)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Only the built-in loopback Ollama transport is supported for local inference.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def require_local_route(provider, endpoint, model, operation, profile):
+    &#34;&#34;&#34;Only the built-in loopback Ollama transport is supported for local inference.&#34;&#34;&#34;
+    if (provider != &#34;ollama&#34; or not loopback_url(endpoint)
+            or model.strip().lower().endswith((&#34;-cloud&#34;, &#34;:cloud&#34;))):
+        raise ModelRequestError(f&#34;Local-only policy refuses {operation.upper()} profile {profile!r}: &#34;
+                                &#34;select a local Ollama model at a loopback endpoint or disable the route.&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.text_binding"><code class="name flex">
+<span>def <span class="ident">text_binding</span></span>(<span>profile, endpoint, model=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A private consent receipt. Never persist URLs, credentials or Azure deployment names.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def text_binding(profile, endpoint, model=None):
+    &#34;&#34;&#34;A private consent receipt. Never persist URLs, credentials or Azure deployment names.&#34;&#34;&#34;
+    model = model or profile.model
+    azure = profile.api_type == &#34;azure&#34;
+    deployment = profile.settings.get(&#34;azure_chat_deployment&#34;) if azure and model == profile.model else None
+    destination = [profile.api_type, endpoint, model, deployment or model,
+                   profile.settings.get(&#34;azure_api_version&#34;) if azure else None]
+    return {&#34;profile&#34;: profile.name, &#34;backend&#34;: profile.api_type, &#34;model&#34;: model,
+            &#34;parameters&#34;: configured_parameters(profile.settings),
+            &#34;destination_sha256&#34;: hashlib.sha256(json.dumps(destination).encode()).hexdigest()}</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+<h2 class="section-title" id="header-classes">Classes</h2>
+<dl>
+<dt id="tinytroupe.model_profiles.ModelProfile"><code class="flex name class">
+<span>class <span class="ident">ModelProfile</span></span>
+<span>(</span><span>name: str, settings: Mapping)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A resolved provider, model ID and request settings for one operation.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@dataclass(frozen=True)
+class ModelProfile:
+    &#34;&#34;&#34;A resolved provider, model ID and request settings for one operation.&#34;&#34;&#34;
+
+    name: str
+    settings: Mapping
+
+    @property
+    def api_type(self):
+        return self.settings[&#34;api_type&#34;]
+
+    @property
+    def model(self):
+        return self.settings[&#34;model&#34;]</code></pre>
+</details>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.model_profiles.ModelProfile.name"><code class="name">var <span class="ident">name</span> : str</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+<dt id="tinytroupe.model_profiles.ModelProfile.settings"><code class="name">var <span class="ident">settings</span> : collections.abc.Mapping</code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
+<h3>Instance variables</h3>
+<dl>
+<dt id="tinytroupe.model_profiles.ModelProfile.api_type"><code class="name">var <span class="ident">api_type</span></code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def api_type(self):
+    return self.settings[&#34;api_type&#34;]</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.ModelProfile.model"><code class="name">var <span class="ident">model</span></code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def model(self):
+    return self.settings[&#34;model&#34;]</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.model_profiles.ModelProfiles"><code class="flex name class">
+<span>class <span class="ident">ModelProfiles</span></span>
+<span>(</span><span>config: ConfigParser)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Validate definitions once; resolve per-operation choices without mutating defaults.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ModelProfiles:
+    &#34;&#34;&#34;Validate definitions once; resolve per-operation choices without mutating defaults.&#34;&#34;&#34;
+
+    def __init__(self, config: ConfigParser):
+        if config.has_section(&#34;OpenAI&#34;):
+            raise ValueError(&#34;Legacy [OpenAI] configuration is no longer supported. &#34;
+                             &#34;Use the migrate-model-config skill to migrate your config.ini.&#34;)
+        if not config.has_section(&#34;Models&#34;):
+            raise ValueError(&#34;Missing [Models] section in the TinyTroupe configuration.&#34;)
+        requests = REQUEST_DEFAULTS.copy()
+        self.local_only = config.getboolean(&#34;Models.Requests&#34;, &#34;LOCAL_ONLY&#34;, fallback=False)
+        if config.has_section(&#34;Models.Requests&#34;):
+            requests = _options(config[&#34;Models.Requests&#34;], requests, ignore={&#34;max_concurrent_model_calls&#34;, &#34;local_only&#34;})
+        self.definitions = {}
+        for section in config.sections():
+            if not section.startswith(&#34;Model:&#34;):
+                continue
+            name = section.removeprefix(&#34;Model:&#34;)
+            values = _options(config[section], {**_OPTIONS, **requests, &#34;api_type&#34;: &#34;&#34;, &#34;model&#34;: &#34;&#34;})
+            if not name.strip() or not values[&#34;api_type&#34;] or not values[&#34;model&#34;]:
+                raise ValueError(f&#34;[{section}] requires a profile name, API_TYPE and MODEL.&#34;)
+            values[&#34;frequency_penalty&#34;] = values.pop(&#34;freq_penalty&#34;)
+            self.definitions[name] = ModelProfile(name, MappingProxyType(values))
+
+        self.assignments = {s: self._routes(config[s], s) for s in config.sections()
+                            if s == &#34;Models&#34; or s.endswith(&#34;.Models&#34;)}
+        if not self.assignments[&#34;Models&#34;].get(&#34;text&#34;):
+            raise ValueError(&#34;Assign a TEXT profile under [Models].&#34;)
+
+    def _routes(self, routes, source):
+        normalized = {}
+        for op, name in routes.items():
+            op = op.lower()
+            if op not in OPERATIONS:
+                raise ValueError(f&#34;Unknown model operation {op.upper()} in {source}.&#34;)
+            if name and name not in self.definitions:
+                raise ValueError(f&#34;Unknown model profile {name!r} for {source} {op.upper()}.&#34;)
+            normalized[op] = name
+        return normalized
+
+    def _binding(self, operation, component, overrides):
+        op = operation.lower()
+        if op not in OPERATIONS:
+            raise ValueError(f&#34;Unknown model operation {operation!r}.&#34;)
+        routes = {}
+
+        def overlay(source, assignments):
+            routes.update({key: (name, source, key) for key, name in assignments.items()})
+
+        overlay(&#34;Models&#34;, self.assignments[&#34;Models&#34;])
+        if component is not None:
+            cls = component if isinstance(component, type) else type(component)
+            names = ([component] if isinstance(component, str)
+                     else [c.__name__ for c in reversed(cls.__mro__)])
+            for name in names:
+                overlay(f&#34;{name}.Models&#34;, self.assignments.get(f&#34;{name}.Models&#34;, {}))
+            instance = getattr(component, &#34;model_profiles&#34;, None)
+            if instance:
+                overlay(&#34;instance&#34;, self._routes(instance, &#34;instance&#34;))
+        if overrides:
+            overlay(&#34;overrides&#34;, self._routes(overrides, &#34;overrides&#34;))
+        return routes.get(op, routes[&#34;text&#34;] if op == &#34;vision&#34; else (None, None, op))
+
+    def resolve(self, operation=&#34;text&#34;, component=None, overrides=None):
+        name, _, _ = self._binding(operation, component, overrides)
+        if not name:
+            raise ValueError(f&#34;No {operation.upper()} model profile configured. Assign one in [Models] &#34;
+                             &#34;or in the component&#39;s .Models section.&#34;)
+        return self.definitions[name]
+
+    def preview(self, project, *, local_only=False, show_destinations=False):
+        &#34;&#34;&#34;Describe configured routes and their source, not credentials or private endpoint names.&#34;&#34;&#34;
+        local_only = self.local_only or local_only
+        components = {&#34;TinyPerson&#34;, &#34;ActionGenerator&#34;, &#34;ResultsExtractor&#34;}
+        components.update(s.removesuffix(&#34;.Models&#34;) for s in self.assignments if s != &#34;Models&#34;)
+        routes = []
+        for component in [None, *sorted(components)]:
+            for operation in sorted(OPERATIONS):
+                name, section, key = self._binding(operation, component, None)
+                row = dict(component=component or &#34;default&#34;, operation=operation,
+                           source=f&#34;[{section}] {key.upper()}&#34; if section else None,
+                           origin=(&#34;project&#34; if project.has_option(section, key) else &#34;packaged&#34;) if section else None,
+                           profile=name or None, status=&#34;disabled&#34;)
+                if name:
+                    profile = self.definitions[name]
+                    endpoint = effective_endpoint(profile)
+                    destination = (&#34;loopback&#34; if loopback_url(endpoint) else &#34;network endpoint&#34;
+                                   if endpoint else &#34;provider-managed or unspecified&#34;)
+                    private_model = profile.api_type == &#34;azure&#34; and operation == &#34;embedding&#34;
+                    model = None if private_model and not show_destinations else profile.model
+                    row.update(provider=profile.api_type, model=model, destination=destination, status=&#34;configured&#34;,
+                               max_attempts=profile.settings[&#34;max_attempts&#34;], timeout=profile.settings[&#34;timeout&#34;])
+                    if ((operation == &#34;image_generation&#34; and profile.api_type in {&#34;azure&#34;, &#34;ollama&#34;, &#34;copilot&#34;, &#34;openrouter&#34;})
+                            or (profile.api_type == &#34;copilot&#34; and operation != &#34;text&#34;)):
+                        row[&#34;status&#34;] = &#34;unsupported&#34;
+                    if show_destinations and profile.api_type == &#34;azure&#34;:
+                        row[&#34;deployment&#34;] = profile.model if private_model else profile.settings[&#34;azure_chat_deployment&#34;] or profile.model
+                    if show_destinations and endpoint:
+                        try:
+                            parsed = urlsplit(endpoint)
+                            row.update(host=parsed.hostname, port=parsed.port)
+                        except ValueError:
+                            row[&#34;status&#34;] = &#34;invalid&#34;
+                    if local_only:
+                        try:
+                            require_local_route(profile.api_type, endpoint, profile.model, operation, name)
+                        except ValueError:
+                            row[&#34;status&#34;] = &#34;blocked&#34;
+                routes.append(row)
+        return {&#34;local_only&#34;: local_only, &#34;ok&#34;: all(r[&#34;status&#34;] in {&#34;configured&#34;, &#34;disabled&#34;} for r in routes),
+                &#34;routes&#34;: routes}</code></pre>
+</details>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.model_profiles.ModelProfiles.preview"><code class="name flex">
+<span>def <span class="ident">preview</span></span>(<span>self, project, *, local_only=False, show_destinations=False)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Describe configured routes and their source, not credentials or private endpoint names.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def preview(self, project, *, local_only=False, show_destinations=False):
+    &#34;&#34;&#34;Describe configured routes and their source, not credentials or private endpoint names.&#34;&#34;&#34;
+    local_only = self.local_only or local_only
+    components = {&#34;TinyPerson&#34;, &#34;ActionGenerator&#34;, &#34;ResultsExtractor&#34;}
+    components.update(s.removesuffix(&#34;.Models&#34;) for s in self.assignments if s != &#34;Models&#34;)
+    routes = []
+    for component in [None, *sorted(components)]:
+        for operation in sorted(OPERATIONS):
+            name, section, key = self._binding(operation, component, None)
+            row = dict(component=component or &#34;default&#34;, operation=operation,
+                       source=f&#34;[{section}] {key.upper()}&#34; if section else None,
+                       origin=(&#34;project&#34; if project.has_option(section, key) else &#34;packaged&#34;) if section else None,
+                       profile=name or None, status=&#34;disabled&#34;)
+            if name:
+                profile = self.definitions[name]
+                endpoint = effective_endpoint(profile)
+                destination = (&#34;loopback&#34; if loopback_url(endpoint) else &#34;network endpoint&#34;
+                               if endpoint else &#34;provider-managed or unspecified&#34;)
+                private_model = profile.api_type == &#34;azure&#34; and operation == &#34;embedding&#34;
+                model = None if private_model and not show_destinations else profile.model
+                row.update(provider=profile.api_type, model=model, destination=destination, status=&#34;configured&#34;,
+                           max_attempts=profile.settings[&#34;max_attempts&#34;], timeout=profile.settings[&#34;timeout&#34;])
+                if ((operation == &#34;image_generation&#34; and profile.api_type in {&#34;azure&#34;, &#34;ollama&#34;, &#34;copilot&#34;, &#34;openrouter&#34;})
+                        or (profile.api_type == &#34;copilot&#34; and operation != &#34;text&#34;)):
+                    row[&#34;status&#34;] = &#34;unsupported&#34;
+                if show_destinations and profile.api_type == &#34;azure&#34;:
+                    row[&#34;deployment&#34;] = profile.model if private_model else profile.settings[&#34;azure_chat_deployment&#34;] or profile.model
+                if show_destinations and endpoint:
+                    try:
+                        parsed = urlsplit(endpoint)
+                        row.update(host=parsed.hostname, port=parsed.port)
+                    except ValueError:
+                        row[&#34;status&#34;] = &#34;invalid&#34;
+                if local_only:
+                    try:
+                        require_local_route(profile.api_type, endpoint, profile.model, operation, name)
+                    except ValueError:
+                        row[&#34;status&#34;] = &#34;blocked&#34;
+            routes.append(row)
+    return {&#34;local_only&#34;: local_only, &#34;ok&#34;: all(r[&#34;status&#34;] in {&#34;configured&#34;, &#34;disabled&#34;} for r in routes),
+            &#34;routes&#34;: routes}</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.model_profiles.ModelProfiles.resolve"><code class="name flex">
+<span>def <span class="ident">resolve</span></span>(<span>self, operation='text', component=None, overrides=None)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def resolve(self, operation=&#34;text&#34;, component=None, overrides=None):
+    name, _, _ = self._binding(operation, component, overrides)
+    if not name:
+        raise ValueError(f&#34;No {operation.upper()} model profile configured. Assign one in [Models] &#34;
+                         &#34;or in the component&#39;s .Models section.&#34;)
+    return self.definitions[name]</code></pre>
+</details>
+</dd>
+</dl>
+</dd>
+<dt id="tinytroupe.model_profiles.ModelRequestError"><code class="flex name class">
+<span>class <span class="ident">ModelRequestError</span></span>
+<span>(</span><span>*args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A provider or policy failure that higher-level content repair must not retry.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ModelRequestError(ValueError):
+    &#34;&#34;&#34;A provider or policy failure that higher-level content repair must not retry.&#34;&#34;&#34;</code></pre>
+</details>
+<h3>Ancestors</h3>
+<ul class="hlist">
+<li>builtins.ValueError</li>
+<li>builtins.Exception</li>
+<li>builtins.BaseException</li>
+</ul>
+<h3>Subclasses</h3>
+<ul class="hlist">
+<li><a title="tinytroupe.clients.InvalidRequestError" href="clients/index.html#tinytroupe.clients.InvalidRequestError">InvalidRequestError</a></li>
+<li><a title="tinytroupe.clients.ollama_client.OllamaProtocolError" href="clients/ollama_client.html#tinytroupe.clients.ollama_client.OllamaProtocolError">OllamaProtocolError</a></li>
+<li><a title="tinytroupe.clients.ollama_client.OllamaTruncationError" href="clients/ollama_client.html#tinytroupe.clients.ollama_client.OllamaTruncationError">OllamaTruncationError</a></li>
+<li><a title="tinytroupe.clients.request_policy.ModelLimitExceeded" href="clients/request_policy.html#tinytroupe.clients.request_policy.ModelLimitExceeded">ModelLimitExceeded</a></li>
+</ul>
+</dd>
+</dl>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe" href="index.html">tinytroupe</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="">
+<li><code><a title="tinytroupe.model_profiles.capture_model_use" href="#tinytroupe.model_profiles.capture_model_use">capture_model_use</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.configured_parameters" href="#tinytroupe.model_profiles.configured_parameters">configured_parameters</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.effective_endpoint" href="#tinytroupe.model_profiles.effective_endpoint">effective_endpoint</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.finish_model_use" href="#tinytroupe.model_profiles.finish_model_use">finish_model_use</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.loopback_url" href="#tinytroupe.model_profiles.loopback_url">loopback_url</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.read_model_config" href="#tinytroupe.model_profiles.read_model_config">read_model_config</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.record_model_use" href="#tinytroupe.model_profiles.record_model_use">record_model_use</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.require_local_route" href="#tinytroupe.model_profiles.require_local_route">require_local_route</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.text_binding" href="#tinytroupe.model_profiles.text_binding">text_binding</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-classes">Classes</a></h3>
+<ul>
+<li>
+<h4><code><a title="tinytroupe.model_profiles.ModelProfile" href="#tinytroupe.model_profiles.ModelProfile">ModelProfile</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.model_profiles.ModelProfile.api_type" href="#tinytroupe.model_profiles.ModelProfile.api_type">api_type</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.ModelProfile.model" href="#tinytroupe.model_profiles.ModelProfile.model">model</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.ModelProfile.name" href="#tinytroupe.model_profiles.ModelProfile.name">name</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.ModelProfile.settings" href="#tinytroupe.model_profiles.ModelProfile.settings">settings</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.model_profiles.ModelProfiles" href="#tinytroupe.model_profiles.ModelProfiles">ModelProfiles</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.model_profiles.ModelProfiles.preview" href="#tinytroupe.model_profiles.ModelProfiles.preview">preview</a></code></li>
+<li><code><a title="tinytroupe.model_profiles.ModelProfiles.resolve" href="#tinytroupe.model_profiles.ModelProfiles.resolve">resolve</a></code></li>
+</ul>
+</li>
+<li>
+<h4><code><a title="tinytroupe.model_profiles.ModelRequestError" href="#tinytroupe.model_profiles.ModelRequestError">ModelRequestError</a></code></h4>
+</li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

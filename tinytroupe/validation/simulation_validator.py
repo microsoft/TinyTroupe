@@ -729,9 +729,9 @@ class SimulationExperimentEmpiricalValidator:
     simulation experiment results against known empirical benchmarks, distinct from LLM-based evaluations.
     """
 
-    def __init__(self):
-        """Initialize the simulation experiment empirical validator."""
-        pass
+    def __init__(self, *, model_profiles: dict[str, str] | None = None):
+        """Optionally select profiles for semantic (not statistical) validation."""
+        self.model_profiles = dict(model_profiles or {})
 
     def validate(self, 
                  control: SimulationExperimentDataset, 
@@ -869,7 +869,8 @@ class SimulationExperimentEmpiricalValidator:
                         proximity_score = compute_semantic_proximity(
                             control_text, 
                             treatment_text,
-                            context="Comparing agent justifications from simulation experiments"
+                            context="Comparing agent justifications from simulation experiments",
+                            model_component=self,
                         )
                         
                         # Handle case where LLM call fails or returns invalid data
@@ -898,7 +899,8 @@ class SimulationExperimentEmpiricalValidator:
             summary_proximity_score = compute_semantic_proximity(
                 control.justification_summary,
                 treatment.justification_summary,
-                context="Comparing summary justifications from simulation experiments"
+                context="Comparing summary justifications from simulation experiments",
+                model_component=self,
             )
             
             # Handle case where LLM call fails or returns invalid data

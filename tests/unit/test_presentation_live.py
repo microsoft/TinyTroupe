@@ -18,6 +18,7 @@ pytestmark = [
 
 
 @pytest.mark.parametrize("target", ["English", "Portuguese"])
+@pytest.mark.real_llm
 def test_translation_preserves_meaning_live(target):
     text = "Je ne suis pas certain. Je crois avoir vu 3 oiseaux, mais je ne peux pas le confirmer."
     output = PresentationOutput("Monk", "TALK", text, text)
@@ -35,6 +36,7 @@ def test_translation_preserves_meaning_live(target):
     )
 
 
+@pytest.mark.real_llm
 def test_monk_presentation_leaves_original_memory_live():
     person = TinyPerson("Monk")
     text = "म शान्त ठाउँमा ध्यान गर्छु। मलाई पैसाभन्दा करुणा महत्त्वपूर्ण लाग्छ।"
@@ -53,6 +55,7 @@ def test_monk_presentation_leaves_original_memory_live():
 
 
 @pytest.mark.slow
+@pytest.mark.real_llm
 def test_monk_validation_with_presentation_live(monkeypatch, capsys):
     """Run both monk assessments with native-language speech and original evaluator input."""
     from tinytroupe.factory import TinyPersonFactory

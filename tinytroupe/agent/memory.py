@@ -136,6 +136,7 @@ class TinyMemory(TinyMentalFaculty):
             extracted_info = utils.semantics.extract_information_from_text(
                 relevance_target,
                 batch_text,
+                model_component=self,
                 context="""
                 You are extracting information from the an agent's memory, 
                 which might include actions, stimuli, and other types of events. You want to focus on the agent's experience, NOT on the agent's cognition or internal processes.
@@ -158,6 +159,7 @@ class TinyMemory(TinyMentalFaculty):
 
             # Accumulate the extracted information
             accumulated_info = utils.semantics.accumulate_based_on_query(
+                model_component=self,
                 query=relevance_target,
                 new_entry=extracted_info,
                 current_accumulation=accumulated_info,
@@ -238,7 +240,8 @@ class EpisodicMemory(TinyMemory):
     }
 
     def __init__(
-        self, fixed_prefix_length: int = 20, lookback_length: int = 100
+        self, fixed_prefix_length: int = 20, lookback_length: int = 100, *,
+        model_profiles: dict[str, str] | None = None,
     ) -> None:
         """
         Initializes the memory.
@@ -246,7 +249,9 @@ class EpisodicMemory(TinyMemory):
         Args:
             fixed_prefix_length (int): The fixed prefix length. Defaults to 20.
             lookback_length (int): The lookback length. Defaults to 100.
+            model_profiles: Optional operation-to-profile assignments for full-scan summaries.
         """
+        self.model_profiles = dict(model_profiles or {})
         self.fixed_prefix_length = fixed_prefix_length
         self.lookback_length = lookback_length
 
@@ -440,9 +445,10 @@ class SemanticMemory(TinyMemory):
     of semantic memory, where the agent can store and retrieve semantic information.
     """
 
-    serializable_attributes = ["memories", "semantic_grounding_connector"]
+    serializable_attributes = ["memories", "semantic_grounding_connector", "model_profiles"]
 
-    def __init__(self, memories: list = None) -> None:
+    def __init__(self, memories: list = None, *, model_profiles: dict[str, str] | None = None) -> None:
+        self.model_profiles = dict(model_profiles or {})
         self.memories = memories
 
         self.semantic_grounding_connector = None
@@ -629,6 +635,9 @@ class MemoryProcessor:
     """
     Base class for memory consolidation and optimization mechanisms.
     """
+
+    def __init__(self, *, model_profiles: dict[str, str] | None = None):
+        self.model_profiles = dict(model_profiles or {})
 
     def process(
         self,

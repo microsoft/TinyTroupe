@@ -11,7 +11,6 @@ import openai
 from pydantic import BaseModel, Field
 from requests.exceptions import RequestException
 
-from tinytroupe import config_manager
 from tinytroupe.clients import InvalidRequestError, NonTerminalError, client
 from tinytroupe.utils.llm import compose_initial_LLM_messages_with_templates
 from .pipeline import PresentationOutput, PresentationProcessingError
@@ -38,7 +37,9 @@ class PresentationTranslator:
 
     _CACHE_LIMIT = 256
 
-    def __init__(self, target_language: str = "English", show_original: bool = False):
+    def __init__(self, target_language: str = "English", show_original: bool = False, *,
+                 model_profiles: dict[str, str] | None = None):
+        self.model_profiles = dict(model_profiles or {})
         self.target_language = target_language
         self.show_original = show_original
         self._validate_options()
@@ -66,17 +67,9 @@ class PresentationTranslator:
             )
         except OSError as error:
             raise PresentationProcessingError(type(self).__name__, output, str(error)) from error
-        parameters = {key: config_manager.get(key) for key in (
-            "model", "temperature", "max_completion_tokens", "top_p",
-            "frequency_penalty", "presence_penalty",
-        )}
-        transport = client()
+        transport = client(component=self)
         key = json.dumps([
-            id(transport), messages, parameters,
-            {name: config_manager.get(name) for name in (
-                "api_type", "base_url", "azure_api_version", "azure_chat_deployment",
-                "reasoning_effort", "num_ctx",
-            )},
+            transport.profile_key, messages,
             TranslationResponse.model_json_schema(),
         ], sort_keys=True)
         try:
@@ -84,7 +77,7 @@ class PresentationTranslator:
                 result = self._cache.get(key)
                 if result is None:
                     result = transport.send_message(
-                        messages, **parameters, response_format=TranslationResponse,
+                        messages, response_format=TranslationResponse,
                         enable_pydantic_model_return=True,
                     )
                     if not isinstance(result, TranslationResponse):

@@ -30,7 +30,7 @@ def isolate_transport_and_agents(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Unexpected inference in a deterministic distribution test.")
 
-    monkeypatch.setattr(client(), "send_message", forbidden)
+    monkeypatch.setattr(client().transport, "send_message", forbidden)
     yield
     TinyPerson.all_agents.clear()
     TinyPerson.all_agents.update(original_agents)
@@ -41,7 +41,7 @@ def test_complete_assessment_preserves_context_and_distribution(monkeypatch):
     messages = copy.deepcopy(MESSAGES)
     captured = []
 
-    def send(prompt, context, schema, candidate, diagnostics):
+    def send(prompt, context, schema, candidate, diagnostics, component):
         captured.append(copy.deepcopy(context))
         assert set(schema.model_fields) == {"1", "2"}
         return '{"1": [], "2": []}'
@@ -89,7 +89,7 @@ def test_successful_correction_precedes_the_only_draw(monkeypatch):
         ]
         return {"role": "assistant", "content": json.dumps(replies[len(calls) - 1])}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     selected = generator._prepare_selection(MESSAGES)
     assert calls == ["ActionDistribution", "ActionDistributionGrounding",
                      "ActionDistribution", "ActionDistributionGrounding"]
@@ -130,7 +130,7 @@ def test_failed_distribution_never_draws_realizes_or_commits(monkeypatch, failur
         assert kwargs["response_format"] is not generator._response_model()
         return {"role": "assistant", "content": json.dumps(next(replies))}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     with pytest.raises(grounding.DistributionGroundingError) as error:
         person.act(communication_display=False)
     assert "no choice was sampled" in str(error.value)
@@ -160,7 +160,7 @@ def test_existing_correction_switches_control_distribution_repair(
         }
         return {"role": "assistant", "content": json.dumps(payload)}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     with pytest.raises(grounding.DistributionGroundingError):
         generator._prepare_selection(MESSAGES)
     assert len(calls) == expected_calls
@@ -169,7 +169,7 @@ def test_existing_correction_switches_control_distribution_repair(
 
 @pytest.mark.parametrize("reply", [None, {}, {"content": None}])
 def test_missing_transport_response_is_not_a_retry_signal(monkeypatch, reply):
-    monkeypatch.setattr(client(), "send_message", lambda *a, **k: reply)
+    monkeypatch.setattr(client().transport, "send_message", lambda *a, **k: reply)
     with pytest.raises(grounding.DistributionGroundingError, match="no structured response"):
         grounding.ground_distribution(MESSAGES, distribution())
 
@@ -201,7 +201,7 @@ def test_enabling_checks_does_not_redraw_an_unchecked_pending_choice(monkeypatch
         calls.append(True)
         return {"role": "assistant", "content": distribution().model_dump_json()}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     generator._prepare_selection(MESSAGES)
     generator = ActionGenerator.from_json(json.loads(json.dumps(generator.to_json())))
     assert generator._pending_selection["distribution_checked"] is False
@@ -222,12 +222,12 @@ def test_distribution_checks_use_actual_images_once(monkeypatch):
         captured.append((actual_messages, kwargs))
         return {"role": "assistant", "content": '{"1": [], "2": []}'}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client(component="ActionGenerator", operation="vision").transport, "send_message", send)
     grounding.ground_distribution(messages, distribution())
     content = captured[0][0][1]["content"]
     assert image in content
     assert "actual-pixels" not in content[0]["text"]
-    assert captured[0][1]["model"] == config_manager.get_with_fallback("vision_model", "model")
+    assert "model" not in captured[0][1]
     assert messages[0]["content"][1] == image
 
 
@@ -243,7 +243,7 @@ def test_master_toggle_preserves_a_checked_pending_choice(monkeypatch):
         )
         return {"role": "assistant", "content": json.dumps(payload)}
 
-    monkeypatch.setattr(client(), "send_message", send)
+    monkeypatch.setattr(client().transport, "send_message", send)
     selected = generator._prepare_selection(MESSAGES)
     state = generator.action_sampler.to_json()
     for enabled in (False, True):

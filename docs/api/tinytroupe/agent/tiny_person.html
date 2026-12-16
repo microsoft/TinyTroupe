@@ -38,6 +38,7 @@ import chevron  # to parse Mustache templates
 import tiktoken
 from rich import print
 from rich.markup import escape
+from tinytroupe.events import emit_event
 
 import tinytroupe.utils as utils
 import tinytroupe.utils.llm
@@ -84,6 +85,7 @@ class TinyPerson(JsonSerializableRegistry):
     PP_TEXT_WIDTH = 100
 
     serializable_attributes = [
+        &#34;model_profiles&#34;,
         &#34;_persona&#34;,
         &#34;_mental_state&#34;,
         &#34;_mental_faculties&#34;,
@@ -110,6 +112,11 @@ class TinyPerson(JsonSerializableRegistry):
     # Runtime presentation configuration, deliberately not persona/simulation state.
     presentation_pipeline = None
 
+    @property
+    def model_participant(self):
+        &#34;&#34;&#34;Identify this actor&#39;s bound model calls without retaining the actor in a client.&#34;&#34;&#34;
+        return self.name
+
     def __init__(
         self,
         name: str = None,
@@ -118,6 +125,8 @@ class TinyPerson(JsonSerializableRegistry):
         semantic_memory=None,
         mental_faculties: list = None,
         enable_basic_action_repetition_prevention: bool = True,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Creates a TinyPerson.
@@ -129,11 +138,14 @@ class TinyPerson(JsonSerializableRegistry):
             semantic_memory (SemanticMemory, optional): The memory implementation to use. Defaults to SemanticMemory().
             mental_faculties (list, optional): A list of mental faculties to add to the agent. Defaults to None.
             enable_basic_action_repetition_prevention (bool, optional): Whether to enable basic action repetition prevention. Defaults to True.
+            model_profiles: Profiles for this actor&#39;s proposals, realized actions, descriptions and summaries.
+                ActionGenerator has separate assignments for private checks and repairs.
         &#34;&#34;&#34;
 
         # NOTE: default values will be given in the _post_init method, as that&#39;s shared by
         #       direct initialization as well as via deserialization.
 
+        self.model_profiles = dict(model_profiles or {})
         if action_generator is not None:
             self.action_generator = action_generator
 
@@ -187,6 +199,8 @@ class TinyPerson(JsonSerializableRegistry):
         ############################################################
 
         self.current_messages = []
+        if not hasattr(self, &#34;model_profiles&#34;):
+            self.model_profiles = {}
 
         # the current environment in which the agent is acting
         self.environment = None
@@ -381,6 +395,8 @@ class TinyPerson(JsonSerializableRegistry):
         template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
         # add mental state to the template variables
+        # The cognitive-state sections reference attention, context, etc. directly.
+        template_variables.update(self._mental_state)
         template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
         template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
@@ -711,6 +727,7 @@ class TinyPerson(JsonSerializableRegistry):
         return_actions=False,
         max_content_length=None,
         communication_display: bool = None,
+        max_sequence_attempts: int = 5,
     ):
         &#34;&#34;&#34;
         Acts in the environment and updates its internal cognitive state.
@@ -723,6 +740,7 @@ class TinyPerson(JsonSerializableRegistry):
             return_actions (bool): Whether to return the actions or not. Defaults to False.
             max_content_length (int): The maximum length of the content to display. Defaults to None, which uses the global configuration value.
             communication_display (bool): Whether to display the communication or not, will override the global setting if provided. Defaults to None.
+            max_sequence_attempts (int): Maximum generation attempts per sequence, including malformed responses.
         &#34;&#34;&#34;
 
         # either act until done or act a fixed number of times, but not both
@@ -814,6 +832,7 @@ class TinyPerson(JsonSerializableRegistry):
                     &#34;cognitive_state&#34;: content_for_memory.get(&#34;cognitive_state&#34;, {}),
                 }
             )
+            emit_event(self, &#34;action&#34;, action, self.name, action.get(&#34;target&#34;), timestamp=self.iso_datetime())
             if utils.first_non_none(
                 communication_display, TinyPerson.communication_display
             ):
@@ -838,7 +857,10 @@ class TinyPerson(JsonSerializableRegistry):
             self.actions_count += 1
             self.action_generator.on_action_committed(action)
 
-        @repeat_on_error(retries=5, exceptions=[KeyError, TypeError])
+        if max_sequence_attempts &lt; 1:
+            raise ValueError(&#34;At least one sequence attempt is required.&#34;)
+
+        @repeat_on_error(retries=max_sequence_attempts, exceptions=[KeyError, TypeError])
         def aux_act_once_sequence():
             # ensure we have the latest prompt
             self.reset_prompt()
@@ -1188,9 +1210,9 @@ class TinyPerson(JsonSerializableRegistry):
         from tinytroupe.utils.media import build_multimodal_content_array, hash_image
         from tinytroupe.clients import client
 
-        # Build a combined cache key from all image hashes
-        hashes = sorted(hash_image(ref) for ref in image_refs)
-        cache_key = hashlib.sha256(&#34;|&#34;.join(hashes).encode()).hexdigest()
+        vision = client(component=self, operation=&#34;vision&#34;)
+        hashes = [hash_image(ref) for ref in image_refs]
+        cache_key = hashlib.sha256(json.dumps([vision.profile_key, hashes, user_context]).encode()).hexdigest()
 
         if cache_key in TinyPerson._image_description_cache:
             logger.debug(f&#34;[{self.name}] Image description cache hit for {cache_key[:12]}…&#34;)
@@ -1204,23 +1226,19 @@ class TinyPerson(JsonSerializableRegistry):
         if user_context:
             prompt_text += f&#34;\n\nAdditional context from the viewer: {user_context}&#34;
 
-        vision_detail = config_manager.get(&#34;vision_detail&#34;, &#34;auto&#34;)
         content_array = build_multimodal_content_array(
             text=prompt_text,
             image_refs=image_refs,
-            detail=vision_detail,
+            detail=vision.profile.settings[&#34;vision_detail&#34;],
         )
-
-        vision_model = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
 
         messages = [
             {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content_array},
         ]
 
-        logger.debug(f&#34;[{self.name}] Requesting image description via model {vision_model}&#34;)
-        response = client().send_message(
+        logger.debug(f&#34;[{self.name}] Requesting image description via profile {vision.profile.name}&#34;)
+        response = vision.send_message(
             messages,
-            model=vision_model,
             dedent_messages=False,  # content is a list, not a string
         )
 
@@ -1296,6 +1314,9 @@ class TinyPerson(JsonSerializableRegistry):
             }
         )
 
+        for stimulus in content[&#34;stimuli&#34;]:
+            emit_event(self, &#34;stimulus&#34;, stimulus, stimulus.get(&#34;source&#34;) or &#34;USER&#34;, self.name,
+                       timestamp=self.iso_datetime())
         if utils.first_non_none(
             communication_display, TinyPerson.communication_display
         ):
@@ -1545,6 +1566,10 @@ class TinyPerson(JsonSerializableRegistry):
         Returns:
             None
         &#34;&#34;&#34;
+        # A later intervention may edit even the persona itself. Retain the
+        # authored identity so a fresh branch needn&#39;t infer it from the final one.
+        if not hasattr(self, &#34;_persona_before_first_event&#34;):
+            self._persona_before_first_event = copy.deepcopy(self._persona)
         self.episodic_memory.store(value)
 
         self._current_episode_event_count += 1
@@ -2011,6 +2036,7 @@ class TinyPerson(JsonSerializableRegistry):
         if self._extended_agent_summary is None and extended:
             logger.debug(f&#34;Generating extended agent summary for {self.name}.&#34;)
             self._extended_agent_summary = LLMChat(
+                component=self,
                 system_prompt=f&#34;&#34;&#34;
                                                 You are given a short biography of an agent, as well as a detailed specification of his or her other characteristics
                                                 You must then produce a short paragraph (3 or 4 sentences) that **complements** the short biography, adding details about
@@ -2697,6 +2723,7 @@ class TinyPerson(JsonSerializableRegistry):
     PP_TEXT_WIDTH = 100
 
     serializable_attributes = [
+        &#34;model_profiles&#34;,
         &#34;_persona&#34;,
         &#34;_mental_state&#34;,
         &#34;_mental_faculties&#34;,
@@ -2723,6 +2750,11 @@ class TinyPerson(JsonSerializableRegistry):
     # Runtime presentation configuration, deliberately not persona/simulation state.
     presentation_pipeline = None
 
+    @property
+    def model_participant(self):
+        &#34;&#34;&#34;Identify this actor&#39;s bound model calls without retaining the actor in a client.&#34;&#34;&#34;
+        return self.name
+
     def __init__(
         self,
         name: str = None,
@@ -2731,6 +2763,8 @@ class TinyPerson(JsonSerializableRegistry):
         semantic_memory=None,
         mental_faculties: list = None,
         enable_basic_action_repetition_prevention: bool = True,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Creates a TinyPerson.
@@ -2742,11 +2776,14 @@ class TinyPerson(JsonSerializableRegistry):
             semantic_memory (SemanticMemory, optional): The memory implementation to use. Defaults to SemanticMemory().
             mental_faculties (list, optional): A list of mental faculties to add to the agent. Defaults to None.
             enable_basic_action_repetition_prevention (bool, optional): Whether to enable basic action repetition prevention. Defaults to True.
+            model_profiles: Profiles for this actor&#39;s proposals, realized actions, descriptions and summaries.
+                ActionGenerator has separate assignments for private checks and repairs.
         &#34;&#34;&#34;
 
         # NOTE: default values will be given in the _post_init method, as that&#39;s shared by
         #       direct initialization as well as via deserialization.
 
+        self.model_profiles = dict(model_profiles or {})
         if action_generator is not None:
             self.action_generator = action_generator
 
@@ -2800,6 +2837,8 @@ class TinyPerson(JsonSerializableRegistry):
         ############################################################
 
         self.current_messages = []
+        if not hasattr(self, &#34;model_profiles&#34;):
+            self.model_profiles = {}
 
         # the current environment in which the agent is acting
         self.environment = None
@@ -2994,6 +3033,8 @@ class TinyPerson(JsonSerializableRegistry):
         template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
         # add mental state to the template variables
+        # The cognitive-state sections reference attention, context, etc. directly.
+        template_variables.update(self._mental_state)
         template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
         template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
@@ -3324,6 +3365,7 @@ class TinyPerson(JsonSerializableRegistry):
         return_actions=False,
         max_content_length=None,
         communication_display: bool = None,
+        max_sequence_attempts: int = 5,
     ):
         &#34;&#34;&#34;
         Acts in the environment and updates its internal cognitive state.
@@ -3336,6 +3378,7 @@ class TinyPerson(JsonSerializableRegistry):
             return_actions (bool): Whether to return the actions or not. Defaults to False.
             max_content_length (int): The maximum length of the content to display. Defaults to None, which uses the global configuration value.
             communication_display (bool): Whether to display the communication or not, will override the global setting if provided. Defaults to None.
+            max_sequence_attempts (int): Maximum generation attempts per sequence, including malformed responses.
         &#34;&#34;&#34;
 
         # either act until done or act a fixed number of times, but not both
@@ -3427,6 +3470,7 @@ class TinyPerson(JsonSerializableRegistry):
                     &#34;cognitive_state&#34;: content_for_memory.get(&#34;cognitive_state&#34;, {}),
                 }
             )
+            emit_event(self, &#34;action&#34;, action, self.name, action.get(&#34;target&#34;), timestamp=self.iso_datetime())
             if utils.first_non_none(
                 communication_display, TinyPerson.communication_display
             ):
@@ -3451,7 +3495,10 @@ class TinyPerson(JsonSerializableRegistry):
             self.actions_count += 1
             self.action_generator.on_action_committed(action)
 
-        @repeat_on_error(retries=5, exceptions=[KeyError, TypeError])
+        if max_sequence_attempts &lt; 1:
+            raise ValueError(&#34;At least one sequence attempt is required.&#34;)
+
+        @repeat_on_error(retries=max_sequence_attempts, exceptions=[KeyError, TypeError])
         def aux_act_once_sequence():
             # ensure we have the latest prompt
             self.reset_prompt()
@@ -3801,9 +3848,9 @@ class TinyPerson(JsonSerializableRegistry):
         from tinytroupe.utils.media import build_multimodal_content_array, hash_image
         from tinytroupe.clients import client
 
-        # Build a combined cache key from all image hashes
-        hashes = sorted(hash_image(ref) for ref in image_refs)
-        cache_key = hashlib.sha256(&#34;|&#34;.join(hashes).encode()).hexdigest()
+        vision = client(component=self, operation=&#34;vision&#34;)
+        hashes = [hash_image(ref) for ref in image_refs]
+        cache_key = hashlib.sha256(json.dumps([vision.profile_key, hashes, user_context]).encode()).hexdigest()
 
         if cache_key in TinyPerson._image_description_cache:
             logger.debug(f&#34;[{self.name}] Image description cache hit for {cache_key[:12]}…&#34;)
@@ -3817,23 +3864,19 @@ class TinyPerson(JsonSerializableRegistry):
         if user_context:
             prompt_text += f&#34;\n\nAdditional context from the viewer: {user_context}&#34;
 
-        vision_detail = config_manager.get(&#34;vision_detail&#34;, &#34;auto&#34;)
         content_array = build_multimodal_content_array(
             text=prompt_text,
             image_refs=image_refs,
-            detail=vision_detail,
+            detail=vision.profile.settings[&#34;vision_detail&#34;],
         )
-
-        vision_model = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
 
         messages = [
             {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content_array},
         ]
 
-        logger.debug(f&#34;[{self.name}] Requesting image description via model {vision_model}&#34;)
-        response = client().send_message(
+        logger.debug(f&#34;[{self.name}] Requesting image description via profile {vision.profile.name}&#34;)
+        response = vision.send_message(
             messages,
-            model=vision_model,
             dedent_messages=False,  # content is a list, not a string
         )
 
@@ -3909,6 +3952,9 @@ class TinyPerson(JsonSerializableRegistry):
             }
         )
 
+        for stimulus in content[&#34;stimuli&#34;]:
+            emit_event(self, &#34;stimulus&#34;, stimulus, stimulus.get(&#34;source&#34;) or &#34;USER&#34;, self.name,
+                       timestamp=self.iso_datetime())
         if utils.first_non_none(
             communication_display, TinyPerson.communication_display
         ):
@@ -4158,6 +4204,10 @@ class TinyPerson(JsonSerializableRegistry):
         Returns:
             None
         &#34;&#34;&#34;
+        # A later intervention may edit even the persona itself. Retain the
+        # authored identity so a fresh branch needn&#39;t infer it from the final one.
+        if not hasattr(self, &#34;_persona_before_first_event&#34;):
+            self._persona_before_first_event = copy.deepcopy(self._persona)
         self.episodic_memory.store(value)
 
         self._current_episode_event_count += 1
@@ -4624,6 +4674,7 @@ class TinyPerson(JsonSerializableRegistry):
         if self._extended_agent_summary is None and extended:
             logger.debug(f&#34;Generating extended agent summary for {self.name}.&#34;)
             self._extended_agent_summary = LLMChat(
+                component=self,
                 system_prompt=f&#34;&#34;&#34;
                                                 You are given a short biography of an agent, as well as a detailed specification of his or her other characteristics
                                                 You must then produce a short paragraph (3 or 4 sentences) that **complements** the short biography, adding details about
@@ -5265,6 +5316,10 @@ class TinyPerson(JsonSerializableRegistry):
 <ul class="hlist">
 <li><a title="tinytroupe.utils.json.JsonSerializableRegistry" href="../utils/json.html#tinytroupe.utils.json.JsonSerializableRegistry">JsonSerializableRegistry</a></li>
 </ul>
+<h3>Subclasses</h3>
+<ul class="hlist">
+<li>tinytroupe.agent.interview._InterviewPerson</li>
+</ul>
 <h3>Class variables</h3>
 <dl>
 <dt id="tinytroupe.agent.tiny_person.TinyPerson.MAX_ACTIONS_BEFORE_DONE"><code class="name">var <span class="ident">MAX_ACTIONS_BEFORE_DONE</span></code></dt>
@@ -5677,6 +5732,19 @@ def accessible_agents(self):
     Property to access the list of accessible agents.
     &#34;&#34;&#34;
     return self._accessible_agents</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.tiny_person.TinyPerson.model_participant"><code class="name">var <span class="ident">model_participant</span></code></dt>
+<dd>
+<div class="desc"><p>Identify this actor's bound model calls without retaining the actor in a client.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def model_participant(self):
+    &#34;&#34;&#34;Identify this actor&#39;s bound model calls without retaining the actor in a client.&#34;&#34;&#34;
+    return self.name</code></pre>
 </details>
 </dd>
 </dl>
@@ -6101,6 +6169,8 @@ This is meant for serialization and caching purposes, not for exporting the stat
     template_variables[&#34;persona&#34;] = json.dumps(self._persona.copy(), indent=4)
 
     # add mental state to the template variables
+    # The cognitive-state sections reference attention, context, etc. directly.
+    template_variables.update(self._mental_state)
     template_variables[&#34;mental_state&#34;] = json.dumps(self._mental_state, indent=4)
     template_variables[&#34;single_action_output&#34;] = not self.action_generator.enable_multi_action_output
 
@@ -7349,6 +7419,10 @@ def socialize(
     Returns:
         None
     &#34;&#34;&#34;
+    # A later intervention may edit even the persona itself. Retain the
+    # authored identity so a fresh branch needn&#39;t infer it from the final one.
+    if not hasattr(self, &#34;_persona_before_first_event&#34;):
+        self._persona_before_first_event = copy.deepcopy(self._persona)
     self.episodic_memory.store(value)
 
     self._current_episode_event_count += 1
@@ -7530,6 +7604,7 @@ def think(self, thought, max_content_length=None):
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.make_agents_accessible" href="#tinytroupe.agent.tiny_person.TinyPerson.make_agents_accessible">make_agents_accessible</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.make_all_agents_inaccessible" href="#tinytroupe.agent.tiny_person.TinyPerson.make_all_agents_inaccessible">make_all_agents_inaccessible</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.minibio" href="#tinytroupe.agent.tiny_person.TinyPerson.minibio">minibio</a></code></li>
+<li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.model_participant" href="#tinytroupe.agent.tiny_person.TinyPerson.model_participant">model_participant</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.move_to" href="#tinytroupe.agent.tiny_person.TinyPerson.move_to">move_to</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.optimize_memory" href="#tinytroupe.agent.tiny_person.TinyPerson.optimize_memory">optimize_memory</a></code></li>
 <li><code><a title="tinytroupe.agent.tiny_person.TinyPerson.pop_actions_and_get_contents_for" href="#tinytroupe.agent.tiny_person.TinyPerson.pop_actions_and_get_contents_for">pop_actions_and_get_contents_for</a></code></li>

@@ -3,17 +3,18 @@
 import ast
 import json
 import re
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from notebook_sources import NOTEBOOKS
+
 
 @pytest.fixture
 def helpers():
     """Load notebook functions and their constants without model calls or downloads."""
-    path = Path(__file__).resolve().parents[2] / "examples/Parmigiano Reggiano Market Research.ipynb"
+    path = NOTEBOOKS / "Parmigiano Reggiano Market Research.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     constants = {"profile_columns", "attribute_columns", "task_columns", "attribute_labels"}
     nodes = []

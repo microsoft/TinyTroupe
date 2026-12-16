@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
 <meta name="generator" content="pdoc 0.10.0" />
 <title>tinytroupe.clients API documentation</title>
-<meta name="description" content="" />
+<meta name="description" content="Resolve operations to immutable model profiles, then acquire their transports." />
 <link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
 <link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
 <link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
@@ -22,130 +22,268 @@
 <h1 class="title">Module <code>tinytroupe.clients</code></h1>
 </header>
 <section id="section-intro">
+<p>Resolve operations to immutable model profiles, then acquire their transports.</p>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">import logging
+<pre><code class="python">&#34;&#34;&#34;Resolve operations to immutable model profiles, then acquire their transports.&#34;&#34;&#34;
 
-from tinytroupe import config_manager, utils
+import hashlib
+import inspect
+import json
+import os
+from contextlib import nullcontext
+from threading import RLock, local
+from types import MappingProxyType
 
+from tinytroupe import config_manager
+from tinytroupe.model_profiles import (MODEL_FAILURES, ModelProfile, ModelRequestError, effective_endpoint,
+                               finish_model_use, record_model_use)
 from .azure_client import AzureClient
+from .copilot_client import CopilotClient
 from .ollama_client import OllamaClient
 from .openai_client import LLMCacheBase, OpenAIClient
-
-logger = logging.getLogger(&#34;tinytroupe&#34;)
-
-###########################################################################
-# Exceptions
-###########################################################################
+from .openrouter_client import OpenRouterClient
+from .request_policy import model_call_slot, model_limits
 
 
-class InvalidRequestError(Exception):
-    &#34;&#34;&#34;
-    Exception raised when the request to the OpenAI API is invalid.
-    &#34;&#34;&#34;
-
-    pass
+class InvalidRequestError(ModelRequestError):
+    &#34;&#34;&#34;A model request that should not be retried.&#34;&#34;&#34;
 
 
 class NonTerminalError(Exception):
-    &#34;&#34;&#34;
-    Exception raised when an unspecified error occurs but we know we can retry.
-    &#34;&#34;&#34;
-
-    pass
+    &#34;&#34;&#34;A model request that can be retried.&#34;&#34;&#34;
 
 
-###########################################################################
-# Clients registry
-#
-# We can have potentially different clients, so we need a place to
-# register them and retrieve them when needed.
-#
-# We support both OpenAI and Azure OpenAI Service API by default.
-# Thus, we need to set the API parameters based on the choice of the user.
-# This is done within specialized classes.
-#
-# It is also possible to register custom clients, to access internal or
-# otherwise non-conventional API endpoints.
-###########################################################################
-_api_type_to_client = {}
-_api_type_override = None
+_builtins = {&#34;openai&#34;: OpenAIClient, &#34;azure&#34;: AzureClient, &#34;openrouter&#34;: OpenRouterClient,
+             &#34;ollama&#34;: OllamaClient, &#34;copilot&#34;: CopilotClient}
+_registered = {}
+_transports = {}
+_handles = {}
+_lock = RLock()
+_last_call = local()
+_forced_cache = None
+_stats_fields = (&#34;input_tokens&#34;, &#34;output_tokens&#34;, &#34;total_tokens&#34;, &#34;model_calls&#34;, &#34;cached_calls&#34;)
 
 
 def register_client(api_type, client):
-    &#34;&#34;&#34;
-    Registers a client for the given API type.
+    &#34;&#34;&#34;Register an existing transport, or a no-argument class for one instance per profile.
 
-    Args:
-    api_type (str): The API type for which we want to register the client.
-    client: The client to register.
+    A registered instance owns its own state and must be safe to share. Register a
+    class instead for stateful clients that depend on a profile during construction.
     &#34;&#34;&#34;
-    _api_type_to_client[api_type] = client
+    api_type = api_type.lower()
+    with _lock:
+        _registered[api_type] = client
+        for key in [key for key in _transports if key[0] == api_type]:
+            del _transports[key]
+        for key in [key for key, handle in _handles.items() if handle.profile.api_type == api_type]:
+            del _handles[key]
 
 
-def _get_client_for_api_type(api_type):
-    &#34;&#34;&#34;
-    Returns the client for the given API type.
+def _acquire(profile, profile_key):
+    api = profile.api_type
+    key = (api, profile_key)
+    if key not in _transports:
+        with config_manager.use_profile(profile):
+            provider = _registered.get(api, _builtins.get(api))
+            if provider is None:
+                raise ValueError(f&#34;Unsupported API type {api!r} in model profile {profile.name!r}.&#34;)
+            if api not in _registered:
+                transport = provider(cache_api_calls=False)
+            else:
+                transport = provider() if isinstance(provider, type) else provider
 
-    Args:
-    api_type (str): The API type for which we want to get the client.
-    &#34;&#34;&#34;
-    try:
-        return _api_type_to_client[api_type]
-    except KeyError:
-        raise ValueError(
-            f&#34;API type {api_type} is not supported. Please check the &#39;config.ini&#39; file.&#34;
+            if isinstance(transport, LLMCacheBase):
+                if any(t is transport for t in _transports.values()):
+                    raise ValueError(f&#34;Register a {type(transport).__name__} class, not a shared cached &#34;
+                                     &#34;instance, to use multiple profiles.&#34;)
+                transport._cache_namespace = f&#34;profile:{profile_key}&#34;
+                transport.set_api_cache(*(_forced_cache or (
+                    config_manager.get(&#34;cache_api_calls&#34;), config_manager.get(&#34;cache_file_name&#34;)
+                )))
+            elif _forced_cache and hasattr(transport, &#34;set_api_cache&#34;):
+                transport.set_api_cache(*_forced_cache)
+        _transports[key] = transport
+    return _transports[key]
+
+
+class ProfileClient:
+    &#34;&#34;&#34;A component/operation binding. Its frozen profile travels with each call, even across threads.&#34;&#34;&#34;
+
+    def __init__(self, profile, profile_key, component, operation, overrides, transport, endpoint, participant):
+        self.profile = profile
+        self.profile_key = profile_key
+        self.component = component
+        self.operation = operation
+        self._overrides = overrides
+        self.transport = transport
+        self._endpoint = endpoint
+        self._participant = participant
+        self._standard_transport = profile.api_type not in _registered and type(transport) is _builtins.get(profile.api_type)
+        self._last = local()
+
+    def _for_operation(self, operation):
+        if operation == self.operation:
+            return self
+        return client(self.component, operation, self._overrides)
+
+    def _call(self, method, *args, **kwargs):
+        config_manager.check_model_route(self.profile, self.operation)
+        if config_manager.local_only and type(self.transport) is not OllamaClient:
+            raise ModelRequestError(f&#34;Local-only policy refuses a custom transport for {self.operation.upper()}.&#34;)
+        call = getattr(self.transport, method, None)
+        if call is None:
+            raise NotImplementedError(f&#34;{self.profile.api_type} does not support {self.operation}.&#34;)
+        self._last.transport = _last_call.transport = self.transport
+        # Built-ins admit each wire attempt; external transports get one slot for their call.
+        slot = model_call_slot(opaque=True) if self.profile.api_type in _registered else nullcontext()
+        with config_manager.use_profile(self.profile), slot:
+            receipt = None
+            if method != &#34;get_models&#34;:
+                model = kwargs.get(&#34;model&#34;)
+                if model is None and (len(args) &gt; 1 or self.profile.api_type in _registered):
+                    signature = inspect.signature(call)
+                    bound = signature.bind_partial(*args, **kwargs)
+                    model = bound.arguments.get(&#34;model&#34;)
+                    if model is None and self.profile.api_type in _registered:
+                        if &#34;model&#34; in signature.parameters:
+                            bound.arguments[&#34;model&#34;] = self.profile.model
+                            args, kwargs = bound.args, bound.kwargs
+                        elif any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
+                            kwargs[&#34;model&#34;] = self.profile.model
+                receipt = record_model_use(self.profile, self.operation, self.component, model=model,
+                                           participant=self._participant, endpoint=self._endpoint,
+                                           standard_transport=self._standard_transport)
+            try:
+                result = call(*args, **kwargs)
+            except BaseException as exc:
+                category = (type(exc).__name__ if type(exc).__name__ in MODEL_FAILURES else
+                            &#34;Interrupted&#34; if isinstance(exc, (KeyboardInterrupt, SystemExit)) else
+                            &#34;Timeout&#34; if isinstance(exc, TimeoutError) else &#34;Transport error&#34;)
+                finish_model_use(receipt, category)
+                raise
+            finish_model_use(receipt, &#34;No response&#34; if result is None else None)
+            return result
+
+    def send_message(self, current_messages, *args, **kwargs):
+        &#34;&#34;&#34;Send chat or vision input, never a generation request to an embedding/image model.&#34;&#34;&#34;
+        if self.operation not in {&#34;text&#34;, &#34;vision&#34;}:
+            raise ValueError(f&#34;send_message does not support the {self.operation} operation.&#34;)
+        has_image = any(
+            isinstance(message.get(&#34;content&#34;), list) and any(
+                isinstance(part, dict) and part.get(&#34;type&#34;) in {&#34;image_url&#34;, &#34;input_image&#34;}
+                for part in message[&#34;content&#34;]
+            ) for message in current_messages
         )
+        target = self._for_operation(&#34;vision&#34;) if has_image else self
+        if target.operation == &#34;vision&#34; and isinstance(target.transport, CopilotClient):
+            raise NotImplementedError(&#34;Copilot CLI does not support vision.&#34;)
+        self._last.transport = target.transport
+        return target._call(&#34;send_message&#34;, current_messages, *args, **kwargs)
+
+    def get_embedding(self, text, model=None):
+        &#34;&#34;&#34;Use the component&#39;s embedding provider, regardless of its chat provider.&#34;&#34;&#34;
+        target = self._for_operation(&#34;embedding&#34;)
+        self._last.transport = target.transport
+        options = {&#34;model&#34;: model} if model is not None else {}
+        return target._call(&#34;get_embedding&#34;, text, **options)
+
+    def generate_image(self, prompt, **options):
+        &#34;&#34;&#34;Generate an image with the component&#39;s image provider. Returns the provider response.&#34;&#34;&#34;
+        target = self._for_operation(&#34;image_generation&#34;)
+        self._last.transport = target.transport
+        return target._call(&#34;generate_image&#34;, prompt, **options)
+
+    def invalidate_last_cache_entry(self):
+        &#34;&#34;&#34;Retry helpers may hold a different handle than the most recent call on this thread.&#34;&#34;&#34;
+        # The generic repeat_on_error decorator has no component and uses the bare handle.
+        last = _last_call if self.operation == &#34;text&#34; and self.component is None and not self._overrides else self._last
+        transport = getattr(last, &#34;transport&#34;, self.transport)
+        invalidate = getattr(transport, &#34;invalidate_last_cache_entry&#34;, None)
+        if invalidate:
+            invalidate()
+
+    @property
+    def cache_api_calls(self):
+        return self.transport.cache_api_calls
+
+    @property
+    def cache_file_name(self):
+        return self.transport.cache_file_name
+
+    def set_api_cache(self, cache_api_calls, cache_file_name=None):
+        with config_manager.use_profile(self.profile):
+            self.transport.set_api_cache(cache_api_calls, cache_file_name=cache_file_name)
+
+    def get_models(self):
+        &#34;&#34;&#34;List models on transports that support discovery.&#34;&#34;&#34;
+        return self._call(&#34;get_models&#34;)
+
+    @staticmethod
+    def get_cost_stats():
+        &#34;&#34;&#34;Simulation-wide totals, including calls on component-specific transports.&#34;&#34;&#34;
+        totals = dict.fromkeys(_stats_fields, 0)
+        with _lock:
+            for transport in _distinct_transports():
+                stats = transport.get_cost_stats() if hasattr(transport, &#34;get_cost_stats&#34;) else {}
+                for key in totals:
+                    totals[key] += stats.get(key, 0)
+        return totals
+
+    @staticmethod
+    def reset_cost_stats():
+        with _lock:
+            for transport in _distinct_transports():
+                if hasattr(transport, &#34;reset_cost_stats&#34;):
+                    transport.reset_cost_stats()
+
+    pretty_print_cost_stats = OpenAIClient.pretty_print_cost_stats
 
 
-def client():
-    &#34;&#34;&#34;
-    Returns the client for the configured API type.
-    &#34;&#34;&#34;
-    api_type = (
-        config_manager.get(&#34;api_type&#34;)
-        if _api_type_override is None
-        else _api_type_override
-    )
-
-    logger.debug(f&#34;Using  API type {api_type}.&#34;)
-    return _get_client_for_api_type(api_type)
+def _distinct_transports():
+    return {id(t): t for t in _transports.values()}.values()
 
 
-# TODO simplify the custom configuration methods below
+def client(component=None, operation=&#34;text&#34;, overrides=None):
+    &#34;&#34;&#34;Resolve a component operation without mutating configuration or other clients.&#34;&#34;&#34;
+    operation = operation.lower()
+    # Preserve instance routes, not the actor (which may be unhashable or own a whole world).
+    instance_routes = getattr(component, &#34;model_profiles&#34;, None) or {}
+    overrides = {**instance_routes, **(overrides or {})}
+    participant = None
+    if component is not None and not isinstance(component, (type, str)):
+        participant = getattr(component, &#34;model_participant&#34;, None)
+        component = type(component)
+    profile = config_manager.resolve_model(operation=operation, component=component, overrides=overrides)
+    endpoint_env = {&#34;openai&#34;: &#34;OPENAI_BASE_URL&#34;, &#34;azure&#34;: &#34;AZURE_OPENAI_ENDPOINT&#34;}.get(profile.api_type)
+    endpoint = profile.settings.get(&#34;base_url&#34;) or (os.environ.get(endpoint_env) if endpoint_env else None)
+    # Keep existing cache namespaces; freeze the actual endpoint separately for lazy SDK construction.
+    identity = [profile.name, profile.api_type, profile.model, endpoint, dict(profile.settings)]
+    profile_key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    key = (profile_key, component, operation, json.dumps(overrides, sort_keys=True), participant)
+    with _lock:
+        if config_manager.local_only and profile.api_type in _registered:
+            raise ModelRequestError(f&#34;Local-only policy refuses a registered transport for {operation.upper()}.&#34;)
+        if key not in _handles:
+            endpoint = endpoint or effective_endpoint(profile)
+            if endpoint and not profile.settings.get(&#34;base_url&#34;) and profile.api_type not in _registered:
+                profile = ModelProfile(profile.name, MappingProxyType({**profile.settings, &#34;base_url&#34;: endpoint}))
+            transport = _acquire(profile, profile_key)
+            _handles[key] = ProfileClient(profile, profile_key, component, operation, overrides, transport,
+                                          endpoint, participant)
+        return _handles[key]
 
 
-def force_api_type(api_type):
-    &#34;&#34;&#34;
-    Forces the use of the given API type, thus overriding any other configuration.
-
-    Args:
-    api_type (str): The API type to use.
-    &#34;&#34;&#34;
-    global _api_type_override
-    _api_type_override = api_type
-
-
-@config_manager.config_defaults(cache_file_name=&#34;cache_file_name&#34;)
 def force_api_cache(cache_api_calls, cache_file_name=None):
-    &#34;&#34;&#34;
-    Forces the use of the given API cache configuration, thus overriding any other configuration.
-
-    Args:
-    cache_api_calls (bool): Whether to cache API calls.
-    cache_file_name (str): The name of the file to use for caching API calls.
-    &#34;&#34;&#34;
-    # set the cache parameters on all clients
-    for client in _api_type_to_client.values():
-        client.set_api_cache(cache_api_calls, cache_file_name)
-
-
-# default client
-register_client(&#34;openai&#34;, OpenAIClient())
-register_client(&#34;azure&#34;, AzureClient())
-register_client(&#34;ollama&#34;, OllamaClient())</code></pre>
+    &#34;&#34;&#34;Explicitly configure caching for existing and future transports (e.g. the test runner).&#34;&#34;&#34;
+    global _forced_cache
+    with _lock:
+        _forced_cache = cache_api_calls, cache_file_name or config_manager.get(&#34;cache_file_name&#34;)
+        for transport in _distinct_transports():
+            if hasattr(transport, &#34;set_api_cache&#34;):
+                transport.set_api_cache(*_forced_cache)</code></pre>
 </details>
 </section>
 <section>
@@ -153,7 +291,11 @@ register_client(&#34;ollama&#34;, OllamaClient())</code></pre>
 <dl>
 <dt><code class="name"><a title="tinytroupe.clients.azure_client" href="azure_client.html">tinytroupe.clients.azure_client</a></code></dt>
 <dd>
-<div class="desc"></div>
+<div class="desc"><p>Azure OpenAI deployment transport with API key or Entra ID authentication.</p></div>
+</dd>
+<dt><code class="name"><a title="tinytroupe.clients.copilot_client" href="copilot_client.html">tinytroupe.clients.copilot_client</a></code></dt>
+<dd>
+<div class="desc"><p>Text inference through the GitHub Copilot CLI, independent of Studio.</p></div>
 </dd>
 <dt><code class="name"><a title="tinytroupe.clients.ollama_client" href="ollama_client.html">tinytroupe.clients.ollama_client</a></code></dt>
 <dd>
@@ -163,6 +305,14 @@ register_client(&#34;ollama&#34;, OllamaClient())</code></pre>
 <dd>
 <div class="desc"></div>
 </dd>
+<dt><code class="name"><a title="tinytroupe.clients.openrouter_client" href="openrouter_client.html">tinytroupe.clients.openrouter_client</a></code></dt>
+<dd>
+<div class="desc"><p>OpenRouter chat completions and embeddings via the OpenAI-compatible API.</p></div>
+</dd>
+<dt><code class="name"><a title="tinytroupe.clients.request_policy" href="request_policy.html">tinytroupe.clients.request_policy</a></code></dt>
+<dd>
+<div class="desc"><p>Process-wide admission and retry policy for model transports.</p></div>
+</dd>
 </dl>
 </section>
 <section>
@@ -171,97 +321,87 @@ register_client(&#34;ollama&#34;, OllamaClient())</code></pre>
 <h2 class="section-title" id="header-functions">Functions</h2>
 <dl>
 <dt id="tinytroupe.clients.client"><code class="name flex">
-<span>def <span class="ident">client</span></span>(<span>)</span>
+<span>def <span class="ident">client</span></span>(<span>component=None, operation='text', overrides=None)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Returns the client for the configured API type.</p></div>
+<div class="desc"><p>Resolve a component operation without mutating configuration or other clients.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def client():
-    &#34;&#34;&#34;
-    Returns the client for the configured API type.
-    &#34;&#34;&#34;
-    api_type = (
-        config_manager.get(&#34;api_type&#34;)
-        if _api_type_override is None
-        else _api_type_override
-    )
-
-    logger.debug(f&#34;Using  API type {api_type}.&#34;)
-    return _get_client_for_api_type(api_type)</code></pre>
+<pre><code class="python">def client(component=None, operation=&#34;text&#34;, overrides=None):
+    &#34;&#34;&#34;Resolve a component operation without mutating configuration or other clients.&#34;&#34;&#34;
+    operation = operation.lower()
+    # Preserve instance routes, not the actor (which may be unhashable or own a whole world).
+    instance_routes = getattr(component, &#34;model_profiles&#34;, None) or {}
+    overrides = {**instance_routes, **(overrides or {})}
+    participant = None
+    if component is not None and not isinstance(component, (type, str)):
+        participant = getattr(component, &#34;model_participant&#34;, None)
+        component = type(component)
+    profile = config_manager.resolve_model(operation=operation, component=component, overrides=overrides)
+    endpoint_env = {&#34;openai&#34;: &#34;OPENAI_BASE_URL&#34;, &#34;azure&#34;: &#34;AZURE_OPENAI_ENDPOINT&#34;}.get(profile.api_type)
+    endpoint = profile.settings.get(&#34;base_url&#34;) or (os.environ.get(endpoint_env) if endpoint_env else None)
+    # Keep existing cache namespaces; freeze the actual endpoint separately for lazy SDK construction.
+    identity = [profile.name, profile.api_type, profile.model, endpoint, dict(profile.settings)]
+    profile_key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    key = (profile_key, component, operation, json.dumps(overrides, sort_keys=True), participant)
+    with _lock:
+        if config_manager.local_only and profile.api_type in _registered:
+            raise ModelRequestError(f&#34;Local-only policy refuses a registered transport for {operation.upper()}.&#34;)
+        if key not in _handles:
+            endpoint = endpoint or effective_endpoint(profile)
+            if endpoint and not profile.settings.get(&#34;base_url&#34;) and profile.api_type not in _registered:
+                profile = ModelProfile(profile.name, MappingProxyType({**profile.settings, &#34;base_url&#34;: endpoint}))
+            transport = _acquire(profile, profile_key)
+            _handles[key] = ProfileClient(profile, profile_key, component, operation, overrides, transport,
+                                          endpoint, participant)
+        return _handles[key]</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.clients.force_api_cache"><code class="name flex">
 <span>def <span class="ident">force_api_cache</span></span>(<span>cache_api_calls, cache_file_name=None)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Forces the use of the given API cache configuration, thus overriding any other configuration.</p>
-<p>Args:
-cache_api_calls (bool): Whether to cache API calls.
-cache_file_name (str): The name of the file to use for caching API calls.</p></div>
+<div class="desc"><p>Explicitly configure caching for existing and future transports (e.g. the test runner).</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">@config_manager.config_defaults(cache_file_name=&#34;cache_file_name&#34;)
-def force_api_cache(cache_api_calls, cache_file_name=None):
-    &#34;&#34;&#34;
-    Forces the use of the given API cache configuration, thus overriding any other configuration.
-
-    Args:
-    cache_api_calls (bool): Whether to cache API calls.
-    cache_file_name (str): The name of the file to use for caching API calls.
-    &#34;&#34;&#34;
-    # set the cache parameters on all clients
-    for client in _api_type_to_client.values():
-        client.set_api_cache(cache_api_calls, cache_file_name)</code></pre>
-</details>
-</dd>
-<dt id="tinytroupe.clients.force_api_type"><code class="name flex">
-<span>def <span class="ident">force_api_type</span></span>(<span>api_type)</span>
-</code></dt>
-<dd>
-<div class="desc"><p>Forces the use of the given API type, thus overriding any other configuration.</p>
-<p>Args:
-api_type (str): The API type to use.</p></div>
-<details class="source">
-<summary>
-<span>Expand source code</span>
-</summary>
-<pre><code class="python">def force_api_type(api_type):
-    &#34;&#34;&#34;
-    Forces the use of the given API type, thus overriding any other configuration.
-
-    Args:
-    api_type (str): The API type to use.
-    &#34;&#34;&#34;
-    global _api_type_override
-    _api_type_override = api_type</code></pre>
+<pre><code class="python">def force_api_cache(cache_api_calls, cache_file_name=None):
+    &#34;&#34;&#34;Explicitly configure caching for existing and future transports (e.g. the test runner).&#34;&#34;&#34;
+    global _forced_cache
+    with _lock:
+        _forced_cache = cache_api_calls, cache_file_name or config_manager.get(&#34;cache_file_name&#34;)
+        for transport in _distinct_transports():
+            if hasattr(transport, &#34;set_api_cache&#34;):
+                transport.set_api_cache(*_forced_cache)</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.clients.register_client"><code class="name flex">
 <span>def <span class="ident">register_client</span></span>(<span>api_type, client)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Registers a client for the given API type.</p>
-<p>Args:
-api_type (str): The API type for which we want to register the client.
-client: The client to register.</p></div>
+<div class="desc"><p>Register an existing transport, or a no-argument class for one instance per profile.</p>
+<p>A registered instance owns its own state and must be safe to share. Register a
+class instead for stateful clients that depend on a profile during construction.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">def register_client(api_type, client):
-    &#34;&#34;&#34;
-    Registers a client for the given API type.
+    &#34;&#34;&#34;Register an existing transport, or a no-argument class for one instance per profile.
 
-    Args:
-    api_type (str): The API type for which we want to register the client.
-    client: The client to register.
+    A registered instance owns its own state and must be safe to share. Register a
+    class instead for stateful clients that depend on a profile during construction.
     &#34;&#34;&#34;
-    _api_type_to_client[api_type] = client</code></pre>
+    api_type = api_type.lower()
+    with _lock:
+        _registered[api_type] = client
+        for key in [key for key in _transports if key[0] == api_type]:
+            del _transports[key]
+        for key in [key for key, handle in _handles.items() if handle.profile.api_type == api_type]:
+            del _handles[key]</code></pre>
 </details>
 </dd>
 </dl>
@@ -274,20 +414,18 @@ client: The client to register.</p></div>
 <span>(</span><span>*args, **kwargs)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Exception raised when the request to the OpenAI API is invalid.</p></div>
+<div class="desc"><p>A model request that should not be retried.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">class InvalidRequestError(Exception):
-    &#34;&#34;&#34;
-    Exception raised when the request to the OpenAI API is invalid.
-    &#34;&#34;&#34;
-
-    pass</code></pre>
+<pre><code class="python">class InvalidRequestError(ModelRequestError):
+    &#34;&#34;&#34;A model request that should not be retried.&#34;&#34;&#34;</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
+<li><a title="tinytroupe.model_profiles.ModelRequestError" href="../model_profiles.html#tinytroupe.model_profiles.ModelRequestError">ModelRequestError</a></li>
+<li>builtins.ValueError</li>
 <li>builtins.Exception</li>
 <li>builtins.BaseException</li>
 </ul>
@@ -297,23 +435,369 @@ client: The client to register.</p></div>
 <span>(</span><span>*args, **kwargs)</span>
 </code></dt>
 <dd>
-<div class="desc"><p>Exception raised when an unspecified error occurs but we know we can retry.</p></div>
+<div class="desc"><p>A model request that can be retried.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
 </summary>
 <pre><code class="python">class NonTerminalError(Exception):
-    &#34;&#34;&#34;
-    Exception raised when an unspecified error occurs but we know we can retry.
-    &#34;&#34;&#34;
-
-    pass</code></pre>
+    &#34;&#34;&#34;A model request that can be retried.&#34;&#34;&#34;</code></pre>
 </details>
 <h3>Ancestors</h3>
 <ul class="hlist">
 <li>builtins.Exception</li>
 <li>builtins.BaseException</li>
 </ul>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient"><code class="flex name class">
+<span>class <span class="ident">ProfileClient</span></span>
+<span>(</span><span>profile, profile_key, component, operation, overrides, transport, endpoint, participant)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>A component/operation binding. Its frozen profile travels with each call, even across threads.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">class ProfileClient:
+    &#34;&#34;&#34;A component/operation binding. Its frozen profile travels with each call, even across threads.&#34;&#34;&#34;
+
+    def __init__(self, profile, profile_key, component, operation, overrides, transport, endpoint, participant):
+        self.profile = profile
+        self.profile_key = profile_key
+        self.component = component
+        self.operation = operation
+        self._overrides = overrides
+        self.transport = transport
+        self._endpoint = endpoint
+        self._participant = participant
+        self._standard_transport = profile.api_type not in _registered and type(transport) is _builtins.get(profile.api_type)
+        self._last = local()
+
+    def _for_operation(self, operation):
+        if operation == self.operation:
+            return self
+        return client(self.component, operation, self._overrides)
+
+    def _call(self, method, *args, **kwargs):
+        config_manager.check_model_route(self.profile, self.operation)
+        if config_manager.local_only and type(self.transport) is not OllamaClient:
+            raise ModelRequestError(f&#34;Local-only policy refuses a custom transport for {self.operation.upper()}.&#34;)
+        call = getattr(self.transport, method, None)
+        if call is None:
+            raise NotImplementedError(f&#34;{self.profile.api_type} does not support {self.operation}.&#34;)
+        self._last.transport = _last_call.transport = self.transport
+        # Built-ins admit each wire attempt; external transports get one slot for their call.
+        slot = model_call_slot(opaque=True) if self.profile.api_type in _registered else nullcontext()
+        with config_manager.use_profile(self.profile), slot:
+            receipt = None
+            if method != &#34;get_models&#34;:
+                model = kwargs.get(&#34;model&#34;)
+                if model is None and (len(args) &gt; 1 or self.profile.api_type in _registered):
+                    signature = inspect.signature(call)
+                    bound = signature.bind_partial(*args, **kwargs)
+                    model = bound.arguments.get(&#34;model&#34;)
+                    if model is None and self.profile.api_type in _registered:
+                        if &#34;model&#34; in signature.parameters:
+                            bound.arguments[&#34;model&#34;] = self.profile.model
+                            args, kwargs = bound.args, bound.kwargs
+                        elif any(p.kind == p.VAR_KEYWORD for p in signature.parameters.values()):
+                            kwargs[&#34;model&#34;] = self.profile.model
+                receipt = record_model_use(self.profile, self.operation, self.component, model=model,
+                                           participant=self._participant, endpoint=self._endpoint,
+                                           standard_transport=self._standard_transport)
+            try:
+                result = call(*args, **kwargs)
+            except BaseException as exc:
+                category = (type(exc).__name__ if type(exc).__name__ in MODEL_FAILURES else
+                            &#34;Interrupted&#34; if isinstance(exc, (KeyboardInterrupt, SystemExit)) else
+                            &#34;Timeout&#34; if isinstance(exc, TimeoutError) else &#34;Transport error&#34;)
+                finish_model_use(receipt, category)
+                raise
+            finish_model_use(receipt, &#34;No response&#34; if result is None else None)
+            return result
+
+    def send_message(self, current_messages, *args, **kwargs):
+        &#34;&#34;&#34;Send chat or vision input, never a generation request to an embedding/image model.&#34;&#34;&#34;
+        if self.operation not in {&#34;text&#34;, &#34;vision&#34;}:
+            raise ValueError(f&#34;send_message does not support the {self.operation} operation.&#34;)
+        has_image = any(
+            isinstance(message.get(&#34;content&#34;), list) and any(
+                isinstance(part, dict) and part.get(&#34;type&#34;) in {&#34;image_url&#34;, &#34;input_image&#34;}
+                for part in message[&#34;content&#34;]
+            ) for message in current_messages
+        )
+        target = self._for_operation(&#34;vision&#34;) if has_image else self
+        if target.operation == &#34;vision&#34; and isinstance(target.transport, CopilotClient):
+            raise NotImplementedError(&#34;Copilot CLI does not support vision.&#34;)
+        self._last.transport = target.transport
+        return target._call(&#34;send_message&#34;, current_messages, *args, **kwargs)
+
+    def get_embedding(self, text, model=None):
+        &#34;&#34;&#34;Use the component&#39;s embedding provider, regardless of its chat provider.&#34;&#34;&#34;
+        target = self._for_operation(&#34;embedding&#34;)
+        self._last.transport = target.transport
+        options = {&#34;model&#34;: model} if model is not None else {}
+        return target._call(&#34;get_embedding&#34;, text, **options)
+
+    def generate_image(self, prompt, **options):
+        &#34;&#34;&#34;Generate an image with the component&#39;s image provider. Returns the provider response.&#34;&#34;&#34;
+        target = self._for_operation(&#34;image_generation&#34;)
+        self._last.transport = target.transport
+        return target._call(&#34;generate_image&#34;, prompt, **options)
+
+    def invalidate_last_cache_entry(self):
+        &#34;&#34;&#34;Retry helpers may hold a different handle than the most recent call on this thread.&#34;&#34;&#34;
+        # The generic repeat_on_error decorator has no component and uses the bare handle.
+        last = _last_call if self.operation == &#34;text&#34; and self.component is None and not self._overrides else self._last
+        transport = getattr(last, &#34;transport&#34;, self.transport)
+        invalidate = getattr(transport, &#34;invalidate_last_cache_entry&#34;, None)
+        if invalidate:
+            invalidate()
+
+    @property
+    def cache_api_calls(self):
+        return self.transport.cache_api_calls
+
+    @property
+    def cache_file_name(self):
+        return self.transport.cache_file_name
+
+    def set_api_cache(self, cache_api_calls, cache_file_name=None):
+        with config_manager.use_profile(self.profile):
+            self.transport.set_api_cache(cache_api_calls, cache_file_name=cache_file_name)
+
+    def get_models(self):
+        &#34;&#34;&#34;List models on transports that support discovery.&#34;&#34;&#34;
+        return self._call(&#34;get_models&#34;)
+
+    @staticmethod
+    def get_cost_stats():
+        &#34;&#34;&#34;Simulation-wide totals, including calls on component-specific transports.&#34;&#34;&#34;
+        totals = dict.fromkeys(_stats_fields, 0)
+        with _lock:
+            for transport in _distinct_transports():
+                stats = transport.get_cost_stats() if hasattr(transport, &#34;get_cost_stats&#34;) else {}
+                for key in totals:
+                    totals[key] += stats.get(key, 0)
+        return totals
+
+    @staticmethod
+    def reset_cost_stats():
+        with _lock:
+            for transport in _distinct_transports():
+                if hasattr(transport, &#34;reset_cost_stats&#34;):
+                    transport.reset_cost_stats()
+
+    pretty_print_cost_stats = OpenAIClient.pretty_print_cost_stats</code></pre>
+</details>
+<h3>Static methods</h3>
+<dl>
+<dt id="tinytroupe.clients.ProfileClient.get_cost_stats"><code class="name flex">
+<span>def <span class="ident">get_cost_stats</span></span>(<span>)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Simulation-wide totals, including calls on component-specific transports.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@staticmethod
+def get_cost_stats():
+    &#34;&#34;&#34;Simulation-wide totals, including calls on component-specific transports.&#34;&#34;&#34;
+    totals = dict.fromkeys(_stats_fields, 0)
+    with _lock:
+        for transport in _distinct_transports():
+            stats = transport.get_cost_stats() if hasattr(transport, &#34;get_cost_stats&#34;) else {}
+            for key in totals:
+                totals[key] += stats.get(key, 0)
+    return totals</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.reset_cost_stats"><code class="name flex">
+<span>def <span class="ident">reset_cost_stats</span></span>(<span>)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@staticmethod
+def reset_cost_stats():
+    with _lock:
+        for transport in _distinct_transports():
+            if hasattr(transport, &#34;reset_cost_stats&#34;):
+                transport.reset_cost_stats()</code></pre>
+</details>
+</dd>
+</dl>
+<h3>Instance variables</h3>
+<dl>
+<dt id="tinytroupe.clients.ProfileClient.cache_api_calls"><code class="name">var <span class="ident">cache_api_calls</span></code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def cache_api_calls(self):
+    return self.transport.cache_api_calls</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.cache_file_name"><code class="name">var <span class="ident">cache_file_name</span></code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@property
+def cache_file_name(self):
+    return self.transport.cache_file_name</code></pre>
+</details>
+</dd>
+</dl>
+<h3>Methods</h3>
+<dl>
+<dt id="tinytroupe.clients.ProfileClient.generate_image"><code class="name flex">
+<span>def <span class="ident">generate_image</span></span>(<span>self, prompt, **options)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Generate an image with the component's image provider. Returns the provider response.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def generate_image(self, prompt, **options):
+    &#34;&#34;&#34;Generate an image with the component&#39;s image provider. Returns the provider response.&#34;&#34;&#34;
+    target = self._for_operation(&#34;image_generation&#34;)
+    self._last.transport = target.transport
+    return target._call(&#34;generate_image&#34;, prompt, **options)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.get_embedding"><code class="name flex">
+<span>def <span class="ident">get_embedding</span></span>(<span>self, text, model=None)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Use the component's embedding provider, regardless of its chat provider.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_embedding(self, text, model=None):
+    &#34;&#34;&#34;Use the component&#39;s embedding provider, regardless of its chat provider.&#34;&#34;&#34;
+    target = self._for_operation(&#34;embedding&#34;)
+    self._last.transport = target.transport
+    options = {&#34;model&#34;: model} if model is not None else {}
+    return target._call(&#34;get_embedding&#34;, text, **options)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.get_models"><code class="name flex">
+<span>def <span class="ident">get_models</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>List models on transports that support discovery.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def get_models(self):
+    &#34;&#34;&#34;List models on transports that support discovery.&#34;&#34;&#34;
+    return self._call(&#34;get_models&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.invalidate_last_cache_entry"><code class="name flex">
+<span>def <span class="ident">invalidate_last_cache_entry</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Retry helpers may hold a different handle than the most recent call on this thread.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def invalidate_last_cache_entry(self):
+    &#34;&#34;&#34;Retry helpers may hold a different handle than the most recent call on this thread.&#34;&#34;&#34;
+    # The generic repeat_on_error decorator has no component and uses the bare handle.
+    last = _last_call if self.operation == &#34;text&#34; and self.component is None and not self._overrides else self._last
+    transport = getattr(last, &#34;transport&#34;, self.transport)
+    invalidate = getattr(transport, &#34;invalidate_last_cache_entry&#34;, None)
+    if invalidate:
+        invalidate()</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.pretty_print_cost_stats"><code class="name flex">
+<span>def <span class="ident">pretty_print_cost_stats</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Pretty prints the cost statistics to the console.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def pretty_print_cost_stats(self):
+    &#34;&#34;&#34;
+    Pretty prints the cost statistics to the console.
+    &#34;&#34;&#34;
+    stats = self.get_cost_stats()
+    print(&#34;\n&#34; + &#34;=&#34; * 60)
+    print(&#34;LLM API COST STATISTICS&#34;)
+    print(&#34;=&#34; * 60)
+    print(f&#34;Input tokens:         {stats[&#39;input_tokens&#39;]:,}&#34;)
+    print(f&#34;Output tokens:        {stats[&#39;output_tokens&#39;]:,}&#34;)
+    print(f&#34;Total tokens:         {stats[&#39;total_tokens&#39;]:,}&#34;)
+    print(f&#34;Model API calls:      {stats[&#39;model_calls&#39;]:,}&#34;)
+    print(f&#34;Cached calls:         {stats[&#39;cached_calls&#39;]:,}&#34;)
+    print(f&#34;Total calls:          {stats[&#39;model_calls&#39;] + stats[&#39;cached_calls&#39;]:,}&#34;)
+    if stats[&#34;model_calls&#34;] &gt; 0:
+        print(
+            f&#34;Avg tokens per call:  {stats[&#39;total_tokens&#39;] / stats[&#39;model_calls&#39;]:.1f}&#34;
+        )
+    print(&#34;=&#34; * 60 + &#34;\n&#34;)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.send_message"><code class="name flex">
+<span>def <span class="ident">send_message</span></span>(<span>self, current_messages, *args, **kwargs)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Send chat or vision input, never a generation request to an embedding/image model.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def send_message(self, current_messages, *args, **kwargs):
+    &#34;&#34;&#34;Send chat or vision input, never a generation request to an embedding/image model.&#34;&#34;&#34;
+    if self.operation not in {&#34;text&#34;, &#34;vision&#34;}:
+        raise ValueError(f&#34;send_message does not support the {self.operation} operation.&#34;)
+    has_image = any(
+        isinstance(message.get(&#34;content&#34;), list) and any(
+            isinstance(part, dict) and part.get(&#34;type&#34;) in {&#34;image_url&#34;, &#34;input_image&#34;}
+            for part in message[&#34;content&#34;]
+        ) for message in current_messages
+    )
+    target = self._for_operation(&#34;vision&#34;) if has_image else self
+    if target.operation == &#34;vision&#34; and isinstance(target.transport, CopilotClient):
+        raise NotImplementedError(&#34;Copilot CLI does not support vision.&#34;)
+    self._last.transport = target.transport
+    return target._call(&#34;send_message&#34;, current_messages, *args, **kwargs)</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.clients.ProfileClient.set_api_cache"><code class="name flex">
+<span>def <span class="ident">set_api_cache</span></span>(<span>self, cache_api_calls, cache_file_name=None)</span>
+</code></dt>
+<dd>
+<div class="desc"></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def set_api_cache(self, cache_api_calls, cache_file_name=None):
+    with config_manager.use_profile(self.profile):
+        self.transport.set_api_cache(cache_api_calls, cache_file_name=cache_file_name)</code></pre>
+</details>
+</dd>
+</dl>
 </dd>
 </dl>
 </section>
@@ -332,15 +816,17 @@ client: The client to register.</p></div>
 <li><h3><a href="#header-submodules">Sub-modules</a></h3>
 <ul>
 <li><code><a title="tinytroupe.clients.azure_client" href="azure_client.html">tinytroupe.clients.azure_client</a></code></li>
+<li><code><a title="tinytroupe.clients.copilot_client" href="copilot_client.html">tinytroupe.clients.copilot_client</a></code></li>
 <li><code><a title="tinytroupe.clients.ollama_client" href="ollama_client.html">tinytroupe.clients.ollama_client</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client" href="openai_client.html">tinytroupe.clients.openai_client</a></code></li>
+<li><code><a title="tinytroupe.clients.openrouter_client" href="openrouter_client.html">tinytroupe.clients.openrouter_client</a></code></li>
+<li><code><a title="tinytroupe.clients.request_policy" href="request_policy.html">tinytroupe.clients.request_policy</a></code></li>
 </ul>
 </li>
 <li><h3><a href="#header-functions">Functions</a></h3>
 <ul class="">
 <li><code><a title="tinytroupe.clients.client" href="#tinytroupe.clients.client">client</a></code></li>
 <li><code><a title="tinytroupe.clients.force_api_cache" href="#tinytroupe.clients.force_api_cache">force_api_cache</a></code></li>
-<li><code><a title="tinytroupe.clients.force_api_type" href="#tinytroupe.clients.force_api_type">force_api_type</a></code></li>
 <li><code><a title="tinytroupe.clients.register_client" href="#tinytroupe.clients.register_client">register_client</a></code></li>
 </ul>
 </li>
@@ -351,6 +837,22 @@ client: The client to register.</p></div>
 </li>
 <li>
 <h4><code><a title="tinytroupe.clients.NonTerminalError" href="#tinytroupe.clients.NonTerminalError">NonTerminalError</a></code></h4>
+</li>
+<li>
+<h4><code><a title="tinytroupe.clients.ProfileClient" href="#tinytroupe.clients.ProfileClient">ProfileClient</a></code></h4>
+<ul class="">
+<li><code><a title="tinytroupe.clients.ProfileClient.cache_api_calls" href="#tinytroupe.clients.ProfileClient.cache_api_calls">cache_api_calls</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.cache_file_name" href="#tinytroupe.clients.ProfileClient.cache_file_name">cache_file_name</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.generate_image" href="#tinytroupe.clients.ProfileClient.generate_image">generate_image</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.get_cost_stats" href="#tinytroupe.clients.ProfileClient.get_cost_stats">get_cost_stats</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.get_embedding" href="#tinytroupe.clients.ProfileClient.get_embedding">get_embedding</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.get_models" href="#tinytroupe.clients.ProfileClient.get_models">get_models</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.invalidate_last_cache_entry" href="#tinytroupe.clients.ProfileClient.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.pretty_print_cost_stats" href="#tinytroupe.clients.ProfileClient.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.reset_cost_stats" href="#tinytroupe.clients.ProfileClient.reset_cost_stats">reset_cost_stats</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.send_message" href="#tinytroupe.clients.ProfileClient.send_message">send_message</a></code></li>
+<li><code><a title="tinytroupe.clients.ProfileClient.set_api_cache" href="#tinytroupe.clients.ProfileClient.set_api_cache">set_api_cache</a></code></li>
+</ul>
 </li>
 </ul>
 </li>

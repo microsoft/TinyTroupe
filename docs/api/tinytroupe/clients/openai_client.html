@@ -26,29 +26,25 @@
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">import configparser
-import json
+<pre><code class="python">import json
 import logging
 import os
 import tempfile
 import threading
 import time
-from contextlib import contextmanager, nullcontext
-from typing import Union
 
 import httpx
 import openai
 import tiktoken
-from openai import APITimeoutError, AzureOpenAI, OpenAI
+from openai import APITimeoutError, OpenAI
+from openai.types import ImagesResponse
 from pydantic import BaseModel
 
 from tinytroupe import config_manager, utils
-from tinytroupe.control import transactional
+from tinytroupe.model_profiles import ModelRequestError
+from .request_policy import ModelLimitExceeded, completion_reservation, model_call_slot, request_with_retry, reserve_attempt
 
 logger = logging.getLogger(&#34;tinytroupe&#34;)
-
-# We&#39;ll use various configuration elements below
-config = utils.read_config_file()
 
 ###########################################################################
 # Base caching class
@@ -61,6 +57,18 @@ class LLMCacheBase:
     Subclasses inherit cache save/load functionality and the set_api_cache method.
     &#34;&#34;&#34;
 
+    # Synchronize read/merge/replace across transports sharing a cache file in this process.
+    _file_lock = threading.RLock()
+    _cache_namespace = None
+
+    def __init__(self):
+        self._cache_lock = threading.RLock()
+        self._thread_local = threading.local()
+
+    def _cached_payload(self, key):
+        &#34;&#34;&#34;Return the stored provider response, or None when caching is off or the key is absent.&#34;&#34;&#34;
+        return self.api_cache.get(key) if self.cache_api_calls else None
+
     def _save_cache(self):
         &#34;&#34;&#34;
         Atomically saves UTF-8 JSON, preserving the previous file on failure.
@@ -68,7 +76,16 @@ class LLMCacheBase:
         if self.cache_file_name is None:
             raise ValueError(&#34;API cache is not configured; call set_api_cache first.&#34;)
 
-        cache_path = os.path.abspath(self.cache_file_name)
+        with self._file_lock:
+            if self._cache_namespace is None:
+                contents = self.api_cache
+            else:
+                contents = self._read_cache_file()
+                contents[self._cache_namespace] = self.api_cache
+            self._replace_cache_file(os.path.abspath(self.cache_file_name), contents)
+
+    @staticmethod
+    def _replace_cache_file(cache_path, contents):
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -76,7 +93,7 @@ class LLMCacheBase:
                 prefix=f&#34;.{os.path.basename(cache_path)}.&#34;, suffix=&#34;.tmp&#34;, delete=False,
             ) as f:
                 temporary_path = f.name
-                json.dump(self.api_cache, f, ensure_ascii=False)
+                json.dump(contents, f, ensure_ascii=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(temporary_path, cache_path)
@@ -88,6 +105,15 @@ class LLMCacheBase:
                     pass
 
     def _load_cache(self):
+        contents = self._read_cache_file()
+        if self._cache_namespace is None:
+            return contents
+        entries = contents.get(self._cache_namespace, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f&#34;Cannot load API cache {self.cache_file_name!r}: invalid profile entries&#34;)
+        return entries
+
+    def _read_cache_file(self):
         &#34;&#34;&#34;
         Loads a JSON object; missing files start empty, damaged files raise.
         &#34;&#34;&#34;
@@ -115,10 +141,9 @@ class LLMCacheBase:
 
         A failed load disables caching and clears the file target and in-memory
         cache, preventing subsequent saves from overwriting the damaged file.
-        Reconfigure only between requests. OpenAI/Azure cache access uses their
-        existing lock; this does not add inter-process synchronization.
+        Reconfigure only between requests. This does not add inter-process synchronization.
         &#34;&#34;&#34;
-        with getattr(self, &#34;_cache_lock&#34;, nullcontext()):
+        with self._cache_lock:
             self.cache_api_calls = False
             self.api_cache = {}
             self.cache_file_name = cache_file_name
@@ -138,6 +163,29 @@ class LLMCacheBase:
                 )
                 self.cache_api_calls = True
 
+    def _cached_operation(self, key, call, encode, decode, *, output_tokens=None):
+        &#34;&#34;&#34;Cache a non-chat operation without serializing unrelated model invocations.&#34;&#34;&#34;
+        self._thread_local.last_cache_key = key
+        with self._cache_lock:
+            payload = self._cached_payload(key)
+            if payload is not None:
+                return decode(payload), True
+        result = request_with_retry(call, output_tokens=output_tokens)
+        with self._cache_lock:
+            if self.cache_api_calls:
+                self.api_cache[key] = encode(result)
+                self._save_cache()
+        return result, False
+
+    def invalidate_last_cache_entry(self):
+        &#34;&#34;&#34;Remove only the most recent entry of this transport on the calling thread.&#34;&#34;&#34;
+        key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
+        with self._cache_lock:
+            if self.cache_api_calls and key in self.api_cache:
+                del self.api_cache[key]
+                self._save_cache()
+        self._thread_local.last_cache_key = None
+
 
 ###########################################################################
 # Client class
@@ -152,53 +200,21 @@ class OpenAIClient(LLMCacheBase):
     @config_manager.config_defaults(
         cache_api_calls=&#34;cache_api_calls&#34;,
         cache_file_name=&#34;cache_file_name&#34;,
-        max_concurrent_model_calls=&#34;max_concurrent_model_calls&#34;,
     )
     def __init__(
         self,
         cache_api_calls=None,
         cache_file_name=None,
-        max_concurrent_model_calls=None,
     ) -&gt; None:
         logger.debug(&#34;Initializing OpenAIClient&#34;)
-        self._cache_lock = threading.RLock()
-        self._max_concurrent_model_calls = self._normalize_concurrency_limit(
-            max_concurrent_model_calls
-        )
-        self._concurrency_semaphore = (
-            threading.BoundedSemaphore(self._max_concurrent_model_calls)
-            if self._max_concurrent_model_calls is not None
-            else None
-        )
+        super().__init__()
+        self._setup_lock = threading.Lock()
 
         # Initialize cost tracking variables
         self._cost_stats_lock = threading.RLock()
         self._reset_cost_stats()
 
-        # Per-thread tracking of the last cache key used, so it can be
-        # selectively invalidated on retry without cross-thread interference.
-        self._thread_local = threading.local()
-
         self.set_api_cache(cache_api_calls, cache_file_name)
-
-    @staticmethod
-    def _normalize_concurrency_limit(value):
-        if value is None:
-            return None
-
-        try:
-            candidate = int(value)
-        except (TypeError, ValueError):
-            logger.warning(
-                &#34;Invalid concurrency limit &#39;%s&#39;. Concurrency protection disabled.&#34;,
-                value,
-            )
-            return None
-
-        if candidate &lt;= 0:
-            return None
-
-        return candidate
 
     def _reset_cost_stats(self):
         &#34;&#34;&#34;
@@ -211,11 +227,18 @@ class OpenAIClient(LLMCacheBase):
             self._model_calls = 0
             self._cached_calls = 0
 
+    def _sdk_connection(self):
+        &#34;&#34;&#34;Return the credentials and endpoint for this OpenAI-compatible backend.&#34;&#34;&#34;
+        return {&#34;api_key&#34;: os.getenv(&#34;OPENAI_API_KEY&#34;), &#34;base_url&#34;: config_manager.get(&#34;base_url&#34;)}
+
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):
         &#34;&#34;&#34;
         Sets up the OpenAI API configurations for this client.
         &#34;&#34;&#34;
+
+        if config_manager.local_only:
+            raise ModelRequestError(&#34;Local-only policy refuses OpenAI-compatible cloud transports; use loopback Ollama.&#34;)
 
         # On Sept./Oct. 2025 I noticed that the OpenAI library was randomly hanging during requests,
         # and even the timeout was not being enforced. So after nearly going mad, I found out the
@@ -223,24 +246,27 @@ class OpenAIClient(LLMCacheBase):
 
         # Create httpx client with proper timeouts to prevent hanging
         # This ensures timeouts work at ALL levels: connection, read, write, pool
-        httpx_client = httpx.Client(
-            timeout=httpx.Timeout(
-                timeout=timeout,  # Overall timeout
-                connect=10.0,  # Connection timeout (fixed at 10s)
-                read=timeout,  # Read timeout (from config)
-                write=10.0,  # Write timeout (fixed at 10s)
-                pool=5.0,  # Pool timeout (fixed at 5s)
+        with self._setup_lock:
+            if not hasattr(self, &#34;client&#34;):
+                self.client = self._new_sdk(timeout)
+
+    def _new_sdk(self, timeout):
+        connection = self._sdk_connection()
+        return self._sdk_class(
+            **connection,
+            max_retries=0,  # the transport owns retry/backoff
+            timeout=timeout,
+            http_client=httpx.Client(
+                timeout=httpx.Timeout(timeout=timeout, connect=10.0, write=10.0, pool=5.0)
             )
         )
 
-        # we set max_retries to 0 because we do our own retrying with customized exponential backoff
-        self.client = OpenAI(
-            api_key=os.getenv(&#34;OPENAI_API_KEY&#34;), max_retries=0, http_client=httpx_client
-        )
+    _sdk_class = OpenAI
 
     @config_manager.config_defaults(
         model=&#34;model&#34;,
         temperature=&#34;temperature&#34;,
+        top_p=&#34;top_p&#34;,
         max_completion_tokens=&#34;max_completion_tokens&#34;,
         frequency_penalty=&#34;frequency_penalty&#34;,
         presence_penalty=&#34;presence_penalty&#34;,
@@ -302,21 +328,6 @@ class OpenAIClient(LLMCacheBase):
             NonTerminalError,
         )
 
-        def aux_exponential_backoff():
-            nonlocal waiting_time
-
-            # in case waiting time was initially set to 0
-            if waiting_time &lt;= 0:
-                waiting_time = 2
-
-            logger.info(
-                f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-            )
-            time.sleep(waiting_time)
-
-            # exponential backoff
-            waiting_time = waiting_time * exponential_backoff_factor
-
         # setup the OpenAI configurations for this client.
         self._setup_from_config()
 
@@ -349,19 +360,17 @@ class OpenAIClient(LLMCacheBase):
             chat_api_params[&#34;reasoning_effort&#34;] = config_manager.get(&#34;reasoning_effort&#34;)
 
         # remove any parameter that is None, so we use the API defaults
-        chat_api_params = {k: v for k, v in chat_api_params.items() if v is not None}
+        chat_api_params = self._chat_parameters({k: v for k, v in chat_api_params.items() if v is not None})
 
         i = 0
         while i &lt; max_attempts:
             try:
                 i += 1
 
-                try:
+                if logger.isEnabledFor(logging.DEBUG):
                     logger.debug(
                         f&#34;Sending messages to OpenAI API. Token count={self._count_tokens(current_messages, model)}.&#34;
                     )
-                except NotImplementedError:
-                    logger.debug(f&#34;Token count not implemented for model {model}.&#34;)
 
                 start_time = time.monotonic()
                 logger.debug(
@@ -388,42 +397,33 @@ class OpenAIClient(LLMCacheBase):
                 )
 
                 if should_wait_before_call:
+                    reserve_attempt(completion_reservation(max_completion_tokens, n), check_only=True)
                     logger.info(
                         f&#34;Waiting {waiting_time} seconds before next API request (to avoid throttling)...&#34;
                     )
                     time.sleep(waiting_time)
 
-                with self._concurrency_slot():
-                    response = None
+                with model_call_slot(reserve_on_entry=False) as reserve:
                     cached_response = (
-                        pre_cached_response
-                        if pre_cached_response is not None
-                        else self._get_cached_response(cache_key)
+                        pre_cached_response if pre_cached_response is not None else self._get_cached_response(cache_key)
                     )
-
                     if cached_response is not None:
                         response = cached_response
                     else:
+                        reserve(completion_reservation(max_completion_tokens, n))
                         response = self._raw_model_call(model, chat_api_params)
                         if self.cache_api_calls:
                             with self._cache_lock:
-                                existing = (
-                                    self.api_cache.get(cache_key)
-                                    if hasattr(self, &#34;api_cache&#34;)
-                                    else None
-                                )
+                                existing = self.api_cache.get(cache_key)
                                 if existing is None:
-                                    # Convert to cacheable format before storing
                                     cacheable_response = self._to_cacheable_format(response)
                                     if cacheable_response is not None:
                                         self.api_cache[cache_key] = cacheable_response
                                         self._save_cache()
                                 else:
-                                    response = existing
+                                    response = self._from_cached_format(existing) or response
 
                     raw_message = self._raw_model_response_extractor(response)
-
-                    # Update cost statistics
                     self._update_cost_stats(response, cached_response is not None)
 
                 logger.debug(f&#34;Got response from API: {response}&#34;)
@@ -440,6 +440,8 @@ class OpenAIClient(LLMCacheBase):
                 else:
                     return utils.sanitize_dict(raw_message)
 
+            except ModelLimitExceeded:
+                raise
             except InvalidRequestError as e:
                 logger.error(f&#34;[{i}] Invalid request error, won&#39;t retry: {e}&#34;)
 
@@ -458,19 +460,19 @@ class OpenAIClient(LLMCacheBase):
                 logger.warning(
                     f&#34;[{i}] Rate limit error, waiting a bit and trying again.&#34;
                 )
-                aux_exponential_backoff()
 
             except NonTerminalError as e:
                 logger.error(f&#34;[{i}] Non-terminal error: {e}&#34;)
-                aux_exponential_backoff()
 
             except APITimeoutError as e:
                 logger.error(f&#34;[{i}] API Timeout error: {e}&#34;)
-                # no exponential timeout backoff here, just retry
+                continue  # transport timeouts retry with the existing delay
 
             except Exception as e:
                 logger.error(f&#34;[{i}] {type(e).__name__} Error: {e}&#34;)
-                aux_exponential_backoff()
+
+            # The next attempt (if any) waits once, outside the process-wide slot.
+            waiting_time *= exponential_backoff_factor
 
         logger.error(f&#34;Failed to get response after {max_attempts} attempts.&#34;)
         return None
@@ -478,6 +480,10 @@ class OpenAIClient(LLMCacheBase):
     def _chat_deployment(self, model: str) -&gt; str:
         &#34;&#34;&#34;Return the wire request&#39;s model name, which Azure may override.&#34;&#34;&#34;
         return model
+
+    def _chat_parameters(self, params):
+        &#34;&#34;&#34;Adapt the wire parameters before cache lookup and retries.&#34;&#34;&#34;
+        return params
 
     def _raw_model_call(self, model, chat_api_params):
         &#34;&#34;&#34;
@@ -581,60 +587,14 @@ class OpenAIClient(LLMCacheBase):
             logger.warning(f&#34;Could not reconstruct response from cache: {e}&#34;)
             return None
 
-    def invalidate_last_cache_entry(self):
-        &#34;&#34;&#34;
-        Removes the most recent cache entry (from the last ``send_message`` call
-        **on the current thread**).
-
-        Uses thread-local storage so that concurrent threads never
-        accidentally invalidate each other&#39;s cache entries.
-
-        This is intended to be called on retry paths (e.g., ``repeat_on_error``)
-        so that a bad cached response does not block all subsequent attempts.
-        &#34;&#34;&#34;
-        key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
-        if key is None:
-            return
-
-        cache_store = getattr(self, &#34;api_cache&#34;, None)
-        if cache_store is None:
-            return
-
-        with self._cache_lock:
-            if key in cache_store:
-                del cache_store[key]
-                self._save_cache()
-                logger.info(&#34;Invalidated last API cache entry (retry path).&#34;)
-
-        self._thread_local.last_cache_key = None
-
     def _get_cached_response(self, cache_key):
-        if not self.cache_api_calls:
-            return None
-
-        cache_store = getattr(self, &#34;api_cache&#34;, None)
-        if cache_store is None:
-            return None
-
         with self._cache_lock:
-            cached_dict = cache_store.get(cache_key)
+            cached_dict = self._cached_payload(cache_key)
             if cached_dict is None:
                 return None
             logger.info(&#34;API cache hit — returning cached LLM response.&#34;)
             # Reconstruct the ChatCompletion object from the cached dict
             return self._from_cached_format(cached_dict)
-
-    @contextmanager
-    def _concurrency_slot(self):
-        if self._concurrency_semaphore is None:
-            yield
-            return
-
-        self._concurrency_semaphore.acquire()
-        try:
-            yield
-        finally:
-            self._concurrency_semaphore.release()
 
     def _count_tokens(self, messages: list, model: str):
         &#34;&#34;&#34;
@@ -650,10 +610,9 @@ class OpenAIClient(LLMCacheBase):
             try:
                 encoding = tiktoken.encoding_for_model(model)
             except KeyError:
-                logger.debug(
-                    &#34;Token count: model not found. Using cl100k_base encoding.&#34;
-                )
-                encoding = tiktoken.get_encoding(&#34;cl100k_base&#34;)
+                fallback = &#34;o200k_base&#34; if &#34;gpt-6&#34; in model else &#34;cl100k_base&#34;
+                logger.debug(&#34;Estimating token count for %s with %s.&#34;, model, fallback)
+                encoding = tiktoken.get_encoding(fallback)
 
             if (
                 model
@@ -665,9 +624,8 @@ class OpenAIClient(LLMCacheBase):
                     &#34;gpt-4-0613&#34;,
                     &#34;gpt-4-32k-0613&#34;,
                 }
-                or &#34;o1&#34; in model
-                or &#34;o3&#34; in model
-            ):  # assuming o1/3 models work the same way
+                or self._uses_reasoning_effort(model)
+            ):  # Message framing is an estimate; provider usage is authoritative.
                 tokens_per_message = 3
                 tokens_per_name = 1
             elif model == &#34;gpt-3.5-turbo-0301&#34;:
@@ -718,7 +676,7 @@ class OpenAIClient(LLMCacheBase):
             logger.error(f&#34;Error counting tokens: {e}&#34;)
             return None
 
-    @config_manager.config_defaults(model=&#34;embedding_model&#34;)
+    @config_manager.config_defaults(model=&#34;model&#34;)
     def get_embedding(self, text, model=None):
         &#34;&#34;&#34;
         Gets the embedding of the given text using the specified model.
@@ -730,7 +688,13 @@ class OpenAIClient(LLMCacheBase):
         Returns:
         The embedding of the text.
         &#34;&#34;&#34;
-        response = self._raw_embedding_model_call(text, model)
+        from openai.types import CreateEmbeddingResponse
+        self._setup_from_config()
+        response, cached = self._cached_operation(
+            json.dumps([&#34;embedding&#34;, model, text]), lambda: self._raw_embedding_model_call(text, model),
+            lambda value: value.model_dump(), CreateEmbeddingResponse.model_validate, output_tokens=0,
+        )
+        self._update_cost_stats(response, cached)
         return self._raw_embedding_model_response_extractor(response)
 
     def _raw_embedding_model_call(self, text, model):
@@ -739,6 +703,22 @@ class OpenAIClient(LLMCacheBase):
         override this method to implement their own API calls.
         &#34;&#34;&#34;
         return self.client.embeddings.create(input=[text], model=model)
+
+    supports_image_generation = True
+
+    @config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+    def generate_image(self, prompt, model=None, timeout=None, **options):
+        &#34;&#34;&#34;Return the SDK&#39;s ImagesResponse from the Images API, never from chat completions.&#34;&#34;&#34;
+        if not self.supports_image_generation:
+            raise NotImplementedError(f&#34;{type(self).__name__} does not support image generation.&#34;)
+        self._setup_from_config()
+        response, cached = self._cached_operation(
+            json.dumps([&#34;image_generation&#34;, model, prompt, options], sort_keys=True),
+            lambda: self.client.images.generate(model=model, prompt=prompt, timeout=timeout, **options),
+            lambda value: value.model_dump(), ImagesResponse.model_validate,
+        )
+        self._update_cost_stats(response, cached)
+        return response
 
     def _raw_embedding_model_response_extractor(self, response):
         &#34;&#34;&#34;
@@ -853,6 +833,18 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
     Subclasses inherit cache save/load functionality and the set_api_cache method.
     &#34;&#34;&#34;
 
+    # Synchronize read/merge/replace across transports sharing a cache file in this process.
+    _file_lock = threading.RLock()
+    _cache_namespace = None
+
+    def __init__(self):
+        self._cache_lock = threading.RLock()
+        self._thread_local = threading.local()
+
+    def _cached_payload(self, key):
+        &#34;&#34;&#34;Return the stored provider response, or None when caching is off or the key is absent.&#34;&#34;&#34;
+        return self.api_cache.get(key) if self.cache_api_calls else None
+
     def _save_cache(self):
         &#34;&#34;&#34;
         Atomically saves UTF-8 JSON, preserving the previous file on failure.
@@ -860,7 +852,16 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
         if self.cache_file_name is None:
             raise ValueError(&#34;API cache is not configured; call set_api_cache first.&#34;)
 
-        cache_path = os.path.abspath(self.cache_file_name)
+        with self._file_lock:
+            if self._cache_namespace is None:
+                contents = self.api_cache
+            else:
+                contents = self._read_cache_file()
+                contents[self._cache_namespace] = self.api_cache
+            self._replace_cache_file(os.path.abspath(self.cache_file_name), contents)
+
+    @staticmethod
+    def _replace_cache_file(cache_path, contents):
         temporary_path = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -868,7 +869,7 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
                 prefix=f&#34;.{os.path.basename(cache_path)}.&#34;, suffix=&#34;.tmp&#34;, delete=False,
             ) as f:
                 temporary_path = f.name
-                json.dump(self.api_cache, f, ensure_ascii=False)
+                json.dump(contents, f, ensure_ascii=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(temporary_path, cache_path)
@@ -880,6 +881,15 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
                     pass
 
     def _load_cache(self):
+        contents = self._read_cache_file()
+        if self._cache_namespace is None:
+            return contents
+        entries = contents.get(self._cache_namespace, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f&#34;Cannot load API cache {self.cache_file_name!r}: invalid profile entries&#34;)
+        return entries
+
+    def _read_cache_file(self):
         &#34;&#34;&#34;
         Loads a JSON object; missing files start empty, damaged files raise.
         &#34;&#34;&#34;
@@ -907,10 +917,9 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
 
         A failed load disables caching and clears the file target and in-memory
         cache, preventing subsequent saves from overwriting the damaged file.
-        Reconfigure only between requests. OpenAI/Azure cache access uses their
-        existing lock; this does not add inter-process synchronization.
+        Reconfigure only between requests. This does not add inter-process synchronization.
         &#34;&#34;&#34;
-        with getattr(self, &#34;_cache_lock&#34;, nullcontext()):
+        with self._cache_lock:
             self.cache_api_calls = False
             self.api_cache = {}
             self.cache_file_name = cache_file_name
@@ -928,15 +937,58 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
                 logger.info(
                     f&#34;API cache loaded with {len(self.api_cache)} entries.&#34;
                 )
-                self.cache_api_calls = True</code></pre>
+                self.cache_api_calls = True
+
+    def _cached_operation(self, key, call, encode, decode, *, output_tokens=None):
+        &#34;&#34;&#34;Cache a non-chat operation without serializing unrelated model invocations.&#34;&#34;&#34;
+        self._thread_local.last_cache_key = key
+        with self._cache_lock:
+            payload = self._cached_payload(key)
+            if payload is not None:
+                return decode(payload), True
+        result = request_with_retry(call, output_tokens=output_tokens)
+        with self._cache_lock:
+            if self.cache_api_calls:
+                self.api_cache[key] = encode(result)
+                self._save_cache()
+        return result, False
+
+    def invalidate_last_cache_entry(self):
+        &#34;&#34;&#34;Remove only the most recent entry of this transport on the calling thread.&#34;&#34;&#34;
+        key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
+        with self._cache_lock:
+            if self.cache_api_calls and key in self.api_cache:
+                del self.api_cache[key]
+                self._save_cache()
+        self._thread_local.last_cache_key = None</code></pre>
 </details>
 <h3>Subclasses</h3>
 <ul class="hlist">
+<li><a title="tinytroupe.clients.copilot_client.CopilotClient" href="copilot_client.html#tinytroupe.clients.copilot_client.CopilotClient">CopilotClient</a></li>
 <li><a title="tinytroupe.clients.ollama_client.OllamaClient" href="ollama_client.html#tinytroupe.clients.ollama_client.OllamaClient">OllamaClient</a></li>
 <li><a title="tinytroupe.clients.openai_client.OpenAIClient" href="#tinytroupe.clients.openai_client.OpenAIClient">OpenAIClient</a></li>
 </ul>
 <h3>Methods</h3>
 <dl>
+<dt id="tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry"><code class="name flex">
+<span>def <span class="ident">invalidate_last_cache_entry</span></span>(<span>self)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Remove only the most recent entry of this transport on the calling thread.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def invalidate_last_cache_entry(self):
+    &#34;&#34;&#34;Remove only the most recent entry of this transport on the calling thread.&#34;&#34;&#34;
+    key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
+    with self._cache_lock:
+        if self.cache_api_calls and key in self.api_cache:
+            del self.api_cache[key]
+            self._save_cache()
+    self._thread_local.last_cache_key = None</code></pre>
+</details>
+</dd>
 <dt id="tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache"><code class="name flex">
 <span>def <span class="ident">set_api_cache</span></span>(<span>self, cache_api_calls, cache_file_name=None)</span>
 </code></dt>
@@ -946,8 +998,7 @@ Subclasses inherit cache save/load functionality and the set_api_cache method.</
 cache_file_name (str): The name of the file to use for caching API calls.</p>
 <p>A failed load disables caching and clears the file target and in-memory
 cache, preventing subsequent saves from overwriting the damaged file.
-Reconfigure only between requests. OpenAI/Azure cache access uses their
-existing lock; this does not add inter-process synchronization.</p></div>
+Reconfigure only between requests. This does not add inter-process synchronization.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -962,10 +1013,9 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 
     A failed load disables caching and clears the file target and in-memory
     cache, preventing subsequent saves from overwriting the damaged file.
-    Reconfigure only between requests. OpenAI/Azure cache access uses their
-    existing lock; this does not add inter-process synchronization.
+    Reconfigure only between requests. This does not add inter-process synchronization.
     &#34;&#34;&#34;
-    with getattr(self, &#34;_cache_lock&#34;, nullcontext()):
+    with self._cache_lock:
         self.cache_api_calls = False
         self.api_cache = {}
         self.cache_file_name = cache_file_name
@@ -990,7 +1040,7 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 </dd>
 <dt id="tinytroupe.clients.openai_client.OpenAIClient"><code class="flex name class">
 <span>class <span class="ident">OpenAIClient</span></span>
-<span>(</span><span>cache_api_calls=None, cache_file_name=None, max_concurrent_model_calls=None)</span>
+<span>(</span><span>cache_api_calls=None, cache_file_name=None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A utility class for interacting with the OpenAI API.</p></div>
@@ -1006,53 +1056,21 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
     @config_manager.config_defaults(
         cache_api_calls=&#34;cache_api_calls&#34;,
         cache_file_name=&#34;cache_file_name&#34;,
-        max_concurrent_model_calls=&#34;max_concurrent_model_calls&#34;,
     )
     def __init__(
         self,
         cache_api_calls=None,
         cache_file_name=None,
-        max_concurrent_model_calls=None,
     ) -&gt; None:
         logger.debug(&#34;Initializing OpenAIClient&#34;)
-        self._cache_lock = threading.RLock()
-        self._max_concurrent_model_calls = self._normalize_concurrency_limit(
-            max_concurrent_model_calls
-        )
-        self._concurrency_semaphore = (
-            threading.BoundedSemaphore(self._max_concurrent_model_calls)
-            if self._max_concurrent_model_calls is not None
-            else None
-        )
+        super().__init__()
+        self._setup_lock = threading.Lock()
 
         # Initialize cost tracking variables
         self._cost_stats_lock = threading.RLock()
         self._reset_cost_stats()
 
-        # Per-thread tracking of the last cache key used, so it can be
-        # selectively invalidated on retry without cross-thread interference.
-        self._thread_local = threading.local()
-
         self.set_api_cache(cache_api_calls, cache_file_name)
-
-    @staticmethod
-    def _normalize_concurrency_limit(value):
-        if value is None:
-            return None
-
-        try:
-            candidate = int(value)
-        except (TypeError, ValueError):
-            logger.warning(
-                &#34;Invalid concurrency limit &#39;%s&#39;. Concurrency protection disabled.&#34;,
-                value,
-            )
-            return None
-
-        if candidate &lt;= 0:
-            return None
-
-        return candidate
 
     def _reset_cost_stats(self):
         &#34;&#34;&#34;
@@ -1065,11 +1083,18 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             self._model_calls = 0
             self._cached_calls = 0
 
+    def _sdk_connection(self):
+        &#34;&#34;&#34;Return the credentials and endpoint for this OpenAI-compatible backend.&#34;&#34;&#34;
+        return {&#34;api_key&#34;: os.getenv(&#34;OPENAI_API_KEY&#34;), &#34;base_url&#34;: config_manager.get(&#34;base_url&#34;)}
+
     @config_manager.config_defaults(timeout=&#34;timeout&#34;)
     def _setup_from_config(self, timeout=None):
         &#34;&#34;&#34;
         Sets up the OpenAI API configurations for this client.
         &#34;&#34;&#34;
+
+        if config_manager.local_only:
+            raise ModelRequestError(&#34;Local-only policy refuses OpenAI-compatible cloud transports; use loopback Ollama.&#34;)
 
         # On Sept./Oct. 2025 I noticed that the OpenAI library was randomly hanging during requests,
         # and even the timeout was not being enforced. So after nearly going mad, I found out the
@@ -1077,24 +1102,27 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 
         # Create httpx client with proper timeouts to prevent hanging
         # This ensures timeouts work at ALL levels: connection, read, write, pool
-        httpx_client = httpx.Client(
-            timeout=httpx.Timeout(
-                timeout=timeout,  # Overall timeout
-                connect=10.0,  # Connection timeout (fixed at 10s)
-                read=timeout,  # Read timeout (from config)
-                write=10.0,  # Write timeout (fixed at 10s)
-                pool=5.0,  # Pool timeout (fixed at 5s)
+        with self._setup_lock:
+            if not hasattr(self, &#34;client&#34;):
+                self.client = self._new_sdk(timeout)
+
+    def _new_sdk(self, timeout):
+        connection = self._sdk_connection()
+        return self._sdk_class(
+            **connection,
+            max_retries=0,  # the transport owns retry/backoff
+            timeout=timeout,
+            http_client=httpx.Client(
+                timeout=httpx.Timeout(timeout=timeout, connect=10.0, write=10.0, pool=5.0)
             )
         )
 
-        # we set max_retries to 0 because we do our own retrying with customized exponential backoff
-        self.client = OpenAI(
-            api_key=os.getenv(&#34;OPENAI_API_KEY&#34;), max_retries=0, http_client=httpx_client
-        )
+    _sdk_class = OpenAI
 
     @config_manager.config_defaults(
         model=&#34;model&#34;,
         temperature=&#34;temperature&#34;,
+        top_p=&#34;top_p&#34;,
         max_completion_tokens=&#34;max_completion_tokens&#34;,
         frequency_penalty=&#34;frequency_penalty&#34;,
         presence_penalty=&#34;presence_penalty&#34;,
@@ -1156,21 +1184,6 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             NonTerminalError,
         )
 
-        def aux_exponential_backoff():
-            nonlocal waiting_time
-
-            # in case waiting time was initially set to 0
-            if waiting_time &lt;= 0:
-                waiting_time = 2
-
-            logger.info(
-                f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-            )
-            time.sleep(waiting_time)
-
-            # exponential backoff
-            waiting_time = waiting_time * exponential_backoff_factor
-
         # setup the OpenAI configurations for this client.
         self._setup_from_config()
 
@@ -1203,19 +1216,17 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             chat_api_params[&#34;reasoning_effort&#34;] = config_manager.get(&#34;reasoning_effort&#34;)
 
         # remove any parameter that is None, so we use the API defaults
-        chat_api_params = {k: v for k, v in chat_api_params.items() if v is not None}
+        chat_api_params = self._chat_parameters({k: v for k, v in chat_api_params.items() if v is not None})
 
         i = 0
         while i &lt; max_attempts:
             try:
                 i += 1
 
-                try:
+                if logger.isEnabledFor(logging.DEBUG):
                     logger.debug(
                         f&#34;Sending messages to OpenAI API. Token count={self._count_tokens(current_messages, model)}.&#34;
                     )
-                except NotImplementedError:
-                    logger.debug(f&#34;Token count not implemented for model {model}.&#34;)
 
                 start_time = time.monotonic()
                 logger.debug(
@@ -1242,42 +1253,33 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
                 )
 
                 if should_wait_before_call:
+                    reserve_attempt(completion_reservation(max_completion_tokens, n), check_only=True)
                     logger.info(
                         f&#34;Waiting {waiting_time} seconds before next API request (to avoid throttling)...&#34;
                     )
                     time.sleep(waiting_time)
 
-                with self._concurrency_slot():
-                    response = None
+                with model_call_slot(reserve_on_entry=False) as reserve:
                     cached_response = (
-                        pre_cached_response
-                        if pre_cached_response is not None
-                        else self._get_cached_response(cache_key)
+                        pre_cached_response if pre_cached_response is not None else self._get_cached_response(cache_key)
                     )
-
                     if cached_response is not None:
                         response = cached_response
                     else:
+                        reserve(completion_reservation(max_completion_tokens, n))
                         response = self._raw_model_call(model, chat_api_params)
                         if self.cache_api_calls:
                             with self._cache_lock:
-                                existing = (
-                                    self.api_cache.get(cache_key)
-                                    if hasattr(self, &#34;api_cache&#34;)
-                                    else None
-                                )
+                                existing = self.api_cache.get(cache_key)
                                 if existing is None:
-                                    # Convert to cacheable format before storing
                                     cacheable_response = self._to_cacheable_format(response)
                                     if cacheable_response is not None:
                                         self.api_cache[cache_key] = cacheable_response
                                         self._save_cache()
                                 else:
-                                    response = existing
+                                    response = self._from_cached_format(existing) or response
 
                     raw_message = self._raw_model_response_extractor(response)
-
-                    # Update cost statistics
                     self._update_cost_stats(response, cached_response is not None)
 
                 logger.debug(f&#34;Got response from API: {response}&#34;)
@@ -1294,6 +1296,8 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
                 else:
                     return utils.sanitize_dict(raw_message)
 
+            except ModelLimitExceeded:
+                raise
             except InvalidRequestError as e:
                 logger.error(f&#34;[{i}] Invalid request error, won&#39;t retry: {e}&#34;)
 
@@ -1312,19 +1316,19 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
                 logger.warning(
                     f&#34;[{i}] Rate limit error, waiting a bit and trying again.&#34;
                 )
-                aux_exponential_backoff()
 
             except NonTerminalError as e:
                 logger.error(f&#34;[{i}] Non-terminal error: {e}&#34;)
-                aux_exponential_backoff()
 
             except APITimeoutError as e:
                 logger.error(f&#34;[{i}] API Timeout error: {e}&#34;)
-                # no exponential timeout backoff here, just retry
+                continue  # transport timeouts retry with the existing delay
 
             except Exception as e:
                 logger.error(f&#34;[{i}] {type(e).__name__} Error: {e}&#34;)
-                aux_exponential_backoff()
+
+            # The next attempt (if any) waits once, outside the process-wide slot.
+            waiting_time *= exponential_backoff_factor
 
         logger.error(f&#34;Failed to get response after {max_attempts} attempts.&#34;)
         return None
@@ -1332,6 +1336,10 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
     def _chat_deployment(self, model: str) -&gt; str:
         &#34;&#34;&#34;Return the wire request&#39;s model name, which Azure may override.&#34;&#34;&#34;
         return model
+
+    def _chat_parameters(self, params):
+        &#34;&#34;&#34;Adapt the wire parameters before cache lookup and retries.&#34;&#34;&#34;
+        return params
 
     def _raw_model_call(self, model, chat_api_params):
         &#34;&#34;&#34;
@@ -1435,60 +1443,14 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             logger.warning(f&#34;Could not reconstruct response from cache: {e}&#34;)
             return None
 
-    def invalidate_last_cache_entry(self):
-        &#34;&#34;&#34;
-        Removes the most recent cache entry (from the last ``send_message`` call
-        **on the current thread**).
-
-        Uses thread-local storage so that concurrent threads never
-        accidentally invalidate each other&#39;s cache entries.
-
-        This is intended to be called on retry paths (e.g., ``repeat_on_error``)
-        so that a bad cached response does not block all subsequent attempts.
-        &#34;&#34;&#34;
-        key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
-        if key is None:
-            return
-
-        cache_store = getattr(self, &#34;api_cache&#34;, None)
-        if cache_store is None:
-            return
-
-        with self._cache_lock:
-            if key in cache_store:
-                del cache_store[key]
-                self._save_cache()
-                logger.info(&#34;Invalidated last API cache entry (retry path).&#34;)
-
-        self._thread_local.last_cache_key = None
-
     def _get_cached_response(self, cache_key):
-        if not self.cache_api_calls:
-            return None
-
-        cache_store = getattr(self, &#34;api_cache&#34;, None)
-        if cache_store is None:
-            return None
-
         with self._cache_lock:
-            cached_dict = cache_store.get(cache_key)
+            cached_dict = self._cached_payload(cache_key)
             if cached_dict is None:
                 return None
             logger.info(&#34;API cache hit — returning cached LLM response.&#34;)
             # Reconstruct the ChatCompletion object from the cached dict
             return self._from_cached_format(cached_dict)
-
-    @contextmanager
-    def _concurrency_slot(self):
-        if self._concurrency_semaphore is None:
-            yield
-            return
-
-        self._concurrency_semaphore.acquire()
-        try:
-            yield
-        finally:
-            self._concurrency_semaphore.release()
 
     def _count_tokens(self, messages: list, model: str):
         &#34;&#34;&#34;
@@ -1504,10 +1466,9 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             try:
                 encoding = tiktoken.encoding_for_model(model)
             except KeyError:
-                logger.debug(
-                    &#34;Token count: model not found. Using cl100k_base encoding.&#34;
-                )
-                encoding = tiktoken.get_encoding(&#34;cl100k_base&#34;)
+                fallback = &#34;o200k_base&#34; if &#34;gpt-6&#34; in model else &#34;cl100k_base&#34;
+                logger.debug(&#34;Estimating token count for %s with %s.&#34;, model, fallback)
+                encoding = tiktoken.get_encoding(fallback)
 
             if (
                 model
@@ -1519,9 +1480,8 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
                     &#34;gpt-4-0613&#34;,
                     &#34;gpt-4-32k-0613&#34;,
                 }
-                or &#34;o1&#34; in model
-                or &#34;o3&#34; in model
-            ):  # assuming o1/3 models work the same way
+                or self._uses_reasoning_effort(model)
+            ):  # Message framing is an estimate; provider usage is authoritative.
                 tokens_per_message = 3
                 tokens_per_name = 1
             elif model == &#34;gpt-3.5-turbo-0301&#34;:
@@ -1572,7 +1532,7 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
             logger.error(f&#34;Error counting tokens: {e}&#34;)
             return None
 
-    @config_manager.config_defaults(model=&#34;embedding_model&#34;)
+    @config_manager.config_defaults(model=&#34;model&#34;)
     def get_embedding(self, text, model=None):
         &#34;&#34;&#34;
         Gets the embedding of the given text using the specified model.
@@ -1584,7 +1544,13 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
         Returns:
         The embedding of the text.
         &#34;&#34;&#34;
-        response = self._raw_embedding_model_call(text, model)
+        from openai.types import CreateEmbeddingResponse
+        self._setup_from_config()
+        response, cached = self._cached_operation(
+            json.dumps([&#34;embedding&#34;, model, text]), lambda: self._raw_embedding_model_call(text, model),
+            lambda value: value.model_dump(), CreateEmbeddingResponse.model_validate, output_tokens=0,
+        )
+        self._update_cost_stats(response, cached)
         return self._raw_embedding_model_response_extractor(response)
 
     def _raw_embedding_model_call(self, text, model):
@@ -1593,6 +1559,22 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
         override this method to implement their own API calls.
         &#34;&#34;&#34;
         return self.client.embeddings.create(input=[text], model=model)
+
+    supports_image_generation = True
+
+    @config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+    def generate_image(self, prompt, model=None, timeout=None, **options):
+        &#34;&#34;&#34;Return the SDK&#39;s ImagesResponse from the Images API, never from chat completions.&#34;&#34;&#34;
+        if not self.supports_image_generation:
+            raise NotImplementedError(f&#34;{type(self).__name__} does not support image generation.&#34;)
+        self._setup_from_config()
+        response, cached = self._cached_operation(
+            json.dumps([&#34;image_generation&#34;, model, prompt, options], sort_keys=True),
+            lambda: self.client.images.generate(model=model, prompt=prompt, timeout=timeout, **options),
+            lambda value: value.model_dump(), ImagesResponse.model_validate,
+        )
+        self._update_cost_stats(response, cached)
+        return response
 
     def _raw_embedding_model_response_extractor(self, response):
         &#34;&#34;&#34;
@@ -1688,9 +1670,41 @@ def set_api_cache(self, cache_api_calls, cache_file_name=None):
 <h3>Subclasses</h3>
 <ul class="hlist">
 <li><a title="tinytroupe.clients.azure_client.AzureClient" href="azure_client.html#tinytroupe.clients.azure_client.AzureClient">AzureClient</a></li>
+<li><a title="tinytroupe.clients.openrouter_client.OpenRouterClient" href="openrouter_client.html#tinytroupe.clients.openrouter_client.OpenRouterClient">OpenRouterClient</a></li>
 </ul>
+<h3>Class variables</h3>
+<dl>
+<dt id="tinytroupe.clients.openai_client.OpenAIClient.supports_image_generation"><code class="name">var <span class="ident">supports_image_generation</span></code></dt>
+<dd>
+<div class="desc"></div>
+</dd>
+</dl>
 <h3>Methods</h3>
 <dl>
+<dt id="tinytroupe.clients.openai_client.OpenAIClient.generate_image"><code class="name flex">
+<span>def <span class="ident">generate_image</span></span>(<span>self, prompt, model=None, timeout=None, **options)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Return the SDK's ImagesResponse from the Images API, never from chat completions.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">@config_manager.config_defaults(model=&#34;model&#34;, timeout=&#34;timeout&#34;)
+def generate_image(self, prompt, model=None, timeout=None, **options):
+    &#34;&#34;&#34;Return the SDK&#39;s ImagesResponse from the Images API, never from chat completions.&#34;&#34;&#34;
+    if not self.supports_image_generation:
+        raise NotImplementedError(f&#34;{type(self).__name__} does not support image generation.&#34;)
+    self._setup_from_config()
+    response, cached = self._cached_operation(
+        json.dumps([&#34;image_generation&#34;, model, prompt, options], sort_keys=True),
+        lambda: self.client.images.generate(model=model, prompt=prompt, timeout=timeout, **options),
+        lambda value: value.model_dump(), ImagesResponse.model_validate,
+    )
+    self._update_cost_stats(response, cached)
+    return response</code></pre>
+</details>
+</dd>
 <dt id="tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats"><code class="name flex">
 <span>def <span class="ident">get_cost_stats</span></span>(<span>self)</span>
 </code></dt>
@@ -1746,7 +1760,7 @@ The embedding of the text.</p></div>
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">@config_manager.config_defaults(model=&#34;embedding_model&#34;)
+<pre><code class="python">@config_manager.config_defaults(model=&#34;model&#34;)
 def get_embedding(self, text, model=None):
     &#34;&#34;&#34;
     Gets the embedding of the given text using the specified model.
@@ -1758,50 +1772,14 @@ def get_embedding(self, text, model=None):
     Returns:
     The embedding of the text.
     &#34;&#34;&#34;
-    response = self._raw_embedding_model_call(text, model)
+    from openai.types import CreateEmbeddingResponse
+    self._setup_from_config()
+    response, cached = self._cached_operation(
+        json.dumps([&#34;embedding&#34;, model, text]), lambda: self._raw_embedding_model_call(text, model),
+        lambda value: value.model_dump(), CreateEmbeddingResponse.model_validate, output_tokens=0,
+    )
+    self._update_cost_stats(response, cached)
     return self._raw_embedding_model_response_extractor(response)</code></pre>
-</details>
-</dd>
-<dt id="tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry"><code class="name flex">
-<span>def <span class="ident">invalidate_last_cache_entry</span></span>(<span>self)</span>
-</code></dt>
-<dd>
-<div class="desc"><p>Removes the most recent cache entry (from the last <code>send_message</code> call
-<strong>on the current thread</strong>).</p>
-<p>Uses thread-local storage so that concurrent threads never
-accidentally invalidate each other's cache entries.</p>
-<p>This is intended to be called on retry paths (e.g., <code>repeat_on_error</code>)
-so that a bad cached response does not block all subsequent attempts.</p></div>
-<details class="source">
-<summary>
-<span>Expand source code</span>
-</summary>
-<pre><code class="python">def invalidate_last_cache_entry(self):
-    &#34;&#34;&#34;
-    Removes the most recent cache entry (from the last ``send_message`` call
-    **on the current thread**).
-
-    Uses thread-local storage so that concurrent threads never
-    accidentally invalidate each other&#39;s cache entries.
-
-    This is intended to be called on retry paths (e.g., ``repeat_on_error``)
-    so that a bad cached response does not block all subsequent attempts.
-    &#34;&#34;&#34;
-    key = getattr(self._thread_local, &#34;last_cache_key&#34;, None)
-    if key is None:
-        return
-
-    cache_store = getattr(self, &#34;api_cache&#34;, None)
-    if cache_store is None:
-        return
-
-    with self._cache_lock:
-        if key in cache_store:
-            del cache_store[key]
-            self._save_cache()
-            logger.info(&#34;Invalidated last API cache entry (retry path).&#34;)
-
-    self._thread_local.last_cache_key = None</code></pre>
 </details>
 </dd>
 <dt id="tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats"><code class="name flex">
@@ -1883,6 +1861,7 @@ A dictionary representing the generated response.</p></div>
 <pre><code class="python">@config_manager.config_defaults(
     model=&#34;model&#34;,
     temperature=&#34;temperature&#34;,
+    top_p=&#34;top_p&#34;,
     max_completion_tokens=&#34;max_completion_tokens&#34;,
     frequency_penalty=&#34;frequency_penalty&#34;,
     presence_penalty=&#34;presence_penalty&#34;,
@@ -1944,21 +1923,6 @@ def send_message(
         NonTerminalError,
     )
 
-    def aux_exponential_backoff():
-        nonlocal waiting_time
-
-        # in case waiting time was initially set to 0
-        if waiting_time &lt;= 0:
-            waiting_time = 2
-
-        logger.info(
-            f&#34;Request failed. Waiting {waiting_time} seconds between requests...&#34;
-        )
-        time.sleep(waiting_time)
-
-        # exponential backoff
-        waiting_time = waiting_time * exponential_backoff_factor
-
     # setup the OpenAI configurations for this client.
     self._setup_from_config()
 
@@ -1991,19 +1955,17 @@ def send_message(
         chat_api_params[&#34;reasoning_effort&#34;] = config_manager.get(&#34;reasoning_effort&#34;)
 
     # remove any parameter that is None, so we use the API defaults
-    chat_api_params = {k: v for k, v in chat_api_params.items() if v is not None}
+    chat_api_params = self._chat_parameters({k: v for k, v in chat_api_params.items() if v is not None})
 
     i = 0
     while i &lt; max_attempts:
         try:
             i += 1
 
-            try:
+            if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(
                     f&#34;Sending messages to OpenAI API. Token count={self._count_tokens(current_messages, model)}.&#34;
                 )
-            except NotImplementedError:
-                logger.debug(f&#34;Token count not implemented for model {model}.&#34;)
 
             start_time = time.monotonic()
             logger.debug(
@@ -2030,42 +1992,33 @@ def send_message(
             )
 
             if should_wait_before_call:
+                reserve_attempt(completion_reservation(max_completion_tokens, n), check_only=True)
                 logger.info(
                     f&#34;Waiting {waiting_time} seconds before next API request (to avoid throttling)...&#34;
                 )
                 time.sleep(waiting_time)
 
-            with self._concurrency_slot():
-                response = None
+            with model_call_slot(reserve_on_entry=False) as reserve:
                 cached_response = (
-                    pre_cached_response
-                    if pre_cached_response is not None
-                    else self._get_cached_response(cache_key)
+                    pre_cached_response if pre_cached_response is not None else self._get_cached_response(cache_key)
                 )
-
                 if cached_response is not None:
                     response = cached_response
                 else:
+                    reserve(completion_reservation(max_completion_tokens, n))
                     response = self._raw_model_call(model, chat_api_params)
                     if self.cache_api_calls:
                         with self._cache_lock:
-                            existing = (
-                                self.api_cache.get(cache_key)
-                                if hasattr(self, &#34;api_cache&#34;)
-                                else None
-                            )
+                            existing = self.api_cache.get(cache_key)
                             if existing is None:
-                                # Convert to cacheable format before storing
                                 cacheable_response = self._to_cacheable_format(response)
                                 if cacheable_response is not None:
                                     self.api_cache[cache_key] = cacheable_response
                                     self._save_cache()
                             else:
-                                response = existing
+                                response = self._from_cached_format(existing) or response
 
                 raw_message = self._raw_model_response_extractor(response)
-
-                # Update cost statistics
                 self._update_cost_stats(response, cached_response is not None)
 
             logger.debug(f&#34;Got response from API: {response}&#34;)
@@ -2082,6 +2035,8 @@ def send_message(
             else:
                 return utils.sanitize_dict(raw_message)
 
+        except ModelLimitExceeded:
+            raise
         except InvalidRequestError as e:
             logger.error(f&#34;[{i}] Invalid request error, won&#39;t retry: {e}&#34;)
 
@@ -2100,19 +2055,19 @@ def send_message(
             logger.warning(
                 f&#34;[{i}] Rate limit error, waiting a bit and trying again.&#34;
             )
-            aux_exponential_backoff()
 
         except NonTerminalError as e:
             logger.error(f&#34;[{i}] Non-terminal error: {e}&#34;)
-            aux_exponential_backoff()
 
         except APITimeoutError as e:
             logger.error(f&#34;[{i}] API Timeout error: {e}&#34;)
-            # no exponential timeout backoff here, just retry
+            continue  # transport timeouts retry with the existing delay
 
         except Exception as e:
             logger.error(f&#34;[{i}] {type(e).__name__} Error: {e}&#34;)
-            aux_exponential_backoff()
+
+        # The next attempt (if any) waits once, outside the process-wide slot.
+        waiting_time *= exponential_backoff_factor
 
     logger.error(f&#34;Failed to get response after {max_attempts} attempts.&#34;)
     return None</code></pre>
@@ -2123,6 +2078,7 @@ def send_message(
 <ul class="hlist">
 <li><code><b><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></b></code>:
 <ul class="hlist">
+<li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry" href="#tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache" href="#tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache">set_api_cache</a></code></li>
 </ul>
 </li>
@@ -2147,18 +2103,20 @@ def send_message(
 <li>
 <h4><code><a title="tinytroupe.clients.openai_client.LLMCacheBase" href="#tinytroupe.clients.openai_client.LLMCacheBase">LLMCacheBase</a></code></h4>
 <ul class="">
+<li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry" href="#tinytroupe.clients.openai_client.LLMCacheBase.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache" href="#tinytroupe.clients.openai_client.LLMCacheBase.set_api_cache">set_api_cache</a></code></li>
 </ul>
 </li>
 <li>
 <h4><code><a title="tinytroupe.clients.openai_client.OpenAIClient" href="#tinytroupe.clients.openai_client.OpenAIClient">OpenAIClient</a></code></h4>
 <ul class="">
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.generate_image" href="#tinytroupe.clients.openai_client.OpenAIClient.generate_image">generate_image</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats" href="#tinytroupe.clients.openai_client.OpenAIClient.get_cost_stats">get_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.get_embedding" href="#tinytroupe.clients.openai_client.OpenAIClient.get_embedding">get_embedding</a></code></li>
-<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry" href="#tinytroupe.clients.openai_client.OpenAIClient.invalidate_last_cache_entry">invalidate_last_cache_entry</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats" href="#tinytroupe.clients.openai_client.OpenAIClient.pretty_print_cost_stats">pretty_print_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats" href="#tinytroupe.clients.openai_client.OpenAIClient.reset_cost_stats">reset_cost_stats</a></code></li>
 <li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.send_message" href="#tinytroupe.clients.openai_client.OpenAIClient.send_message">send_message</a></code></li>
+<li><code><a title="tinytroupe.clients.openai_client.OpenAIClient.supports_image_generation" href="#tinytroupe.clients.openai_client.OpenAIClient.supports_image_generation">supports_image_generation</a></code></li>
 </ul>
 </li>
 </ul>

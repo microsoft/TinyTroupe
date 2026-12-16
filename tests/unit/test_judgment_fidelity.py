@@ -7,14 +7,15 @@ from pathlib import Path
 import chevron
 import pytest
 
+from notebook_sources import NOTEBOOKS
 from testing_utils import setup
 from tinytroupe.agent import TinyPerson
 
 
 pytestmark = pytest.mark.core
 ROOT = Path(__file__).resolve().parents[2]
-CHILDREN = "AI-enabled Children Story Telling Market Research 2.ipynb"
-GAZPACHO = "Bottled Gazpacho Market Research 5 (with behavior correction).ipynb"
+CHILDREN = "AI-enabled Children Storytelling Market Research.ipynb"
+GAZPACHO = "Bottled Gazpacho Market Research.ipynb"
 RULES = (
     "Judge the request that was actually made",
     "Separate a current reaction from an existing personal fact",
@@ -31,7 +32,7 @@ RULES = (
 
 def questionnaire(filename):
     """Execute only the actual notebook's self-contained questionnaire definition."""
-    notebook = json.loads((ROOT / "examples" / filename).read_text(encoding="utf-8"))
+    notebook = json.loads((NOTEBOOKS / filename).read_text(encoding="utf-8"))
     source = next(
         "".join(cell["source"]) for cell in notebook["cells"]
         if cell["cell_type"] == "code"
@@ -131,7 +132,7 @@ def test_questionnaire_does_not_force_exhaustive_deliberation(filename):
 @pytest.mark.parametrize("filename", [CHILDREN, GAZPACHO])
 def test_edited_notebook_program_cells_compile(filename):
     """Preserve every notebook cell as valid Python without executing the experiment."""
-    notebook = json.loads((ROOT / "examples" / filename).read_text(encoding="utf-8"))
+    notebook = json.loads((NOTEBOOKS / filename).read_text(encoding="utf-8"))
     for index, cell in enumerate(notebook["cells"]):
         if cell["cell_type"] == "code":
             ast.parse("".join(cell["source"]), filename=f"{filename}:cell-{index}")

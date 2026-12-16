@@ -9,7 +9,6 @@ import os
 import sys
 import tempfile
 import time
-from pathlib import Path
 
 # Insert paths at the beginning of sys.path (position 0)
 sys.path.insert(0, "../../tinytroupe/")
@@ -35,9 +34,8 @@ from tinytroupe.extraction import ArtifactExporter
 from tinytroupe.tools import TinyWordProcessor
 
 
-# Get the directory where the current file is located
-current_file_dir = Path(__file__).parent.resolve()
 
+@pytest.mark.real_llm
 def test_memory_operations(setup):
     """
     Test episodic and semantic memory storage, retrieval, and consolidation operations.
@@ -149,6 +147,7 @@ def test_agent_accessibility_management(setup):
     ), f"{oscar.name} should have no accessible agents"
 
 
+@pytest.mark.real_llm
 def test_action_generation_and_flow(setup):
     """
     Test the complete action generation pipeline including termination and repetition prevention.
@@ -222,6 +221,7 @@ def test_relationship_management(setup):
     ), f"{oscar.name} should have no relationships after clearing"
 
 
+@pytest.mark.real_llm
 def test_document_reading_capabilities(setup):
     """
     Test document and web content ingestion capabilities.
@@ -362,6 +362,7 @@ def test_cognitive_state_management(setup):
     ), f"{agent.name} should have urban context"
 
 
+@pytest.mark.real_llm
 def test_memory_retrieval_strategies(setup):
     """
     Test different memory retrieval patterns and strategies.
@@ -456,6 +457,7 @@ def test_persona_manipulation_edge_cases(setup):
         logger.warning(f"Fragment import test skipped due to: {e}")
 
 
+@pytest.mark.real_llm
 def test_serialization_edge_cases(setup):
     """
     Test complex serialization scenarios with memory and mental faculties.
@@ -500,6 +502,7 @@ def test_serialization_edge_cases(setup):
     os.remove(save_path)
 
 
+@pytest.mark.real_llm
 def test_communication_and_display(setup):
     """
     Test communication buffering and display functionality.
@@ -551,6 +554,7 @@ def test_communication_and_display(setup):
     ), f"{agent.name} should generate valid timestamp or None"
 
 
+@pytest.mark.real_llm
 def test_action_buffer_management(setup):
     """
     Test action buffering and consumption mechanisms.
@@ -589,6 +593,7 @@ def test_action_buffer_management(setup):
     ), f"{agent.name} should return all TALK content as string"
 
 
+@pytest.mark.real_llm
 def test_environment_interaction(setup):
     """
     Test agent interaction with TinyWorld environments and multi-agent scenarios.
@@ -655,6 +660,7 @@ def test_environment_interaction(setup):
     ), f"{lisa.name} should have more memories after simulation"
 
 
+@pytest.mark.real_llm
 def test_error_handling_robustness(setup):
     """
     Test error handling in various failure scenarios and edge cases.
@@ -714,6 +720,7 @@ def test_error_handling_robustness(setup):
         pass  # May raise appropriate validation exception
 
 
+@pytest.mark.real_llm
 def test_configuration_management(setup):
     """
     Test configuration updates and agent behavior modifications.
@@ -777,6 +784,7 @@ def test_configuration_management(setup):
     ), "Agent accessibility should persist across actions"
 
 
+@pytest.mark.real_llm
 def test_performance_and_limits(setup):
     """
     Test performance characteristics and system limits.
@@ -865,6 +873,7 @@ def test_performance_and_limits(setup):
     assert len(results) == 3, "Should handle concurrent operations"
 
 
+@pytest.mark.real_llm
 def test_integration_scenarios(setup):
     """
     Test complex integration scenarios combining multiple TinyPerson features.
@@ -1018,6 +1027,7 @@ def test_integration_scenarios(setup):
         logger.warning(f"Post-collaboration test encountered: {e}")
         # Test should not fail if there are system-level issues after complex collaboration
 
+@pytest.mark.real_llm
 def test_advanced_memory_retrieval(setup):
     """
     Test advanced memory retrieval strategies like full scan summarization.
@@ -1130,14 +1140,15 @@ def test_complex_context_management(setup):
         pass
 
 
-def test_multi_faculty_integration(setup):
+@pytest.mark.real_llm
+def test_multi_faculty_integration(setup, tmp_path):
     """
     Test multiple mental faculties working together on complex tasks.
     """
     agent = create_oscar_the_architect()
 
     # Create multiple mental faculties
-    exporter = ArtifactExporter(base_output_folder=str(current_file_dir / "test_exports"))
+    exporter = ArtifactExporter(base_output_folder=str(tmp_path / "exports"))
     enricher = TinyEnricher()
 
     # Add word processor tool
@@ -1208,6 +1219,7 @@ def test_complex_accessibility_scenarios(setup):
     assert len(oscar.accessible_agents) == 0
 
 
+@pytest.mark.real_llm
 def test_agent_error_handling_robustness(setup):
     """
     Test agent error handling in various failure scenarios.
@@ -1242,6 +1254,7 @@ def test_agent_error_handling_robustness(setup):
         pass
 
 
+@pytest.mark.real_llm
 def test_agent_performance_and_limits(setup):
     """
     Test agent performance with large datasets and stress scenarios.

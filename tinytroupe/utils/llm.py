@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from tinytroupe import utils
 from tinytroupe.utils import logger
 from tinytroupe.utils.rendering import break_text_at_length
+from tinytroupe.model_profiles import ModelRequestError
 
 ################################################################################
 # Model input utilities
@@ -222,6 +223,9 @@ class LLMChat:
         enable_json_output_format: bool = True,
         enable_justification_step: bool = True,
         enable_reasoning_step: bool = False,
+        *,
+        component=None,
+        model_profiles: dict[str, str] | None = None,
         **model_params,
     ):
         """
@@ -239,6 +243,8 @@ class LLMChat:
               This output-format setting is independent of the model's reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
+            component: Owner whose model assignments apply; a standalone chat uses LLMChat.
+            model_profiles: Per-operation profile names overriding the owner's assignments.
             **model_params: Additional parameters for the LLM model call.
 
         """
@@ -270,6 +276,8 @@ class LLMChat:
         self.enable_justification_step = enable_justification_step
         self.enable_json_output_format = enable_json_output_format
 
+        self.component = component
+        self.model_profiles = dict(model_profiles or {})
         self.model_params = model_params
 
         # Conversation history
@@ -450,6 +458,9 @@ class LLMChat:
         """
         from tinytroupe.clients import client  # import here to avoid circular import
 
+        # A configuration error is not an empty or malformed conversation response.
+        transport = client(component=self.component if self.component is not None else self,
+                           overrides=self.model_profiles or None)
         try:
 
             # Initialize the conversation if this is the first call
@@ -635,7 +646,7 @@ class LLMChat:
                         # pass  # nothing here for now
 
             # Call the LLM model with all messages in the conversation
-            model_output = client().send_message(self.messages, **self.model_params)
+            model_output = transport.send_message(self.messages, **self.model_params)
 
             if "content" in model_output:
                 self.response_raw = self.response_value = model_output["content"]
@@ -767,6 +778,8 @@ class LLMChat:
                 )
                 return None
 
+        except ModelRequestError:
+            raise
         except ValueError as ve:
             # Re-raise ValueError exceptions (like unsupported output type) instead of catching them
             if "Unsupported output type" in str(ve):
@@ -1109,6 +1122,9 @@ def llm(
 
 
     The LLM response is coerced to the function's annotated return type, if present.
+    Bound methods use their instance's model assignments. Free functions may be
+    called with ``model_component=owner`` to use that owner's routing without exposing
+    configuration to the prompt.
 
     Usage example:
         @llm(max_completion_tokens=4096)
@@ -1125,9 +1141,11 @@ def llm(
 
     def decorator(func):
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args, model_component=None, **kwargs):
             result = func(*args, **kwargs)
             sig = inspect.signature(func)
+            if model_component is None and "self" in sig.parameters:
+                model_component = sig.bind(*args, **kwargs).arguments["self"]
             return_type = (
                 sig.return_annotation
                 if sig.return_annotation != inspect.Signature.empty
@@ -1180,6 +1198,7 @@ def llm(
                 postprocessing_func = result
 
             llm_req = LLMChat(
+                component=model_component,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 output_type=return_type,
@@ -1345,6 +1364,8 @@ def repeat_on_error(retries: int, exceptions: list):
             for i in range(retries):
                 try:
                     return func(*args, **kwargs)
+                except ModelRequestError:
+                    raise
                 except tuple(exceptions) as e:
                     logger.debug(f"Exception occurred: {e}")
                     # Invalidate the last cache entry so the retry gets a fresh
@@ -1399,7 +1420,7 @@ def add_rai_template_variables_if_enabled(template_variables: dict) -> dict:
         dict: The updated dictionary of template variables.
     """
 
-    from tinytroupe import config  # avoids circular import
+    config = utils.read_config_file()
 
     rai_harmful_content_prevention = config["Simulation"].getboolean(
         "RAI_HARMFUL_CONTENT_PREVENTION", True

@@ -18,9 +18,10 @@ class TestAPICacheIntegration:
     """Integration tests for API caching with real API calls."""
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_cache_uses_complete_response_schema(self, tmp_path):
         """A changed schema description must miss cache even with the same class name."""
-        api_client = type(client())(
+        api_client = type(client().transport)(
             cache_api_calls=True, cache_file_name=str(tmp_path / "schema-cache.json")
         )
         messages = [{"role": "user", "content": "Return the word requested by the response schema."}]
@@ -41,9 +42,10 @@ class TestAPICacheIntegration:
         assert api_client._cached_calls == 1
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_cache_preserves_response_format_identity(self, tmp_path):
         """Different format names must miss cache even when their schemas match."""
-        api_client = type(client())(
+        api_client = type(client().transport)(
             cache_api_calls=True, cache_file_name=str(tmp_path / "format-name-cache.json")
         )
         messages = [{"role": "user", "content": "Return the word requested by the response schema."}]
@@ -65,9 +67,10 @@ class TestAPICacheIntegration:
         assert api_client._cached_calls == 1
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_cache_reuses_response_after_transport_timeout(self, tmp_path, monkeypatch):
         """A real successful retry must remain reusable by the original caller."""
-        api_client = type(client())(
+        api_client = type(client().transport)(
             cache_api_calls=True, cache_file_name=str(tmp_path / "timeout-cache.json")
         )
         api_client._setup_from_config()
@@ -100,6 +103,7 @@ class TestAPICacheIntegration:
         assert len(api_client.api_cache) == 1
         assert api_client._cached_calls == 1
 
+    @pytest.mark.real_llm
     def test_cache_with_default_config(self):
         """Test caching behavior using default config settings."""
         api_client = client()
@@ -145,6 +149,7 @@ class TestAPICacheIntegration:
         else:
             print("=== Caching is disabled - use --use_cache flag to enable")
 
+    @pytest.mark.real_llm
     def test_cache_with_response_format_pydantic(self):
         """
         Test caching with response_format (Pydantic structured output).

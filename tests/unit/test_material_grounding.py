@@ -11,6 +11,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError
 
 @pytest.mark.core
 @pytest.mark.parametrize("case", ["minor_omission", "task_substitution", "fabricated_result", "performed_request"])
+@pytest.mark.real_llm
 def test_material_task_fidelity_live(setup, monkeypatch, case):
     """Keep normal uneven answers, but reject replacement tasks and invented completion."""
     person = TinyPerson("Morgan Vale")

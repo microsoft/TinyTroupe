@@ -1,19 +1,17 @@
 """Regression coverage for public-only travel-survey evidence."""
 
 import json
-from pathlib import Path
 
 import pytest
 import pandas as pd
+
+from notebook_sources import NOTEBOOKS
 
 
 @pytest.mark.core
 def test_travel_product_extraction_requires_public_justifications():
     """Bare decisions must not become invented explanations from private thoughts."""
-    path = (
-        Path(__file__).resolve().parents[2] / "examples"
-        / "Travel Product Market Research.ipynb"
-    )
+    path = NOTEBOOKS / "Travel Product Market Research.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     source = next(
         "".join(cell["source"]) for cell in notebook["cells"]
@@ -41,7 +39,7 @@ def test_travel_product_extraction_requires_public_justifications():
     (["Yes"] * 9 + ["No"] * 41, False),
 ])
 def test_travel_thresholds_do_not_claim_market_viability(responses, expected, capsys):
-    path = Path(__file__).resolve().parents[2] / "examples/Travel Product Market Research.ipynb"
+    path = NOTEBOOKS / "Travel Product Market Research.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     source = next(
         "".join(c["source"]) for c in notebook["cells"]

@@ -13,6 +13,7 @@ from tinytroupe.extraction.results_reporter import ResultsReporter
 
 from testing_utils import *
 
+@pytest.mark.real_llm
 def test_report_from_agents(setup):
     # Test Option 1: Generate report by interviewing agents
     oscar = create_oscar_the_architect()
@@ -65,6 +66,7 @@ def test_report_from_agents(setup):
             "oscar" in world_report.lower() or 
             "lisa" in world_report.lower()), "Report should include agent-related content when requested"
 
+@pytest.mark.real_llm
 def test_report_from_interactions(setup):
     # Test Option 2: Generate report from agent interaction history
     oscar = create_oscar_the_architect()
@@ -117,6 +119,7 @@ def test_report_from_interactions(setup):
             "Number of Agents Analyzed:** 2" in filtered_report or
             "2" in filtered_report), "Report should show agent count"
 
+@pytest.mark.real_llm
 def test_report_from_data(setup):
     # Test Option 3: Generate report from raw data
     reporter = ResultsReporter()
@@ -179,6 +182,7 @@ def test_report_from_data(setup):
     assert "Formatted Experiment Results" in formatted_report, "Report should contain the title"
     # Note: We don't check for "Formatted Data" section anymore since LLM generates the entire report
 
+@pytest.mark.real_llm
 def test_requirements_parameter(setup):
     # Test that the requirements parameter works correctly for all methods
     reporter = ResultsReporter()
@@ -233,6 +237,7 @@ def test_requirements_parameter(setup):
     
     assert "Custom Data Report" in custom_data_report, "Report should contain the title"
 
+@pytest.mark.real_llm
 def test_display_and_save_report(setup):
     # Test display and save functionality
     reporter = ResultsReporter()
@@ -263,6 +268,7 @@ def test_display_and_save_report(setup):
     if os.path.exists(test_file):
         os.remove(test_file)
 
+@pytest.mark.real_llm
 def test_report_caching(setup):
     # Test that last_report is properly cached
     reporter = ResultsReporter()

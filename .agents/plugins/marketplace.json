@@ -1,0 +1,32 @@
+{
+  "name": "tinytroupe",
+  "interface": {
+    "displayName": "TinyTroupe"
+  },
+  "plugins": [
+    {
+      "name": "tinytroupe-study",
+      "source": {
+        "source": "local",
+        "path": "./plugins/tinytroupe-study"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    },
+    {
+      "name": "tinytroupe-maintainer",
+      "source": {
+        "source": "local",
+        "path": "./plugins/tinytroupe-maintainer"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

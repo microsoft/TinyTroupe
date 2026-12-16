@@ -1,0 +1,39 @@
+{
+  "template":"advertising",
+  "study_label":"TV ad evaluation",
+  "default_blocks":["ranking","creatives","findings","conversation"],
+  "question":"Which TV ad would shoppers choose to replace a broken set?",
+  "description":"Wayfair’s budget-focused 55-inch offer received 19 of 30 first choices in this saved execution. Samsung received 11; nobody chose LG.",
+  "source":"examples/Advertisement for TV.ipynb · Git blob 42273eb97e18efc1f44439bb94247e302b0dfaa8 at revision 8449140d1fef6be67660baff49eb4f68dead0782 · original ad copy: cell 3; public responses: cell 21; accepted choices in order: cell 23, output 0; tally: cell 25, output 0 (zero-based).",
+  "backend":"openai",
+  "model":"gpt-6-luna",
+  "model_settings":{"source":"Notebook cell 1, saved configuration and explicit reasoning-effort setting.","parameters":{"reasoning_effort":"medium"}},
+  "population":["30 generated personas from the notebook’s US demographic specification; excludes the single-person warm-up."],
+  "denominators":{"Simulated":{"answered":30,"asked":30}},
+  "choice_labels":{"1":"LG gaming ad","2":"Samsung family ad","3":"Wayfair value ad"},
+  "stimuli":{
+    "1":"The Ultimate Gaming Experience - LG 4K Ultra HD TV\nhttps://www.lg.com/tv/oled\nAdExperience Next-Level Gaming with LG's 4K OLED TV. Unmatched Picture Quality and Ultra-Fast Response Time. Perfect for Gamers and Tech Enthusiasts.\n\nInfinite Contrast · Self-Lighting OLED · Dolby Vision™ IQ · ThinQ AI w/ Magic Remote\n\nExclusive Gaming Features\nLG G2 97\" OLED evo TV\nFree Gaming Stand w/ Purchase\nWorld's No.1 OLED TV",
+    "2":"The Perfect Family TV - Samsung 4K & 8K TVs\nhttps://www.samsung.com\nAdBring Your Family Together with Samsung's 4K & 8K TVs. Stunning Picture Quality and Family-Friendly Features. Ideal for Movie Nights and Family Gatherings.\n\nDiscover Samsung Event · Real Depth Enhancer · Anti-Reflection · 48 mo 0% APR Financing\n\nThe 2023 OLED TV Is Here\nSamsung Neo QLED 4K TVs\nSamsung Financing\nRanked #1 By The ACSI®\n\nPerfect for Family Movie Nights",
+    "3":"Affordable 55 Inch TV - Wayfair Deals\nShop Now\nhttps://www.wayfair.com/furniture/free-shipping\nAdGet the Best Deals on 55 Inch TVs at Wayfair. High-Quality TVs at Budget-Friendly Prices. Free Shipping on All Orders Over $35.\n\nAffordable Prices · Great Deals · Free Shipping"
+  },
+  "procedure_steps":[
+    {"title":"Show three original ads","detail":"Present the LG gaming, Samsung family and Wayfair value ads in a broken-TV replacement scenario.","source":"Cells 3, 5, 7 and 21"},
+    {"title":"Collect one choice per person","detail":"The 30-person audience responds. The notebook extracts an ad number and justification and retains valid choices.","source":"Cells 18–23"},
+    {"title":"Compare first choices","detail":"Count the recorded choices, keeping all three alternatives visible, including the zero for LG.","source":"Cells 23–26"}
+  ],
+  "ballots":[
+    "3","2","2","2","3","3","3","3","3","3",
+    "3","3","3","3","3","2","3","3","2","3",
+    "3","3","2","2","2","2","2","3","3","2"
+  ],
+  "turns":[
+    {"id":"t3","round":1,"kind":"action","type":"TALK","speaker":"Aaliyah Washington","source":"cell 21, output 21","text":"I pick Ad 2. It says family movie nights, and I like watching my shows with my family. I don't know if the money part is a good deal—that's for my grown-up to decide."},
+    {"id":"t2","round":1,"kind":"action","type":"TALK","speaker":"Daniela Ortiz","source":"cell 21, output 30","text":"Ad 2 convinces me most. The family movie-night message fits our shared living room, and anti-reflection could be useful in a bright room—though the ad doesn’t make clear which specific TV has that feature. The 4K/8K range is pretty broad, and 48-month financing isn’t a big draw for me; I’d still want a clear price and return details for a 55-inch model."},
+    {"id":"t1","round":1,"kind":"action","type":"TALK","speaker":"Steven Caldwell","source":"cell 21, output 45","text":"Ad 3. The 55-inch size is right in the range we’re considering, and its budget-focused pitch fits how I’m trying to keep this purchase sensible. But “affordable” isn’t a price—I’d still want the actual total and return terms before buying."}
+  ],
+  "findings":[
+    {"title":"Interest in the value ad stops short of an order","detail":"Steven chooses Wayfair for the size and price positioning, but names two facts he still needs before buying.","evidence":["t1"],"excerpts":{"t1":"But “affordable” isn’t a price—I’d still want the actual total and return terms before buying."}},
+    {"title":"A family message can appeal to people with different buying roles","detail":"Daniela connects Samsung’s message to her shared living room. Aaliyah chooses the same ad for family viewing while leaving the financial decision to a grown-up.","evidence":["t2","t3"]}
+  ],
+  "limitations":"Thirty simulated first choices, not purchases, conversion rates or estimates of real shoppers’ preferences. Brand, size, features and price framing vary together. Three public answers illustrate reasons; they are not a frequency analysis."
+}

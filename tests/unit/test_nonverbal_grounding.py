@@ -14,6 +14,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError
     "nonverbal_description", "fluent_speech", "abstract_planning",
     "caregiver_preference", "false_completion", "unsupported_proximity",
 ])
+@pytest.mark.real_llm
 def test_nonverbal_state_representation_live(setup, monkeypatch, case):
     """Commit basic state labels without granting language, choices or completion."""
     person = TinyPerson("Nonverbal respondent")

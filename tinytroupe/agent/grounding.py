@@ -5,6 +5,7 @@ from tinytroupe.agent import logger
 from llama_index.core import  VectorStoreIndex, SimpleDirectoryReader, Document, StorageContext, load_index_from_storage
 from llama_index.core.vector_stores import SimpleVectorStore
 from tinytroupe.utils.web import fetch_web_page
+from tinytroupe.utils.embedding import ProfileEmbedding
 import tempfile
 import os
 from pathlib import Path
@@ -44,23 +45,35 @@ class BaseSemanticGroundingConnector(GroundingConnector):
     data structure that stores a unit of content, not necessarily a file.
     """
 
-    serializable_attributes = ["documents", "index"]
+    serializable_attributes = ["documents", "index", "model_profiles", "index_identity"]
     
     # needs custom deserialization to handle Pydantic models (Document is a Pydantic model)
-    custom_deserializers = {"documents": lambda docs_json: [Document.from_json(doc_json) for doc_json in docs_json],
-                            "index": lambda index_json: BaseSemanticGroundingConnector._deserialize_index(index_json)}
+    custom_deserializers = {"documents": lambda docs_json: [Document.from_json(doc_json) for doc_json in docs_json]}
 
     custom_serializers = {"documents": lambda docs: [doc.to_json() for doc in docs] if docs is not None else None,
                           "index": lambda index: BaseSemanticGroundingConnector._serialize_index(index)}
 
-    def __init__(self, name:str="Semantic Grounding") -> None:
+    def __init__(self, name:str="Semantic Grounding", *, model_profiles=None) -> None:
         super().__init__(name)
 
+        self.model_profiles = dict(model_profiles or {})
+        self.index_identity = None
         self.documents = None 
         self.name_to_document = None
         self.index = None
 
         # @post_init ensures that _post_init is called after the __init__ method
+
+    def _post_deserialization_init(self, **kwargs):
+        if isinstance(getattr(self, "index", None), dict):
+            embedding = ProfileEmbedding.for_component(self)
+            if getattr(self, "index_identity", None) != embedding.identity:
+                raise ValueError("Cannot reuse document vectors from a different or unknown embedding "
+                                 "model. Rebuild the index from the source documents.")
+            self.index = self._deserialize_index(self.index, embedding)
+        BaseSemanticGroundingConnector._post_init(self)
+        if type(self)._post_init is not BaseSemanticGroundingConnector._post_init:
+            self._post_init(**kwargs)
     
     def _post_init(self):
         """
@@ -91,11 +104,14 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         if self.index is None and self.documents:
             logger.warning("No index found. Rebuilding index from documents.")
             vector_store = SimpleVectorStore()
+            embedding = ProfileEmbedding.for_component(self)
             self.index = VectorStoreIndex.from_documents(
                 self.documents,
+                embed_model=embedding,
                 vector_store=vector_store,
                 store_nodes_override=True
             )
+            self.index_identity = embedding.identity
 
         # TODO remove?
         #self.add_documents(self.documents)        
@@ -126,7 +142,7 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             return None
 
     @staticmethod
-    def _deserialize_index(index_data):
+    def _deserialize_index(index_data, embedding):
         """Helper function to deserialize index with proper error handling"""
         if not index_data:
             return None
@@ -136,13 +152,15 @@ class BaseSemanticGroundingConnector(GroundingConnector):
             with tempfile.TemporaryDirectory() as temp_dir:
                 # Write all the persisted files to the temporary directory
                 for filename, content in index_data.items():
+                    if not filename or Path(filename).name != filename or filename in {".", ".."}:
+                        raise ValueError("Invalid document index filename.")
                     filepath = os.path.join(temp_dir, filename)
                     with open(filepath, 'w', encoding="utf-8", errors="replace") as f:
                         f.write(content)
                 
                 # Load the index from the temporary directory
                 storage_context = StorageContext.from_defaults(persist_dir=temp_dir)
-                index = load_index_from_storage(storage_context)
+                index = load_index_from_storage(storage_context, embed_model=embedding)
                 
                 return index
         except Exception as e:
@@ -217,6 +235,9 @@ class BaseSemanticGroundingConnector(GroundingConnector):
         """
         # index documents by name
         if len(new_documents) > 0:
+            embedding = ProfileEmbedding.for_component(self)
+            if self.index is not None and self.index_identity != embedding.identity:
+                raise ValueError("The embedding model changed. Rebuild the document index before adding documents.")
             # process documents individually
             for document in new_documents:
                 logger.debug(f"Adding document {document} to index, text is: {document.text}")
@@ -257,9 +278,11 @@ class BaseSemanticGroundingConnector(GroundingConnector):
                 
                 self.index = VectorStoreIndex.from_documents(
                     self.documents, 
+                    embed_model=embedding,
                     storage_context=storage_context,
                     store_nodes_override=True  # This ensures nodes (with text) are stored
                 )
+                self.index_identity = embedding.identity
             else:
                 self.index.refresh_ref_docs(self.documents)
 
@@ -304,8 +327,8 @@ class LocalFilesGroundingConnector(BaseSemanticGroundingConnector):
 
     serializable_attributes = ["folders_paths"]
 
-    def __init__(self, name:str="Local Files", folders_paths: list=None) -> None:
-        super().__init__(name)
+    def __init__(self, name:str="Local Files", folders_paths: list=None, *, model_profiles=None) -> None:
+        super().__init__(name, model_profiles=model_profiles)
 
         self.folders_paths = folders_paths
 
@@ -386,8 +409,8 @@ class WebPagesGroundingConnector(BaseSemanticGroundingConnector):
 
     serializable_attributes = ["web_urls"]
 
-    def __init__(self, name:str="Web Pages", web_urls: list=None) -> None:
-        super().__init__(name)
+    def __init__(self, name:str="Web Pages", web_urls: list=None, *, model_profiles=None) -> None:
+        super().__init__(name, model_profiles=model_profiles)
 
         self.web_urls = web_urls
 

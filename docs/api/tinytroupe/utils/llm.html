@@ -43,6 +43,7 @@ from pydantic import BaseModel
 from tinytroupe import utils
 from tinytroupe.utils import logger
 from tinytroupe.utils.rendering import break_text_at_length
+from tinytroupe.model_profiles import ModelRequestError
 
 ################################################################################
 # Model input utilities
@@ -250,6 +251,9 @@ class LLMChat:
         enable_json_output_format: bool = True,
         enable_justification_step: bool = True,
         enable_reasoning_step: bool = False,
+        *,
+        component=None,
+        model_profiles: dict[str, str] | None = None,
         **model_params,
     ):
         &#34;&#34;&#34;
@@ -267,6 +271,8 @@ class LLMChat:
               This output-format setting is independent of the model&#39;s reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
+            component: Owner whose model assignments apply; a standalone chat uses LLMChat.
+            model_profiles: Per-operation profile names overriding the owner&#39;s assignments.
             **model_params: Additional parameters for the LLM model call.
 
         &#34;&#34;&#34;
@@ -298,6 +304,8 @@ class LLMChat:
         self.enable_justification_step = enable_justification_step
         self.enable_json_output_format = enable_json_output_format
 
+        self.component = component
+        self.model_profiles = dict(model_profiles or {})
         self.model_params = model_params
 
         # Conversation history
@@ -478,6 +486,9 @@ class LLMChat:
         &#34;&#34;&#34;
         from tinytroupe.clients import client  # import here to avoid circular import
 
+        # A configuration error is not an empty or malformed conversation response.
+        transport = client(component=self.component if self.component is not None else self,
+                           overrides=self.model_profiles or None)
         try:
 
             # Initialize the conversation if this is the first call
@@ -663,7 +674,7 @@ class LLMChat:
                         # pass  # nothing here for now
 
             # Call the LLM model with all messages in the conversation
-            model_output = client().send_message(self.messages, **self.model_params)
+            model_output = transport.send_message(self.messages, **self.model_params)
 
             if &#34;content&#34; in model_output:
                 self.response_raw = self.response_value = model_output[&#34;content&#34;]
@@ -795,6 +806,8 @@ class LLMChat:
                 )
                 return None
 
+        except ModelRequestError:
+            raise
         except ValueError as ve:
             # Re-raise ValueError exceptions (like unsupported output type) instead of catching them
             if &#34;Unsupported output type&#34; in str(ve):
@@ -1137,6 +1150,9 @@ def llm(
 
 
     The LLM response is coerced to the function&#39;s annotated return type, if present.
+    Bound methods use their instance&#39;s model assignments. Free functions may be
+    called with ``model_component=owner`` to use that owner&#39;s routing without exposing
+    configuration to the prompt.
 
     Usage example:
         @llm(max_completion_tokens=4096)
@@ -1153,9 +1169,11 @@ def llm(
 
     def decorator(func):
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args, model_component=None, **kwargs):
             result = func(*args, **kwargs)
             sig = inspect.signature(func)
+            if model_component is None and &#34;self&#34; in sig.parameters:
+                model_component = sig.bind(*args, **kwargs).arguments[&#34;self&#34;]
             return_type = (
                 sig.return_annotation
                 if sig.return_annotation != inspect.Signature.empty
@@ -1208,6 +1226,7 @@ def llm(
                 postprocessing_func = result
 
             llm_req = LLMChat(
+                component=model_component,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 output_type=return_type,
@@ -1373,6 +1392,8 @@ def repeat_on_error(retries: int, exceptions: list):
             for i in range(retries):
                 try:
                     return func(*args, **kwargs)
+                except ModelRequestError:
+                    raise
                 except tuple(exceptions) as e:
                     logger.debug(f&#34;Exception occurred: {e}&#34;)
                     # Invalidate the last cache entry so the retry gets a fresh
@@ -1427,7 +1448,7 @@ def add_rai_template_variables_if_enabled(template_variables: dict) -&gt; dict:
         dict: The updated dictionary of template variables.
     &#34;&#34;&#34;
 
-    from tinytroupe import config  # avoids circular import
+    config = utils.read_config_file()
 
     rai_harmful_content_prevention = config[&#34;Simulation&#34;].getboolean(
         &#34;RAI_HARMFUL_CONTENT_PREVENTION&#34;, True
@@ -1571,7 +1592,7 @@ appropriate files in the prompts directory. Otherwise, the variables will be set
         dict: The updated dictionary of template variables.
     &#34;&#34;&#34;
 
-    from tinytroupe import config  # avoids circular import
+    config = utils.read_config_file()
 
     rai_harmful_content_prevention = config[&#34;Simulation&#34;].getboolean(
         &#34;RAI_HARMFUL_CONTENT_PREVENTION&#34;, True
@@ -1843,6 +1864,9 @@ and the returned function will be used to post-process the LLM response.
 
 
 The LLM response is coerced to the function's annotated return type, if present.
+Bound methods use their instance's model assignments. Free functions may be
+called with ``model_component=owner`` to use that owner's routing without exposing
+configuration to the prompt.
 
 Usage example:
     @llm(max_completion_tokens=4096)
@@ -1878,6 +1902,9 @@ Usage example with post-processing:
 
 
     The LLM response is coerced to the function&#39;s annotated return type, if present.
+    Bound methods use their instance&#39;s model assignments. Free functions may be
+    called with ``model_component=owner`` to use that owner&#39;s routing without exposing
+    configuration to the prompt.
 
     Usage example:
         @llm(max_completion_tokens=4096)
@@ -1894,9 +1921,11 @@ Usage example with post-processing:
 
     def decorator(func):
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args, model_component=None, **kwargs):
             result = func(*args, **kwargs)
             sig = inspect.signature(func)
+            if model_component is None and &#34;self&#34; in sig.parameters:
+                model_component = sig.bind(*args, **kwargs).arguments[&#34;self&#34;]
             return_type = (
                 sig.return_annotation
                 if sig.return_annotation != inspect.Signature.empty
@@ -1949,6 +1978,7 @@ Usage example with post-processing:
                 postprocessing_func = result
 
             llm_req = LLMChat(
+                component=model_component,
                 system_prompt=system_prompt,
                 user_prompt=user_prompt,
                 output_type=return_type,
@@ -2006,6 +2036,8 @@ cached response does not block all subsequent attempts.</p>
             for i in range(retries):
                 try:
                     return func(*args, **kwargs)
+                except ModelRequestError:
+                    raise
                 except tuple(exceptions) as e:
                     logger.debug(f&#34;Exception occurred: {e}&#34;)
                     # Invalidate the last cache entry so the retry gets a fresh
@@ -2318,7 +2350,7 @@ validated to form a valid model.</p>
 </dd>
 <dt id="tinytroupe.utils.llm.LLMChat"><code class="flex name class">
 <span>class <span class="ident">LLMChat</span></span>
-<span>(</span><span>system_template_name: str = None, system_prompt: str = None, user_template_name: str = None, user_prompt: str = None, base_module_folder=None, output_type=None, enable_json_output_format: bool = True, enable_justification_step: bool = True, enable_reasoning_step: bool = False, **model_params)</span>
+<span>(</span><span>system_template_name: str = None, system_prompt: str = None, user_template_name: str = None, user_prompt: str = None, base_module_folder=None, output_type=None, enable_json_output_format: bool = True, enable_justification_step: bool = True, enable_reasoning_step: bool = False, *, component=None, model_profiles: dict[str, str] | None = None, **model_params)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A class that represents an ongoing LLM conversation. It maintains the conversation history,
@@ -2346,6 +2378,10 @@ This output-format setting is independent of the model's reasoning effort.</dd>
 <dd>Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.</dd>
 <dt><strong><code>enable_json_output_format</code></strong> :&ensp;<code>bool</code></dt>
 <dd>Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.</dd>
+<dt><strong><code>component</code></strong></dt>
+<dd>Owner whose model assignments apply; a standalone chat uses LLMChat.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Per-operation profile names overriding the owner's assignments.</dd>
 <dt><strong><code>**model_params</code></strong></dt>
 <dd>Additional parameters for the LLM model call.</dd>
 </dl></div>
@@ -2370,6 +2406,9 @@ This output-format setting is independent of the model's reasoning effort.</dd>
         enable_json_output_format: bool = True,
         enable_justification_step: bool = True,
         enable_reasoning_step: bool = False,
+        *,
+        component=None,
+        model_profiles: dict[str, str] | None = None,
         **model_params,
     ):
         &#34;&#34;&#34;
@@ -2387,6 +2426,8 @@ This output-format setting is independent of the model's reasoning effort.</dd>
               This output-format setting is independent of the model&#39;s reasoning effort.
             enable_justification_step (bool): Flag to enable justification step in the conversation. Must be True if reasoning step is enabled as well.
             enable_json_output_format (bool): Flag to enable JSON output format for the model response. Must be True if reasoning or justification steps are enabled.
+            component: Owner whose model assignments apply; a standalone chat uses LLMChat.
+            model_profiles: Per-operation profile names overriding the owner&#39;s assignments.
             **model_params: Additional parameters for the LLM model call.
 
         &#34;&#34;&#34;
@@ -2418,6 +2459,8 @@ This output-format setting is independent of the model's reasoning effort.</dd>
         self.enable_justification_step = enable_justification_step
         self.enable_json_output_format = enable_json_output_format
 
+        self.component = component
+        self.model_profiles = dict(model_profiles or {})
         self.model_params = model_params
 
         # Conversation history
@@ -2598,6 +2641,9 @@ This output-format setting is independent of the model's reasoning effort.</dd>
         &#34;&#34;&#34;
         from tinytroupe.clients import client  # import here to avoid circular import
 
+        # A configuration error is not an empty or malformed conversation response.
+        transport = client(component=self.component if self.component is not None else self,
+                           overrides=self.model_profiles or None)
         try:
 
             # Initialize the conversation if this is the first call
@@ -2783,7 +2829,7 @@ This output-format setting is independent of the model's reasoning effort.</dd>
                         # pass  # nothing here for now
 
             # Call the LLM model with all messages in the conversation
-            model_output = client().send_message(self.messages, **self.model_params)
+            model_output = transport.send_message(self.messages, **self.model_params)
 
             if &#34;content&#34; in model_output:
                 self.response_raw = self.response_value = model_output[&#34;content&#34;]
@@ -2915,6 +2961,8 @@ This output-format setting is independent of the model's reasoning effort.</dd>
                 )
                 return None
 
+        except ModelRequestError:
+            raise
         except ValueError as ve:
             # Re-raise ValueError exceptions (like unsupported output type) instead of catching them
             if &#34;Unsupported output type&#34; in str(ve):
@@ -3460,6 +3508,9 @@ If set to None, removes all output formatting and coercion.</dd>
     &#34;&#34;&#34;
     from tinytroupe.clients import client  # import here to avoid circular import
 
+    # A configuration error is not an empty or malformed conversation response.
+    transport = client(component=self.component if self.component is not None else self,
+                       overrides=self.model_profiles or None)
     try:
 
         # Initialize the conversation if this is the first call
@@ -3645,7 +3696,7 @@ If set to None, removes all output formatting and coercion.</dd>
                     # pass  # nothing here for now
 
         # Call the LLM model with all messages in the conversation
-        model_output = client().send_message(self.messages, **self.model_params)
+        model_output = transport.send_message(self.messages, **self.model_params)
 
         if &#34;content&#34; in model_output:
             self.response_raw = self.response_value = model_output[&#34;content&#34;]
@@ -3777,6 +3828,8 @@ If set to None, removes all output formatting and coercion.</dd>
             )
             return None
 
+    except ModelRequestError:
+        raise
     except ValueError as ve:
         # Re-raise ValueError exceptions (like unsupported output type) instead of catching them
         if &#34;Unsupported output type&#34; in str(ve):

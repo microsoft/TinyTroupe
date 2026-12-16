@@ -1,0 +1,26 @@
+name: Community workflow contracts
+on:
+  pull_request:
+    branches: [main]
+    paths: [".github/workflows/community-*", ".github/workflows/shared/community-policy.md", ".github/community/**", ".github/maintainer-brief.md", ".github/aw/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Test maintenance decisions
+        run: python -I -m unittest discover -s .github/community -p 'test_*.py'
+      - name: Reproduce reviewed workflow locks
+        run: |
+          git ls-files --error-unmatch .github/workflows/community-{triage,implement,review}.lock.yml >/dev/null
+          curl --fail --silent --show-error --location https://github.com/github/gh-aw/releases/download/v1.4.8/linux-amd64 -o "$RUNNER_TEMP/gh-aw"
+          echo "706ecc3eb412d19e0fa4059c87bf8e18c945e61d1e599792697e76886a567826  $RUNNER_TEMP/gh-aw" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/gh-aw"
+          "$RUNNER_TEMP/gh-aw" compile --strict --no-check-update community-triage community-implement community-review
+          git diff --exit-code -- .github/workflows .github/aw

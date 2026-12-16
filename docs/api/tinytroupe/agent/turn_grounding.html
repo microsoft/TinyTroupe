@@ -273,7 +273,7 @@ def apply_replacements(content, proposed_turn, result, actor_model):
     return revised
 
 
-def _send(prompt_name, context, schema):
+def _send(prompt_name, context, schema, component=&#34;ActionGenerator&#34;):
     &#34;&#34;&#34;Send complete evidence, including actual image parts, through the native client.&#34;&#34;&#34;
     prompt = (PROMPTS / prompt_name).read_text(encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;)
     if &#34;selected_action_option&#34; in context.get(&#34;grounding_context&#34;, {}):
@@ -289,16 +289,17 @@ def _send(prompt_name, context, schema):
         prompt += (PROMPTS / &#34;turn_grounding_materiality.mustache&#34;).read_text(
             encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;,
         )
-        if prompt_name == &#34;turn_repair.mustache&#34; and any(
+        if prompt_name == &#34;turn_grounding.mustache&#34; or any(
             defect[&#34;pointer&#34;] == &#34;/reasoning&#34; and defect[&#34;category&#34;] == &#34;unsupported_fact&#34;
             for defect in context.get(&#34;reported_defects&#34;, {}).get(&#34;defects&#34;, [])
         ):
-            context = copy.deepcopy(context)
-            context[&#34;literal_audit_comparison&#34;] = audit_source_hints(context)
-            prompt += &#34;\n\n&#34; + (PROMPTS / &#34;audit_alignment.mustache&#34;).read_text(
-                encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;,
-            ).strip()
-    response = send_evidence_request(prompt, context, schema)
+            hints = audit_source_hints(context)
+            if hints[&#34;comparisons&#34;]:
+                context = {**context, &#34;literal_audit_comparison&#34;: hints}
+                prompt += &#34;\n\n&#34; + (PROMPTS / &#34;audit_alignment.mustache&#34;).read_text(
+                    encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;,
+                ).strip()
+    response = send_evidence_request(prompt, context, schema, component)
     if not isinstance(response, dict) or not isinstance(response.get(&#34;content&#34;), str):
         raise TurnGroundingError(
             &#34;The grounding model returned no structured response.&#34;,
@@ -309,7 +310,7 @@ def _send(prompt_name, context, schema):
 
 def ground_turn(
     messages, proposed_turn, actor_model, incoming_state, max_corrections=2,
-    selected_option=None, check_grounding=True,
+    selected_option=None, check_grounding=True, *, component=&#34;ActionGenerator&#34;,
 ):
     &#34;&#34;&#34;Check and, if necessary, repair a complete turn before any commitment.
 
@@ -348,7 +349,7 @@ def ground_turn(
         result = parse_result(
             _send(&#34;turn_grounding.mustache&#34;, context, response_model(
                 proposal, selected_option, check_grounding,
-            )), proposal, selected_option, check_grounding,
+            ), component), proposal, selected_option, check_grounding,
         )
         if not result.defects:
             return proposal, diagnostics
@@ -361,7 +362,7 @@ def ground_turn(
                 proposal, diagnostics,
             )
         repair_context = {**context, &#34;reported_defects&#34;: report}
-        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result))
+        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result), component)
         revised = apply_replacements(
             repaired, proposal, result, actor_model,
         )
@@ -468,7 +469,7 @@ def ground_turn(
 </details>
 </dd>
 <dt id="tinytroupe.agent.turn_grounding.ground_turn"><code class="name flex">
-<span>def <span class="ident">ground_turn</span></span>(<span>messages, proposed_turn, actor_model, incoming_state, max_corrections=2, selected_option=None, check_grounding=True)</span>
+<span>def <span class="ident">ground_turn</span></span>(<span>messages, proposed_turn, actor_model, incoming_state, max_corrections=2, selected_option=None, check_grounding=True, *, component='ActionGenerator')</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Check and, if necessary, repair a complete turn before any commitment.</p>
@@ -482,7 +483,7 @@ Inputs and the incoming cognitive state are never modified.</p></div>
 </summary>
 <pre><code class="python">def ground_turn(
     messages, proposed_turn, actor_model, incoming_state, max_corrections=2,
-    selected_option=None, check_grounding=True,
+    selected_option=None, check_grounding=True, *, component=&#34;ActionGenerator&#34;,
 ):
     &#34;&#34;&#34;Check and, if necessary, repair a complete turn before any commitment.
 
@@ -521,7 +522,7 @@ Inputs and the incoming cognitive state are never modified.</p></div>
         result = parse_result(
             _send(&#34;turn_grounding.mustache&#34;, context, response_model(
                 proposal, selected_option, check_grounding,
-            )), proposal, selected_option, check_grounding,
+            ), component), proposal, selected_option, check_grounding,
         )
         if not result.defects:
             return proposal, diagnostics
@@ -534,7 +535,7 @@ Inputs and the incoming cognitive state are never modified.</p></div>
                 proposal, diagnostics,
             )
         repair_context = {**context, &#34;reported_defects&#34;: report}
-        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result))
+        repaired = _send(&#34;turn_repair.mustache&#34;, repair_context, repair_model(proposal, result), component)
         revised = apply_replacements(
             repaired, proposal, result, actor_model,
         )

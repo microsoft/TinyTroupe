@@ -11,7 +11,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError, ground_turn
 from tinytroupe.clients import client
 
 
-pytestmark = pytest.mark.core
+pytestmark = [pytest.mark.core, pytest.mark.real_llm]
 
 
 @pytest.mark.parametrize("multi", [False, True])
@@ -370,7 +370,7 @@ def test_false_waiting_diagnosis_preserves_distribution_live(case):
         "distribution_repair.mustache",
         {"actual_actor_messages": messages, "proposed_distribution": proposed.model_dump(),
          "reported_defects": diagnosis},
-        ActionDistribution, proposed, [diagnosis],
+        ActionDistribution, proposed, [diagnosis], component="ActionGenerator",
     )
     assert ActionDistribution.model_validate_json(response) == proposed
 
