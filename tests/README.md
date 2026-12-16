@@ -44,6 +44,9 @@ are not replayed on a retry. This is separate from transport or model-output ret
 inside one operation. An unmarked test does not gain retries by calling a
 provider method. `-m "not real_llm"` alone is **not an offline guarantee**.
 For the offline core run, use `./dev.sh test tests --offline -m "core and not slow"`.
+The DOCX export tests require [Pandoc](https://pandoc.org/installing.html) on
+`PATH` in addition to the Python wrapper `pypandoc`. The CI image installs it
+before the offline run.
 `--offline` excludes declared real-model tests and rejects non-loopback Python
 socket connections and lookups. It does not isolate native tools or subprocesses;
 [release CI](../.github/workflows/release-checks.yml) additionally disables
