@@ -762,9 +762,9 @@ class SimulationExperimentEmpiricalValidator:
     simulation experiment results against known empirical benchmarks, distinct from LLM-based evaluations.
     &#34;&#34;&#34;
 
-    def __init__(self):
-        &#34;&#34;&#34;Initialize the simulation experiment empirical validator.&#34;&#34;&#34;
-        pass
+    def __init__(self, *, model_profiles: dict[str, str] | None = None):
+        &#34;&#34;&#34;Optionally select profiles for semantic (not statistical) validation.&#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
 
     def validate(self,
                  control: SimulationExperimentDataset,
@@ -902,7 +902,8 @@ class SimulationExperimentEmpiricalValidator:
                         proximity_score = compute_semantic_proximity(
                             control_text,
                             treatment_text,
-                            context=&#34;Comparing agent justifications from simulation experiments&#34;
+                            context=&#34;Comparing agent justifications from simulation experiments&#34;,
+                            model_component=self,
                         )
 
                         # Handle case where LLM call fails or returns invalid data
@@ -931,7 +932,8 @@ class SimulationExperimentEmpiricalValidator:
             summary_proximity_score = compute_semantic_proximity(
                 control.justification_summary,
                 treatment.justification_summary,
-                context=&#34;Comparing summary justifications from simulation experiments&#34;
+                context=&#34;Comparing summary justifications from simulation experiments&#34;,
+                model_component=self,
             )
 
             # Handle case where LLM call fails or returns invalid data
@@ -3450,13 +3452,14 @@ validated to form a valid model.</p>
 </dd>
 <dt id="tinytroupe.validation.simulation_validator.SimulationExperimentEmpiricalValidator"><code class="flex name class">
 <span>class <span class="ident">SimulationExperimentEmpiricalValidator</span></span>
+<span>(</span><span>*, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A validator for comparing simulation experiment data against empirical control data.</p>
 <p>This validator performs data-driven validation using statistical hypothesis testing
 and semantic proximity analysis of agent justifications. It is designed to validate
 simulation experiment results against known empirical benchmarks, distinct from LLM-based evaluations.</p>
-<p>Initialize the simulation experiment empirical validator.</p></div>
+<p>Optionally select profiles for semantic (not statistical) validation.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -3470,9 +3473,9 @@ simulation experiment results against known empirical benchmarks, distinct from 
     simulation experiment results against known empirical benchmarks, distinct from LLM-based evaluations.
     &#34;&#34;&#34;
 
-    def __init__(self):
-        &#34;&#34;&#34;Initialize the simulation experiment empirical validator.&#34;&#34;&#34;
-        pass
+    def __init__(self, *, model_profiles: dict[str, str] | None = None):
+        &#34;&#34;&#34;Optionally select profiles for semantic (not statistical) validation.&#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
 
     def validate(self,
                  control: SimulationExperimentDataset,
@@ -3610,7 +3613,8 @@ simulation experiment results against known empirical benchmarks, distinct from 
                         proximity_score = compute_semantic_proximity(
                             control_text,
                             treatment_text,
-                            context=&#34;Comparing agent justifications from simulation experiments&#34;
+                            context=&#34;Comparing agent justifications from simulation experiments&#34;,
+                            model_component=self,
                         )
 
                         # Handle case where LLM call fails or returns invalid data
@@ -3639,7 +3643,8 @@ simulation experiment results against known empirical benchmarks, distinct from 
             summary_proximity_score = compute_semantic_proximity(
                 control.justification_summary,
                 treatment.justification_summary,
-                context=&#34;Comparing summary justifications from simulation experiments&#34;
+                context=&#34;Comparing summary justifications from simulation experiments&#34;,
+                model_component=self,
             )
 
             # Handle case where LLM call fails or returns invalid data

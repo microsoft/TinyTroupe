@@ -66,6 +66,7 @@ def test_grounding_connector_abstract():
         ("Summarize the delivery reference.", "report.txt", False),
     ],
 )
+@pytest.mark.real_llm
 def test_document_consultation_reports_actual_retrieval(setup, tmp_path, caplog, content, target, found):
     """Empty retrievals must not be reported to the agent as successfully read documents."""
     (tmp_path / "report.txt").write_text(
@@ -122,6 +123,7 @@ def test_agent_consults_named_document_with_real_model(setup, tmp_path):
 
 @pytest.mark.core
 @pytest.mark.parametrize("parent_name", ["visible-parent", ".hidden-parent"])
+@pytest.mark.real_llm
 def test_local_files_grounding_under_explicit_folder(tmp_path, parent_name):
     """A hidden ancestor must not hide visible documents, or expose hidden children."""
     folder = tmp_path / parent_name / "reports"
@@ -139,6 +141,7 @@ def test_local_files_grounding_under_explicit_folder(tmp_path, parent_name):
     assert "revenue of 42 units" in "\n".join(connector.retrieve_by_name("report.txt"))
 
 
+@pytest.mark.real_llm
 def test_local_files_grounding_connector(temp_folder):
     """Test LocalFilesGroundingConnector functionality."""
     
@@ -222,6 +225,48 @@ def test_semantic_grounding_preserves_loaded_index(monkeypatch):
 
 
 @pytest.mark.core
+def test_component_index_uses_its_embedding_profile_and_checks_saved_identity(monkeypatch):
+    from pathlib import Path
+    from unittest.mock import Mock
+    from llama_index.core import Document
+    from tinytroupe import ConfigManager
+    from tinytroupe import config_manager
+    import configparser
+
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string("""
+[Model:index]
+API_TYPE = openrouter
+MODEL = vendor/vectors
+[BaseSemanticGroundingConnector.Models]
+EMBEDDING = index
+""")
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    monkeypatch.setattr(config_manager, "profiles", ConfigManager().profiles)
+    calls = []
+    def make_client(*, component, operation, overrides):
+        profile = config_manager.resolve_model(operation, component, overrides)
+        calls.append((profile.api_type, profile.model))
+        return Mock(get_embedding=lambda _: [0.5, 0.5])
+    monkeypatch.setattr("tinytroupe.clients.client", make_client)
+    connector = BaseSemanticGroundingConnector()
+    connector.add_documents([Document(text="An apartment with an office.", id_="listing")])
+    saved = connector.to_json()
+    restored = BaseSemanticGroundingConnector.from_json(saved)
+    assert "office" in restored.retrieve_relevant("desk")[0]
+    assert calls == [("openrouter", "vendor/vectors")] * 2
+    # A change in where the same profile points must not mix incompatible vectors.
+    cfg.set("Model:index", "MODEL", "vendor/other-vectors")
+    monkeypatch.setattr(config_manager, "profiles", ConfigManager().profiles)
+    with pytest.raises(ValueError, match="Rebuild"):
+        BaseSemanticGroundingConnector.from_json(saved)
+    with pytest.raises(ValueError, match="Rebuild"):
+        restored.retrieve_relevant("desk")
+    assert len(calls) == 2
+
+
+@pytest.mark.core
 @pytest.mark.parametrize("missing_attribute", [False, True])
 def test_semantic_grounding_rebuilds_missing_index(monkeypatch, missing_attribute):
     """Absent indexes still rebuild from the retained documents."""
@@ -245,6 +290,7 @@ def test_semantic_grounding_rebuilds_missing_index(monkeypatch, missing_attribut
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_semantic_grounding_roundtrip_preserves_native_index(setup, monkeypatch):
     """A real embedded index reloads exactly without another HTTP request."""
     import httpx
@@ -271,6 +317,7 @@ def test_semantic_grounding_roundtrip_preserves_native_index(setup, monkeypatch)
     )
 
 
+@pytest.mark.real_llm
 def test_grounding_connector_serialization(temp_folder):
     """Test grounding connector serialization/deserialization."""
     
@@ -289,6 +336,7 @@ def test_grounding_connector_serialization(temp_folder):
     assert new_connector.name == connector.name
     assert new_connector.folders_paths == connector.folders_paths
 
+@pytest.mark.real_llm
 def test_grounding_connector_integration_with_agent(temp_folder, setup):
     """Test grounding connector integration with TinyPerson agents."""
     
@@ -326,6 +374,7 @@ def test_grounding_connector_error_handling():
         # If it raises an exception, that's also acceptable behavior
         logger.info(f"Connector handled non-existent path by raising: {e}")
 
+@pytest.mark.real_llm
 def test_grounding_connector_search_edge_cases(temp_folder):
     """Test grounding connector search with edge cases."""
     
@@ -354,6 +403,7 @@ def test_grounding_connector_search_edge_cases(temp_folder):
     assert len(results) <= len(connector.documents), "Should not return more than available documents"
 
 
+@pytest.mark.real_llm
 def test_add_documents_with_text_needing_sanitization():
     """
     Test that add_documents handles text sanitization without raising a Pydantic

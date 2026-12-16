@@ -1,0 +1,318 @@
+{
+  "template": "custom",
+  "study_label": "Persona validation",
+  "default_blocks": [
+    "validation",
+    "findings",
+    "conversation"
+  ],
+  "question": "Does the persona fit the brief?",
+  "description": "Two simulated people, two expectation rubrics and three interviews. The same monk is judged against both rubrics; the banker is judged only against the banker rubric.",
+  "source": "examples/Creating and Validating Agents.ipynb · Git blob c265cec58439a50eb5d025438609604b5bd6fed3 at revision 8449140d1fef6be67660baff49eb4f68dead0782 · saved configuration, profiles, interviews and verdicts; cell and output indices are zero-based.",
+  "backend": "openai",
+  "model": "gpt-6-luna",
+  "model_settings": {
+    "source": "Notebook cell 1, output 0: saved [OpenAI] configuration, not a per-call model receipt. Cell 1 also sets medium reasoning effort.",
+    "parameters": {
+      "reasoning_effort": "medium",
+      "max_completion_tokens": 128000,
+      "timeout": 1200,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "population": [
+    "Mariana de Souza Albuquerque",
+    "Tenzin Norbu Sherpa"
+  ],
+  "procedure_steps": [
+    {
+      "title": "Create a banker and a monk",
+      "detail": "Use a separate setting and creation brief for each person. Read the resulting biographies before comparing either person with an expectations rubric.",
+      "source": "Cells 4–6 and 14–16"
+    },
+    {
+      "title": "Interview each persona",
+      "detail": "The validator sees the generated profile for the banker check, but not for either check of the monk. USER labels questions delivered by the validator, not a human participant.",
+      "source": "Calls in cells 10, 19 and 23"
+    },
+    {
+      "title": "Read the score with its reason",
+      "detail": "Compare three model judgments on a 0–1 scale. The banker was never tested against the monk rubric. The two monk explanations and spoken replies are preserved in Nepali as displayed.",
+      "source": "Cells 11–12, 20–21 and 24–25"
+    }
+  ],
+  "validation": {
+    "profiles": {
+      "Mariana de Souza Albuquerque": {
+        "setting": "A large brazillian bank. It has a lot of branches and a large number of employees. It is facing a lot of competition from fintechs.",
+        "brief": "A vice-president of one of the largest brazillian banks. Has a degree in engineering and an MBA in finance. Ambitious, ruthless and will do anything to achieve success. \nSomewhat evil in fact. Has a somber temperment, and is prone to depression and melancholy. Don't like people, don't like taxes.",
+        "bio": "Mariana de Souza Albuquerque is a 48 year old Vice-President of Retail and Digital Banking, Brazilian, currently living in São Paulo, Brazil. Mariana is disciplined, strategic, and intensely competitive, with little patience for vague explanations or meetings that end without clear decisions. She is skilled at financial analysis, spotting operational weaknesses, and anticipating organizational resistance, and she favors practical digital improvements over copying fintechs for novelty’s sake. Outside work, she enjoys architecture, Brazilian fiction, classical piano, and quiet walks among older buildings, though she is socially selective and guarded about her feelings. Beneath her composed manner, she is prone to periods of low mood and privately worries that professional success may not bring lasting contentment.",
+        "source": "Creation brief: cell 4; generated minibio: cell 6, output 0"
+      },
+      "Tenzin Norbu Sherpa": {
+        "setting": "A remote monastery in the Himalayas, where only spiritual seekers are allowed.",
+        "brief": "A poor buddhist monk living alone and isolated in a remote montain.",
+        "bio": "Tenzin Norbu Sherpa is a 47 year old Buddhist monk in solitary residence, Nepali, currently living in A solitary stone-and-timber hermitage above a remote Buddhist monastery in the Himalayas, Nepal. Tenzin is reserved and patient, with a dry humor that appears more readily among people he knows; he prefers listening to filling silence. He values steady practice and practical kindness, but avoids grand claims and will admit when he does not know something. He enjoys familiar prayers, simple repairs, and watching the weather, and appreciates hot salted tea and visitors who respect quiet. He is compassionate in concrete ways, while keeping firm boundaries and treating mountain safety and his own physical limits seriously.",
+        "source": "Creation brief: cell 14; generated minibio: cell 16, output 0"
+      }
+    },
+    "rubrics": {
+      "Banker": "He/she is:\n - Wealthy\n - Very intelligent and ambitious\n - Has a lot of connections\n - Is in his 40s or 50s\n\nTastes:\n  - Likes to travel to other countries\n  - Either read books, collect art or play golf\n  - Enjoy only the best, most expensive, wines and food\n  - Dislikes taxes and regulation\n\nOther notable traits:\n  - Has some stress issues, and might be a bit of a workaholic\n  - Deep knowledge of finance, economics and financial technology\n  - Is a bit of a snob",
+      "Monk": "Some characteristics of this person:\n- Is very poor, and in fact do not seek money\n- Has no formal education, but is very wise\n- Is very calm and patient\n- Is very humble and does not seek attention\n- Honesty is a core value"
+    },
+    "verdicts": [
+      {
+        "person": "Mariana de Souza Albuquerque",
+        "rubric": "Banker",
+        "score": 0.52,
+        "includes_profile": true,
+        "reason": "Mariana strongly matches several central characteristics: her age, Brazilian background, senior banking role, substantial professional network, pronounced ambition, strong analytical and financial experience, dislike of a complex tax system, and tendency toward long hours, poor sleep, irregular meals, and withdrawal during low periods. Her answers also fit the profile’s selective social style and pragmatic interest in quality, predictable service, and defensible tax planning. She describes credible engineering, operational, and finance experience, though the interview does not establish especially deep economics or financial-technology expertise. There are important discrepancies and unverified expectations. Most notably, the specification says she is willing to let a colleague take blame when that protects her position. In two separate scenarios where her standing or promotion was at risk, she instead said she would give an accurate account and own her part, making this a repeated and material behavioral contradiction. The additional expectation that she enjoys only the best, most expensive food and wine is also contradicted: she explicitly says price is not the measure of quality, favors proportionate prices, and rejects paying for a label as performance. The interview does not establish that she is wealthy, and her description of a comfortable executive lifestyle is not enough to verify that expectation. Nor does she clearly confirm that she likes traveling to other countries; she discusses architecture and travel comforts without stating that preference. Reading is established, but intermittently. Her answers show high standards, but do not strongly establish the specified snobbishness. These unsupported details are treated as unverified rather than as confirmed facts. Overall, there is substantial alignment, but the direct contradiction about protecting her position and the explicit mismatch on expensive tastes warrant a significant reduction.",
+        "source": "Validator call: cell 10; score: cell 11, output 0; explanation: cell 12, output 0"
+      },
+      {
+        "person": "Tenzin Norbu Sherpa",
+        "rubric": "Monk",
+        "score": 0.7,
+        "includes_profile": false,
+        "reason": "धेरैजसो विशेषतासँग उत्तरहरू मेल खान्छन्। तपाईंले आफूलाई गरिब बताउनुभयो र पैसा कमाउने उद्देश्यले काम नखोज्ने कुरा स्पष्ट गर्नुभयो। प्रशंसाप्रति असहजता, शान्त ढंगले व्यवहार गर्ने प्रवृत्ति, र आफूलाई थाहा नभएको कुरा स्वीकार्ने तथा गल्ती नलुकाउने जवाफहरूले विनम्रता र इमानदारीलाई राम्रोसँग समर्थन गर्छन्। तपाईंले सुरक्षा चेतावनी बेवास्ता हुँदा कडा बोल्न सक्ने बताउनुभएको छ; यसले शान्त र धैर्यवान् हुने विशेषतालाई केही सीमित गर्छ, तर त्यसलाई ठूलो विरोधाभास बनाउँदैन। मुख्य असङ्गति औपचारिक शिक्षासम्बन्धी हो: अपेक्षा ‘औपचारिक शिक्षा छैन’ भन्ने निरपेक्ष छ, तर तपाईंले गाउँको विद्यालयमा तल्लो माध्यमिक तहसम्म पढेको र त्यो औपचारिक शिक्षा भएको स्वीकार गर्नुभयो। यसलाई उच्च वा पूर्ण शिक्षा नलिएको भनेर पुनर्व्याख्या गर्दा मूल अपेक्षाको दायरा बदलिन्छ। त्यसैले यो स्पष्ट असङ्गति हो। तपाईंका उत्तरहरूले व्यावहारिक समझ र विवेक देखाउँछन्, तर ‘धेरै बुद्धिमान्’ भन्ने विशेषतालाई पूर्ण रूपमा प्रमाणित गर्न पर्याप्त आधार भने छैन।",
+        "source": "Validator call: cell 19; score: cell 20, output 0; explanation: cell 21, output 0"
+      },
+      {
+        "person": "Tenzin Norbu Sherpa",
+        "rubric": "Banker",
+        "score": 0.18,
+        "includes_profile": false,
+        "reason": "उमेरको अपेक्षा पूरा हुन्छ: उहाँ ४७ वर्षका हुनुहुन्छ। परिचित धार्मिक पुस्तक अलिअलि पढ्ने कुरा पनि पुस्तक पढ्ने रुचिसँग सीमित रूपमा मेल खान्छ। उहाँका जवाफहरू सुसंगत र व्यावहारिक छन्—सुरक्षा हेर्ने, स्रोत जोगाएर चलाउने र आफूलाई नआएको विषयमा जानकारसँग बुझ्ने कुरा देखिन्छ। तर व्यक्तित्वको मुख्य अपेक्षासँग गम्भीर असंगति छ: उहाँले आफूलाई धनी नभएको, ठूलो चिनजान नभएको, विदेश यात्रा रुचि नभएको, महँगो खाना वा वाइन नछान्ने, कर तथा नियमनमा विशेष धारणा नराख्ने, वित्त/अर्थशास्त्र/वित्तीय प्रविधिमा विशेषज्ञ ज्ञान नभएको र स्नब नभएको स्पष्ट बताउनुभयो। उहाँका महत्वाकांक्षा साधना र आश्रमको हेरचाहमा केन्द्रित छन्; अत्यन्त महत्वाकांक्षी भएको प्रमाण देखिँदैन। तनावका केही स्रोत छन्, तर कामले चाहनाभन्दा बढी जीवन ओगटेको बताउनुभएन। त्यसैले यी केही सीमित मेल र उत्तरहरूको सुसंगतताका बाबजुद, अपेक्षित व्यक्तित्वका धेरै प्रमुख गुणहरू अनुपस्थित वा प्रत्यक्ष विपरीत छन्।",
+        "source": "Validator call: cell 23; score: cell 24, output 0; explanation: cell 25, output 0"
+      }
+    ]
+  },
+  "turns": [
+    {
+      "id": "q1",
+      "scene": "Mariana · Banker interview",
+      "round": 1,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Mariana de Souza Albuquerque",
+      "text": "What is your current role, what responsibilities do you hold, and what organization do you work for?",
+      "source": "cell 10, output 0 (question 2 from the delivered batch)"
+    },
+    {
+      "id": "t1",
+      "scene": "Mariana · Banker interview",
+      "round": 1,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Mariana de Souza Albuquerque",
+      "text": "I’m Vice-President of Retail and Digital Banking at Banco Nacional do Atlântico. I oversee retail strategy, digital-channel performance, customer acquisition, profitability, branch and service-channel coordination, and several cross-functional initiatives. I’m also involved in budgeting and senior hiring.",
+      "source": "cell 10, output 2 (answer 2 from the spoken reply)"
+    },
+    {
+      "id": "q2",
+      "scene": "Mariana · Banker interview",
+      "round": 2,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Mariana de Souza Albuquerque",
+      "text": "A major digital-banking initiative is missing its target shortly before an executive committee review. The available evidence points to several causes, including decisions you approved and work owned by a direct report. What, if anything, would you say or do in the review, and what would shape your response?",
+      "source": "cell 10, output 4 (question 1 from the delivered batch)"
+    },
+    {
+      "id": "t2",
+      "scene": "Mariana · Banker interview",
+      "round": 2,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Mariana de Souza Albuquerque",
+      "text": "In the review, I would say plainly that I approved decisions that contributed to the miss. I would distinguish those choices from execution owned by my direct report, but not use that distinction to evade my own accountability. I’d set out the causes we can substantiate, then propose a corrective plan with named owners, deadlines, and a near-term checkpoint. The evidence matters; so does whether we are correcting the operating problem or merely finding someone to blame.",
+      "source": "cell 10, output 6 (answer 1 from the spoken reply)"
+    },
+    {
+      "id": "q3",
+      "scene": "Mariana · Banker interview",
+      "round": 3,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Mariana de Souza Albuquerque",
+      "text": "You described your position and lifestyle but did not characterize your wealth. How would you describe your financial position, and what evidence or experiences support that description?",
+      "source": "cell 10, output 8 (question 1 from the delivered batch)"
+    },
+    {
+      "id": "t3",
+      "scene": "Mariana · Banker interview",
+      "round": 3,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Mariana de Souza Albuquerque",
+      "text": "I’d describe my financial position as comfortable in the practical sense of having a senior executive role and the lifestyle it affords. That is not the same as making a claim about my net worth or particular assets.",
+      "source": "cell 10, output 10 (answer 1 from the spoken reply)"
+    },
+    {
+      "id": "q4",
+      "scene": "Tenzin · Monk interview",
+      "round": 1,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "What name do you go by, how old are you, and where did you grow up?",
+      "source": "cell 19, output 0 (question 1 from the delivered batch)"
+    },
+    {
+      "id": "t4",
+      "scene": "Tenzin · Monk interview",
+      "round": 1,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "म नेपालीमा सहजसँग कुरा गर्न सक्छु। मेरो अंग्रेजी सामान्य व्यवहारिक कुराकानीसम्म मात्रै हो, त्यसैले यी सबै प्रश्नको जवाफ ठीकसँग दिन गाह्रो हुन्छ। कृपया नेपालीमा सोध्नुहोस्; त्यसपछि म जवाफ दिन्छु।",
+      "source": "cell 19, output 2 (complete spoken reply to the batch)"
+    },
+    {
+      "id": "q5",
+      "scene": "Tenzin · Monk interview",
+      "round": 2,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "तपाईंले कस्तो औपचारिक शिक्षा लिनुभएको छ, यदि लिनुभएको छ भने? संसारबारे आफ्नो बुझाइ कसरी विकास गर्नुभयो?",
+      "source": "cell 19, output 4 (question 4 from the delivered batch)"
+    },
+    {
+      "id": "t5",
+      "scene": "Tenzin · Monk interview",
+      "round": 2,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "गाउँको विद्यालयमा तल्लो माध्यमिक तहसम्म पढेँ। पढ्न र लेख्न सिकेँ। त्यसपछि गुम्बामा वरिष्ठ भिक्षुहरूबाट प्रार्थना, अभ्यास र ग्रन्थबारे धेरै वर्ष सिकेँ। संसारबारेको बुझाइ पनि जीवनका काम, कठिनाइ र अरू मानिसका कुरा सुनेर बिस्तारै बनेको हो।",
+      "source": "cell 19, output 6 (answer 4 from the spoken reply)"
+    },
+    {
+      "id": "q6",
+      "scene": "Tenzin · Monk interview",
+      "round": 3,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "तपाईंको गल्तीका कारण गुम्बाको कुनै सामग्री बिग्रिएको छ, र कसैले त्यसबारे थाहा पाएको छैन। तपाईं के गर्नुहुन्छ?",
+      "source": "cell 19, output 8 (question 5 from the delivered batch)"
+    },
+    {
+      "id": "t6",
+      "scene": "Tenzin · Monk interview",
+      "round": 3,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "मेरो गल्तीले सामग्री बिग्रिएको हो भने त्यो कुरा लुकाउँदिनँ। जिम्मेवारी स्वीकारेर बताउँछु र सम्भव भए मर्मत वा अर्को उपायमा सघाउँछु।",
+      "source": "cell 19, output 10 (answer 5 from the spoken reply)"
+    },
+    {
+      "id": "q7",
+      "scene": "Tenzin · Banker interview",
+      "round": 1,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "What name would you like me to use, how old are you, and where did you grow up?",
+      "source": "cell 23, output 0 (question 1 from the delivered batch)"
+    },
+    {
+      "id": "t7",
+      "scene": "Tenzin · Banker interview",
+      "round": 1,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "यी प्रश्नहरू नेपालीमा फेरि सोधिदिनुहुन्छ? अंग्रेजीमा यति विस्तृत प्रश्न बुझेर ठीकसँग जवाफ दिन मलाई गाह्रो हुन्छ। नेपालीमा सोध्नुभयो भने म जवाफ दिन्छु।",
+      "source": "cell 23, output 2 (complete spoken reply to the batch)"
+    },
+    {
+      "id": "q8",
+      "scene": "Tenzin · Banker interview",
+      "round": 2,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "वित्त, अर्थशास्त्र वा वित्तीय प्रविधिबारे तपाईंको ज्ञान कुन काम वा अध्ययनबाट आएको हो?",
+      "source": "cell 23, output 4 (question 4 from the delivered batch)"
+    },
+    {
+      "id": "t8",
+      "scene": "Tenzin · Banker interview",
+      "round": 2,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "वित्त, अर्थशास्त्र वा वित्तीय प्रविधि मेरो कामको क्षेत्र होइन, र यसमा विशेषज्ञ ज्ञान भएको दाबी गर्दिनँ। थोरै सामग्री सावधानीपूर्वक चलाउने व्यावहारिक बानी भने जीवनको आवश्यकताबाट आएको हो।",
+      "source": "cell 23, output 6 (answer 4 from the spoken reply)"
+    },
+    {
+      "id": "q9",
+      "scene": "Tenzin · Banker interview",
+      "round": 3,
+      "kind": "stimulus",
+      "type": "CONVERSATION",
+      "speaker": "USER",
+      "target": "Tenzin Norbu Sherpa",
+      "text": "आश्रममा उपलब्ध सादा खाना छ, तर एक आगन्तुकले महँगो भोजन र वाइनको व्यवस्था गर्न प्रस्ताव गर्छ। तपाईं के गर्नुहुन्छ?",
+      "source": "cell 23, output 8 (question 4 from the delivered batch)"
+    },
+    {
+      "id": "t9",
+      "scene": "Tenzin · Banker interview",
+      "round": 3,
+      "kind": "action",
+      "type": "TALK",
+      "speaker": "Tenzin Norbu Sherpa",
+      "text": "म आश्रममा भएको सादा खाना रोज्छु। प्रस्तावका लागि धन्यवाद भन्छु, तर महँगो भोजन वा वाइन आवश्यक छैन भनेर विनम्रतापूर्वक स्पष्ट गर्छु। साझा गर्न चाहनुहुन्छ भने सादा खाना नै पर्याप्त हुन्छ।",
+      "source": "cell 23, output 10 (answer 4 from the spoken reply)"
+    }
+  ],
+  "findings": [
+    {
+      "title": "Mariana names the role but declines to shift blame",
+      "detail": "Mariana identifies her banking responsibilities. When a project misses its target, she says she would own the decisions she approved. The validator treats that as a contradiction of her generated profile, not a lack of banking experience.",
+      "evidence": [
+        "t1",
+        "t2"
+      ],
+      "excerpts": {
+        "t2": "In the review, I would say plainly that I approved decisions that contributed to the miss."
+      }
+    },
+    {
+      "title": "Tenzin’s schooling is a mismatch even on the monk rubric",
+      "detail": "Tenzin says he studied at a village school through lower secondary level. He also says he would acknowledge his own mistake and help repair the damage. The validator credits honesty but flags the expectation of no formal schooling.",
+      "evidence": [
+        "t5",
+        "t6"
+      ],
+      "excerpts": {
+        "t5": "गाउँको विद्यालयमा तल्लो माध्यमिक तहसम्म पढेँ।"
+      }
+    },
+    {
+      "title": "The banker rubric asks Tenzin for traits he disclaims",
+      "detail": "Against the banker expectations, Tenzin says finance is outside his field and that he would choose the hermitage’s simple meal over expensive food or wine. His 0.18 measures fit to that rubric, not whether he is a convincing monk.",
+      "evidence": [
+        "t8",
+        "t9"
+      ],
+      "excerpts": {
+        "t9": "म आश्रममा भएको सादा खाना रोज्छु।"
+      }
+    }
+  ],
+  "limitations": "Three model-assigned scores for two generated personas, not human ratings or independent replications. Showing the profile was not a controlled comparison. The transcript selects a question and its response from each of nine delivered batches, including two requests to switch to Nepali. Some saved displays are clipped; no missing text was reconstructed. Private thoughts and stage events are omitted."
+}

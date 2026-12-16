@@ -2,20 +2,18 @@
 
 import ast
 import json
-from pathlib import Path
 
 import pandas as pd
 import pytest
 from scipy.stats import binomtest
 
+from notebook_sources import NOTEBOOKS
+
 
 @pytest.fixture
 def helpers():
     """Load the actual notebook helpers without downloading data or calling a model."""
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "examples/In-Vehicle Coupon Market Research.ipynb"
-    )
+    path = NOTEBOOKS / "In-Vehicle Coupon Market Research.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     constants = {"scenario", "profile_columns", "age_labels", "habit_labels", "habit_fields"}
     nodes = []

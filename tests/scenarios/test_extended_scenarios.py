@@ -28,6 +28,7 @@ from testing_utils import *
 class TestExtendedScenarios:
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_story_telling_scenario(self, setup):
         """
         Test that agents can collaborate to create and sustain a narrative story.
@@ -87,6 +88,7 @@ class TestExtendedScenarios:
         ), "Should show collaborative storytelling"
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_synthetic_conversation_generation(self, setup):
         """
         Test generation of synthetic conversation data between agents.
@@ -144,6 +146,7 @@ class TestExtendedScenarios:
         assert len(conversation_text) > 50, "Should have generated substantial conversation text"
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_product_market_research_scenario(self, setup):
         """
         Test market research for a new product using diverse consumer personas.
@@ -193,6 +196,7 @@ class TestExtendedScenarios:
             )
             assert len(response["reasoning"]) > 10, "Should provide reasoning for decision"
 
+    @pytest.mark.real_llm
     def test_political_opinion_polling_scenario(self, setup):
         """
         Test agents expressing political opinions on policy issues.
@@ -247,6 +251,7 @@ class TestExtendedScenarios:
         ), "Should show political diversity in reasoning and priorities"
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_multi_agent_problem_solving_scenario(self, setup):
         """
         Test multiple agents collaborating to solve a complex problem.

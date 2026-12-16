@@ -23,7 +23,7 @@ def forbid_unexpected_inference(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Unexpected inference in a deterministic boundary test.")
 
-    monkeypatch.setattr(client(), "send_message", forbidden)
+    monkeypatch.setattr(client().transport, "send_message", forbidden)
     # These tests isolate grounding; sampling has separate default-on coverage.
     monkeypatch.setitem(config_manager._config, "action_generator_enable_action_sampling", False)
 
@@ -68,7 +68,7 @@ def test_pending_goal_feedback_is_repair_only(monkeypatch):
         decision(proposed),
     ])
 
-    def send(prompt, context, schema):
+    def send(prompt, context, schema, component):
         observed.append(copy.deepcopy(context))
         return {"content": next(replies)}
 
@@ -109,7 +109,7 @@ def test_source_alignment_is_for_factual_checks_and_diagnosed_audit_repairs(
     original = copy.deepcopy(context)
     observed = []
 
-    def send(prompt, supplied_context, schema):
+    def send(prompt, supplied_context, schema, component):
         observed.append((prompt, supplied_context))
         return {"content": "{}"}
 
@@ -196,7 +196,7 @@ def test_all_response_shapes_respect_verification_gate(monkeypatch, reasoning, m
     ))
     monkeypatch.setattr(generator, "_check_action_quality", lambda *a, **k: (True, 9, ""))
 
-    def check(prompt, context, schema):
+    def check(prompt, context, schema, component):
         seen.append(copy.deepcopy(context))
         return decision(context["complete_proposed_turn"])
 
@@ -226,7 +226,7 @@ def test_bounded_repairs_preserve_context_and_unflagged_fields(monkeypatch, repa
     state = {"goals": "Pending source goal.", "context": []}
     calls = []
 
-    def send(prompt, context, schema):
+    def send(prompt, context, schema, component):
         calls.append((prompt, copy.deepcopy(context)))
         if prompt == "turn_repair.mustache":
             return json.dumps({"/cognitive_state/goals": f"Correction {len(calls) // 2}"})
@@ -274,7 +274,7 @@ def test_rejection_does_not_commit_or_trigger_outer_retry(
             actor_calls.append(True)
             return turn["actions"], "assistant", copy.deepcopy(turn)
 
-        def send(prompt, context, schema):
+        def send(prompt, context, schema, component):
             check_calls.append(prompt)
             if prompt == "turn_repair.mustache":
                 return json.dumps({"/cognitive_state/goals": turn["cognitive_state"]["goals"]})
@@ -309,7 +309,7 @@ def test_changed_but_rejected_repairs_exhaust_the_declared_bound(monkeypatch, ma
     original = copy.deepcopy(turn)
     calls = []
 
-    def send(prompt, context, schema):
+    def send(prompt, context, schema, component):
         calls.append(prompt)
         if prompt == "turn_repair.mustache":
             return json.dumps({"/cognitive_state/goals": f"Correction {len(calls) // 2}"})
@@ -361,7 +361,7 @@ def test_grounded_turn_is_not_truncated_before_commit(monkeypatch):
             turn["actions"], "assistant", turn,
         ))
         monkeypatch.setattr(
-            grounding, "_send", lambda prompt, context, schema: decision(context["complete_proposed_turn"]),
+            grounding, "_send", lambda prompt, context, schema, component: decision(context["complete_proposed_turn"]),
         )
         person.listen("A current task.")
         initial = copy.deepcopy(person._mental_state)
@@ -402,7 +402,7 @@ def test_failed_soft_quality_fallback_still_requires_grounding(monkeypatch):
         turn["actions"], "assistant", turn,
     ))
     monkeypatch.setattr(generator, "_check_action_quality", lambda *a, **k: (False, 1, "Low soft score."))
-    monkeypatch.setattr(grounding, "_send", lambda prompt, context, schema: decision(
+    monkeypatch.setattr(grounding, "_send", lambda prompt, context, schema, component: decision(
         context["complete_proposed_turn"], "/cognitive_state/goals",
     ))
     with pytest.raises(grounding.TurnGroundingError):
@@ -423,7 +423,7 @@ def test_repetition_preflight_does_not_partially_commit(monkeypatch):
         monkeypatch.setattr(generator, "_generate_tentative_action", lambda *a, **k: (
             turn["actions"], "assistant", turn,
         ))
-        monkeypatch.setattr(grounding, "_send", lambda prompt, context, schema: decision(
+        monkeypatch.setattr(grounding, "_send", lambda prompt, context, schema, component: decision(
             context["complete_proposed_turn"],
         ))
         person.listen("A current task.")
@@ -515,13 +515,14 @@ def test_visual_evidence_is_sent_as_an_actual_image(monkeypatch):
     monkeypatch.setitem(config_manager._config, "vision_model", "vision-test-model")
 
     def capture(messages, **kwargs):
+        assert config_manager.get("model") == "vision-test-model"
         captured.append((messages, kwargs))
         return {"content": "captured"}
 
-    monkeypatch.setattr(client(), "send_message", capture)
+    monkeypatch.setattr(client(component="ActionGenerator", operation="vision").transport, "send_message", capture)
     assert grounding._send("turn_grounding.mustache", context, grounding.TurnGroundingResult) == "captured"
     messages, kwargs = captured[0]
-    assert kwargs["model"] == "vision-test-model"
+    assert "model" not in kwargs
     assert kwargs["dedent_messages"] is False
     assert messages[1]["content"][-1] == image
     assert "/actual_actor_messages/0/content/1" in messages[1]["content"][-2]["text"]
@@ -546,7 +547,7 @@ def test_inline_image_bytes_are_not_duplicated_as_text(monkeypatch, prompt_name)
         captured.append(messages)
         return {"content": "captured"}
 
-    monkeypatch.setattr(client(), "send_message", capture)
+    monkeypatch.setattr(client(component="ActionGenerator", operation="vision").transport, "send_message", capture)
     grounding._send(prompt_name, context, grounding.TurnGroundingResult)
     parts = captured[0][1]["content"]
     delivered = json.loads(parts[0]["text"])
@@ -580,7 +581,7 @@ def test_check_prompt_appendices_follow_the_active_scope(
         captured.append(messages)
         return {"content": "captured"}
 
-    monkeypatch.setattr(client(), "send_message", capture)
+    monkeypatch.setattr(client().transport, "send_message", capture)
     grounding._send(prompt_name, context, grounding.TurnGroundingResult)
     expected = (grounding.PROMPTS / prompt_name).read_text(encoding="utf-8")
     if not multi:
@@ -613,7 +614,7 @@ def test_missing_grounding_response_is_not_an_outer_retry_signal(monkeypatch, re
         "actual_actor_messages": [{"role": "system", "content": "Source."}],
         "complete_proposed_turn": turn,
     }
-    monkeypatch.setattr(client(), "send_message", lambda *a, **k: response)
+    monkeypatch.setattr(client().transport, "send_message", lambda *a, **k: response)
     with pytest.raises(grounding.TurnGroundingError, match="no structured response") as error:
         grounding._send("turn_grounding.mustache", context, grounding.response_model(turn))
     assert error.value.proposed_turn == turn
@@ -623,8 +624,8 @@ def test_soft_correction_preserves_multiaction_shape_and_final_done(monkeypatch)
     generator = ActionGenerator()
     turn = proposal(generator)
     original = copy.deepcopy(turn)
-    monkeypatch.setattr("tinytroupe.utils.extract_observed_vs_expected_rules", lambda _: "rule")
-    monkeypatch.setattr("tinytroupe.utils.correct_according_to_rule", lambda value, _: value + " corrected")
+    monkeypatch.setattr("tinytroupe.utils.extract_observed_vs_expected_rules", lambda _, model_component: "rule")
+    monkeypatch.setattr("tinytroupe.utils.correct_according_to_rule", lambda value, _, model_component: value + " corrected")
     actions, _, revised = generator._correct_action(
         turn["actions"][:-1], "feedback", "assistant", turn,
     )

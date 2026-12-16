@@ -34,7 +34,6 @@ import difflib
 import json
 import re
 
-from tinytroupe import config_manager
 from tinytroupe.clients import client
 from tinytroupe.utils.llm import compose_initial_LLM_messages_with_templates
 
@@ -57,7 +56,7 @@ def audit_source_hints(context: dict) -&gt; dict:
     An exact substring does not establish attribution, and a missing substring
     can reflect escaping rather than an unsupported claim. Nearby lines are
     retrieval hints only. Offsets count Unicode characters in the referenced
-    original text; complete source evidence remains available to the repair.
+    original text; complete source evidence remains available to the checker.
     &#34;&#34;&#34;
     sources = []
     for index, message in enumerate(context[&#34;actual_actor_messages&#34;]):
@@ -92,7 +91,7 @@ def audit_source_hints(context: dict) -&gt; dict:
             &#34;comparisons&#34;: comparisons}
 
 
-def send_evidence_request(prompt, context, schema):
+def send_evidence_request(prompt, context, schema, component=&#34;ActionGenerator&#34;):
     &#34;&#34;&#34;Keep actual images available without duplicating inline bytes as text.&#34;&#34;&#34;
     delivery_context = copy.deepcopy(context)
     images = []
@@ -114,9 +113,8 @@ def send_evidence_request(prompt, context, schema):
     kwargs = {&#34;response_format&#34;: schema}
     if images:
         content = [{&#34;type&#34;: &#34;text&#34;, &#34;text&#34;: content}, *images]
-        kwargs[&#34;model&#34;] = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
         kwargs[&#34;dedent_messages&#34;] = False
-    return client().send_message(
+    return client(component=component, operation=&#34;vision&#34; if images else &#34;text&#34;).send_message(
         [{&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: prompt}, {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content}],
         **kwargs,
     )</code></pre>
@@ -137,7 +135,7 @@ def send_evidence_request(prompt, context, schema):
 <p>An exact substring does not establish attribution, and a missing substring
 can reflect escaping rather than an unsupported claim. Nearby lines are
 retrieval hints only. Offsets count Unicode characters in the referenced
-original text; complete source evidence remains available to the repair.</p></div>
+original text; complete source evidence remains available to the checker.</p></div>
 <details class="source">
 <summary>
 <span>Expand source code</span>
@@ -148,7 +146,7 @@ original text; complete source evidence remains available to the repair.</p></di
     An exact substring does not establish attribution, and a missing substring
     can reflect escaping rather than an unsupported claim. Nearby lines are
     retrieval hints only. Offsets count Unicode characters in the referenced
-    original text; complete source evidence remains available to the repair.
+    original text; complete source evidence remains available to the checker.
     &#34;&#34;&#34;
     sources = []
     for index, message in enumerate(context[&#34;actual_actor_messages&#34;]):
@@ -205,7 +203,7 @@ original text; complete source evidence remains available to the repair.</p></di
 </details>
 </dd>
 <dt id="tinytroupe.agent.evidence.send_evidence_request"><code class="name flex">
-<span>def <span class="ident">send_evidence_request</span></span>(<span>prompt, context, schema)</span>
+<span>def <span class="ident">send_evidence_request</span></span>(<span>prompt, context, schema, component='ActionGenerator')</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Keep actual images available without duplicating inline bytes as text.</p></div>
@@ -213,7 +211,7 @@ original text; complete source evidence remains available to the repair.</p></di
 <summary>
 <span>Expand source code</span>
 </summary>
-<pre><code class="python">def send_evidence_request(prompt, context, schema):
+<pre><code class="python">def send_evidence_request(prompt, context, schema, component=&#34;ActionGenerator&#34;):
     &#34;&#34;&#34;Keep actual images available without duplicating inline bytes as text.&#34;&#34;&#34;
     delivery_context = copy.deepcopy(context)
     images = []
@@ -235,9 +233,8 @@ original text; complete source evidence remains available to the repair.</p></di
     kwargs = {&#34;response_format&#34;: schema}
     if images:
         content = [{&#34;type&#34;: &#34;text&#34;, &#34;text&#34;: content}, *images]
-        kwargs[&#34;model&#34;] = config_manager.get_with_fallback(&#34;vision_model&#34;, &#34;model&#34;)
         kwargs[&#34;dedent_messages&#34;] = False
-    return client().send_message(
+    return client(component=component, operation=&#34;vision&#34; if images else &#34;text&#34;).send_message(
         [{&#34;role&#34;: &#34;system&#34;, &#34;content&#34;: prompt}, {&#34;role&#34;: &#34;user&#34;, &#34;content&#34;: content}],
         **kwargs,
     )</code></pre>

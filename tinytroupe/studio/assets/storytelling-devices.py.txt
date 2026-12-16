@@ -1,0 +1,49 @@
+"""Offline reanalysis of archived parent rankings. No models or notebooks are run.
+
+Edit TOP_RANKS to compare first choices (1), top-two placements (2), and so on.
+The source recording is read-only. Borda scoring and the notebook's all-slot
+denominators stay fixed so the new reading can be compared with the original.
+"""
+
+import json
+from pathlib import Path
+
+
+TOP_RANKS = 2
+
+
+def study(run, publish):
+    """Compare how often each device made a parent's shortlist."""
+    run.update(kind="recorded", study_label="Offline reanalysis",
+               model_settings={"model_free": True, "source": "Offline aggregation of archived rank counts"})
+    publish.plan("Read the archived rankings", "Compare shortlist placements")
+    archive = json.loads((Path(__file__).parent / "inputs/recording.json").read_text(encoding="utf-8"))
+    labels = archive["choice_labels"]
+    if type(TOP_RANKS) is not int or not 1 <= TOP_RANKS < len(labels):
+        raise ValueError(f"Set TOP_RANKS between 1 and {len(labels) - 1}.")
+
+    question = ("Which storytelling options placed first?" if TOP_RANKS == 1
+                else f"Which storytelling options placed in the top {TOP_RANKS}?")
+    run.update(source=archive["source"], source_notebook=archive["source_notebook"], question=question,
+               description="A new reading of the same archived ballots. No new interviews or model calls.",
+               default_blocks=["rank-comparison"], choice_labels=labels, denominators=archive["denominators"],
+               limitations=archive["limitations"])
+    publish.next_step()
+
+    data = archive["rank_comparison"]
+    leads = []
+    for group, counts in data["rank_counts"].items():
+        placements = {key: sum(row[:TOP_RANKS]) for key, row in counts.items()}
+        most = max(placements.values())
+        leaders = [labels[key] for key, count in placements.items() if count == most]
+        asked = run["denominators"][group]["asked"]
+        result = (f"{leaders[0]} ({most} of {asked} slots)." if len(leaders) == 1
+                  else f"{', '.join(leaders)} tied at {most} of {asked} slots each.")
+        leads.append(f"{group}: {result}")
+    run["rank_comparison"] = {**data, "top_ranks": TOP_RANKS,
+                              "title": "Most frequent first choices" if TOP_RANKS == 1
+                                       else f"Most frequent top-{TOP_RANKS} placements",
+                              "summary": " ".join(leads),
+                              "source": "Offline calculation from saved rank columns in cells 41 and 45, output 0. "
+                                        "Original Borda comparison: cell 56, output 1."}
+    publish()

@@ -25,6 +25,8 @@ class ResultsExtractor:
         fields: List[str] = None,
         fields_hints: dict = None,
         verbose: bool = False,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         """
         Initializes the ResultsExtractor with default parameters.
@@ -36,7 +38,9 @@ class ResultsExtractor:
             fields (List[str], optional): The default fields to extract. Defaults to None.
             fields_hints (dict, optional): The default hints for the fields to extract. Defaults to None.
             verbose (bool, optional): Whether to print debug messages by default. Defaults to False.
+            model_profiles: Optional operation-to-profile assignments for this extractor.
         """
+        self.model_profiles = dict(model_profiles or {})
         self._extraction_prompt_template_path = extraction_prompt_template_path
 
         # Default parameters
@@ -58,12 +62,14 @@ class ResultsExtractor:
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
+        response_format=None,
     ):
         """
         Extracts results from a list of TinyPerson instances.
 
         Args:
             agents (List[TinyPerson]): The list of TinyPerson instances to extract results from.
+            response_format: Optional structured response schema supported by the active client.
             extraction_objective (str): The extraction objective.
             situation (str): The situation to consider.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
@@ -76,7 +82,8 @@ class ResultsExtractor:
         results = []
         for agent in agents:
             result = self.extract_results_from_agent(
-                agent, extraction_objective, situation, fields, fields_hints, verbose
+                agent, extraction_objective, situation, fields, fields_hints, verbose,
+                response_format=response_format,
             )
             results.append(result)
 
@@ -90,6 +97,7 @@ class ResultsExtractor:
         fields: list = None,
         fields_hints: dict = None,
         verbose: bool = None,
+        response_format=None,
     ):
         """
         Extracts results from a TinyPerson instance.
@@ -98,6 +106,7 @@ class ResultsExtractor:
             tinyperson (TinyPerson): The TinyPerson instance to extract results from.
             extraction_objective (str): The extraction objective. None uses the constructor default.
             situation (str): The situation to consider. None uses the constructor default.
+            response_format: Optional structured response schema supported by the active client.
             fields (list, optional): The fields to extract. If None, the extractor will decide what names to use.
                 Defaults to None.
             fields_hints (dict, optional): Hints for the fields to extract. Maps field names to strings with the hints. Defaults to None.
@@ -156,8 +165,9 @@ performed.
 """
         messages.append({"role": "user", "content": extraction_request_prompt})
 
-        next_message = client().send_message(
-            messages, frequency_penalty=0.0, presence_penalty=0.0
+        next_message = client(component=self).send_message(
+            messages, frequency_penalty=0.0, presence_penalty=0.0,
+            **({"response_format": response_format} if response_format is not None else {}),
         )
 
         debug_msg = f"Extraction raw result message: {next_message}"
@@ -249,7 +259,7 @@ Each interaction history includes stimuli the corresponding agent received as we
 """
         messages.append({"role": "user", "content": extraction_request_prompt})
 
-        next_message = client().send_message(messages, temperature=1.0)
+        next_message = client(component=self).send_message(messages, temperature=1.0)
 
         debug_msg = f"Extraction raw result message: {next_message}"
         logger.debug(debug_msg)

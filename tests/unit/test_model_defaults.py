@@ -12,6 +12,7 @@ from httpx import Request
 from openai import APITimeoutError, AzureOpenAI
 from pydantic import BaseModel
 
+from notebook_sources import NOTEBOOKS
 from tinytroupe import ConfigManager, config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.clients import client
@@ -23,16 +24,16 @@ from tinytroupe.experimentation import Proposition
 @pytest.mark.core
 @pytest.mark.parametrize(
     "relative_path",
-    [Path("tinytroupe") / "config.ini", Path("config.ini"), Path("examples") / "config.ini"],
+    [Path("tinytroupe") / "config.ini", Path("examples/notebooks") / "config.ini"],
 )
 def test_shipped_model_defaults(relative_path):
     """Active configs select Luna with enough time for large reasoning requests."""
     config = configparser.ConfigParser()
     config.read(Path(__file__).resolve().parents[2] / relative_path)
-    assert config["OpenAI"]["MODEL"] == "gpt-6-luna"
-    assert (config["OpenAI"].get("VISION_MODEL") or config["OpenAI"]["MODEL"]) == "gpt-6-luna"
-    assert config["OpenAI"]["REASONING_EFFORT"] == "medium"
-    assert config.getfloat("OpenAI", "TIMEOUT") == 1200.0
+    assert config["Models"]["TEXT"] == "main"
+    assert config["Model:main"]["MODEL"] == "gpt-6-luna"
+    assert config["Model:main"]["REASONING_EFFORT"] == "medium"
+    assert config.getfloat("Models.Requests", "TIMEOUT") == 1200.0
     assert config.getboolean("ActionGenerator", "ENABLE_GROUNDING_CHECKS")
     assert config.getboolean("ActionGenerator", "ENABLE_ACTION_SAMPLING")
     assert config.getboolean("ActionGenerator", "ENABLE_DISTRIBUTION_CHECKS")
@@ -45,8 +46,7 @@ def test_model_config_fallbacks(monkeypatch):
     """Missing model settings use the same defaults as the shipped configs."""
     config = configparser.ConfigParser()
     config.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
-    for option in ("MODEL", "REASONING_EFFORT", "TIMEOUT"):
-        config.remove_option("OpenAI", option)
+    config.remove_option("Models.Requests", "TIMEOUT")
     config.remove_option("ActionGenerator", "ENABLE_GROUNDING_CHECKS")
     config.remove_option("ActionGenerator", "ENABLE_ACTION_SAMPLING")
     config.remove_option("ActionGenerator", "ENABLE_DISTRIBUTION_CHECKS")
@@ -69,15 +69,64 @@ def test_model_config_fallbacks(monkeypatch):
 
 
 @pytest.mark.core
+def test_profiles_select_operation_component_and_instance_without_mutating_defaults(monkeypatch):
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string("""
+[Model:research]
+API_TYPE = openrouter
+MODEL = vendor/participant
+TIMEOUT = 60
+[Models]
+TEXT = research
+[ResultsExtractor.Models]
+TEXT = main
+""")
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    manager = ConfigManager()
+    class ResultsExtractor:
+        pass
+    extractor = ResultsExtractor()
+    assert manager.resolve_model("text").api_type == "openrouter"
+    assert manager.resolve_model("embedding").api_type == "openai"
+    assert manager.resolve_model("vision", extractor).name == "main"
+    extractor.model_profiles = {"text": "research"}
+    profile = manager.resolve_model("vision", extractor)
+    assert profile.name == "research" and profile.settings["timeout"] == 60
+    with manager.use_profile(manager.resolve_model("embedding")):
+        assert manager.get("api_type") == "openai" and manager.get("timeout") == 1200
+    assert manager.get("timeout") == 60
+    with pytest.raises(ValueError, match="No IMAGE_GENERATION"):
+        manager.resolve_model("image_generation", extractor)
+    with pytest.raises(ValueError, match="Unknown model profile"):
+        manager.resolve_model("text", extractor, {"text": "typo"})
+
+
+@pytest.mark.core
+@pytest.mark.parametrize(("invalid", "message"), [
+    ("[OpenAI]\nMODEL=old", "migrate-model-config"),
+    ("[Model:main]\nMAX_CONCURRENT_MODEL_CALLS=8", "MAX_CONCURRENT"),
+    ("[Models]\nEMBEDDING=missing", "Unknown model profile"),
+    ("[ResultsExtractor.Models]\nCHAT=main", "Unknown model operation"),
+])
+def test_malformed_routing_is_never_silently_ignored(monkeypatch, invalid, message):
+    cfg = configparser.ConfigParser()
+    cfg.read(Path(__file__).resolve().parents[2] / "tinytroupe" / "config.ini")
+    cfg.read_string(invalid)
+    monkeypatch.setattr("tinytroupe.utils.read_config_file", lambda: cfg)
+    with pytest.raises(ValueError, match=message):
+        ConfigManager().load()
+
+
+@pytest.mark.core
 def test_maintained_notebook_reasoning_profiles():
     """Inspect setup statements and cache isolation without executing notebook cells."""
-    examples = Path(__file__).resolve().parents[2] / "examples"
     low_effort = {
         "Product Brainstorming.ipynb", "Simple Chat.ipynb",
         "Interview with Customer.ipynb", "Create Ad for Apartment.ipynb",
     }
     found_low = set()
-    for path in examples.glob("*.ipynb"):
+    for path in NOTEBOOKS.glob("*.ipynb"):
         notebook = json.loads(path.read_text(encoding="utf-8"))
         introduction = "".join(notebook["cells"][0].get("source", []))
         if "**Luna configuration:**" not in introduction:
@@ -137,7 +186,7 @@ def test_proposition_uses_current_model_through_client_defaults(
 
     transport = OpenAIClient(cache_api_calls=False)
     monkeypatch.setattr(transport, "_setup_from_config", lambda: None)
-    monkeypatch.setattr("tinytroupe.clients.client", lambda: transport)
+    monkeypatch.setattr("tinytroupe.clients.client", lambda **_: transport)
     monkeypatch.setitem(config_manager._config, "max_attempts", 1)
     monkeypatch.setitem(config_manager._config, "waiting_time", 0)
     response = Mock()
@@ -349,6 +398,7 @@ def test_azure_chat_deployment_routes_and_caches_by_alias(monkeypatch, tmp_path,
 
 @pytest.mark.core
 @pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.real_llm
 def test_luna_live_completion(monkeypatch, structured):
     """Exercise actual Luna completions with medium, including structured output."""
     monkeypatch.setitem(config_manager._config, "model", "gpt-6-luna")

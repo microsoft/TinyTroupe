@@ -33,7 +33,6 @@ from typing import Any, Dict, List, Union
 from rich.console import Console
 from rich.markdown import Markdown
 
-from tinytroupe import config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.environment import TinyWorld
 from tinytroupe.extraction import logger
@@ -46,6 +45,8 @@ class ResultsReporter:
         self,
         default_reporting_task: str = &#34;Summarize the key findings, insights, and outcomes from the simulation data.&#34;,
         verbose: bool = False,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Initializes the ResultsReporter.
@@ -53,7 +54,9 @@ class ResultsReporter:
         Args:
             default_reporting_task (str): The default task to ask agents when generating reports.
             verbose (bool): Whether to print debug messages.
+            model_profiles: Optional operation-to-profile assignments for report generation.
         &#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
         self.default_reporting_task = default_reporting_task
         self.verbose = verbose
         self.console = Console()
@@ -454,7 +457,7 @@ class ResultsReporter:
             user_prompt=user_prompt,
             output_type=str,
             enable_json_output_format=False,
-            model=config_manager.get(&#34;model&#34;),
+            component=self,
         )
 
         return report_chat()
@@ -477,7 +480,7 @@ class ResultsReporter:
 <dl>
 <dt id="tinytroupe.extraction.results_reporter.ResultsReporter"><code class="flex name class">
 <span>class <span class="ident">ResultsReporter</span></span>
-<span>(</span><span>default_reporting_task: str = 'Summarize the key findings, insights, and outcomes from the simulation data.', verbose: bool = False)</span>
+<span>(</span><span>default_reporting_task: str = 'Summarize the key findings, insights, and outcomes from the simulation data.', verbose: bool = False, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>Initializes the ResultsReporter.</p>
@@ -487,6 +490,8 @@ class ResultsReporter:
 <dd>The default task to ask agents when generating reports.</dd>
 <dt><strong><code>verbose</code></strong> :&ensp;<code>bool</code></dt>
 <dd>Whether to print debug messages.</dd>
+<dt><strong><code>model_profiles</code></strong></dt>
+<dd>Optional operation-to-profile assignments for report generation.</dd>
 </dl></div>
 <details class="source">
 <summary>
@@ -498,6 +503,8 @@ class ResultsReporter:
         self,
         default_reporting_task: str = &#34;Summarize the key findings, insights, and outcomes from the simulation data.&#34;,
         verbose: bool = False,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         &#34;&#34;&#34;
         Initializes the ResultsReporter.
@@ -505,7 +512,9 @@ class ResultsReporter:
         Args:
             default_reporting_task (str): The default task to ask agents when generating reports.
             verbose (bool): Whether to print debug messages.
+            model_profiles: Optional operation-to-profile assignments for report generation.
         &#34;&#34;&#34;
+        self.model_profiles = dict(model_profiles or {})
         self.default_reporting_task = default_reporting_task
         self.verbose = verbose
         self.console = Console()
@@ -906,7 +915,7 @@ class ResultsReporter:
             user_prompt=user_prompt,
             output_type=str,
             enable_json_output_format=False,
-            model=config_manager.get(&#34;model&#34;),
+            component=self,
         )
 
         return report_chat()

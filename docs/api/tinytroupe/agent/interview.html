@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1" />
+<meta name="generator" content="pdoc 0.10.0" />
+<title>tinytroupe.agent.interview API documentation</title>
+<meta name="description" content="Data-only, text conversation branches of TinyPerson (not a simulation/world loader)." />
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/sanitize.min.css" integrity="sha256-PK9q560IAAa6WVRRh76LtCaI8pjTJ2z11v0miyNNjrs=" crossorigin>
+<link rel="preload stylesheet" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/10up-sanitize.css/11.0.1/typography.min.css" integrity="sha256-7l/o7C8jubJiy74VsKTidCy1yBkRtiUGbVkYBylBqUg=" crossorigin>
+<link rel="stylesheet preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/styles/github.min.css" crossorigin>
+<style>:root{--highlight-color:#fe9}.flex{display:flex !important}body{line-height:1.5em}#content{padding:20px}#sidebar{padding:30px;overflow:hidden}#sidebar > *:last-child{margin-bottom:2cm}.http-server-breadcrumbs{font-size:130%;margin:0 0 15px 0}#footer{font-size:.75em;padding:5px 30px;border-top:1px solid #ddd;text-align:right}#footer p{margin:0 0 0 1em;display:inline-block}#footer p:last-child{margin-right:30px}h1,h2,h3,h4,h5{font-weight:300}h1{font-size:2.5em;line-height:1.1em}h2{font-size:1.75em;margin:1em 0 .50em 0}h3{font-size:1.4em;margin:25px 0 10px 0}h4{margin:0;font-size:105%}h1:target,h2:target,h3:target,h4:target,h5:target,h6:target{background:var(--highlight-color);padding:.2em 0}a{color:#058;text-decoration:none;transition:color .3s ease-in-out}a:hover{color:#e82}.title code{font-weight:bold}h2[id^="header-"]{margin-top:2em}.ident{color:#900}pre code{background:#f8f8f8;font-size:.8em;line-height:1.4em}code{background:#f2f2f1;padding:1px 4px;overflow-wrap:break-word}h1 code{background:transparent}pre{background:#f8f8f8;border:0;border-top:1px solid #ccc;border-bottom:1px solid #ccc;margin:1em 0;padding:1ex}#http-server-module-list{display:flex;flex-flow:column}#http-server-module-list div{display:flex}#http-server-module-list dt{min-width:10%}#http-server-module-list p{margin-top:0}.toc ul,#index{list-style-type:none;margin:0;padding:0}#index code{background:transparent}#index h3{border-bottom:1px solid #ddd}#index ul{padding:0}#index h4{margin-top:.6em;font-weight:bold}@media (min-width:200ex){#index .two-column{column-count:2}}@media (min-width:300ex){#index .two-column{column-count:3}}dl{margin-bottom:2em}dl dl:last-child{margin-bottom:4em}dd{margin:0 0 1em 3em}#header-classes + dl > dd{margin-bottom:3em}dd dd{margin-left:2em}dd p{margin:10px 0}.name{background:#eee;font-weight:bold;font-size:.85em;padding:5px 10px;display:inline-block;min-width:40%}.name:hover{background:#e0e0e0}dt:target .name{background:var(--highlight-color)}.name > span:first-child{white-space:nowrap}.name.class > span:nth-child(2){margin-left:.4em}.inherited{color:#999;border-left:5px solid #eee;padding-left:1em}.inheritance em{font-style:normal;font-weight:bold}.desc h2{font-weight:400;font-size:1.25em}.desc h3{font-size:1em}.desc dt code{background:inherit}.source summary,.git-link-div{color:#666;text-align:right;font-weight:400;font-size:.8em;text-transform:uppercase}.source summary > *{white-space:nowrap;cursor:pointer}.git-link{color:inherit;margin-left:1em}.source pre{max-height:500px;overflow:auto;margin:0}.source pre code{font-size:12px;overflow:visible}.hlist{list-style:none}.hlist li{display:inline}.hlist li:after{content:',\2002'}.hlist li:last-child:after{content:none}.hlist .hlist{display:inline;padding-left:1em}img{max-width:100%}td{padding:0 .5em}.admonition{padding:.1em .5em;margin-bottom:1em}.admonition-title{font-weight:bold}.admonition.note,.admonition.info,.admonition.important{background:#aef}.admonition.todo,.admonition.versionadded,.admonition.tip,.admonition.hint{background:#dfd}.admonition.warning,.admonition.versionchanged,.admonition.deprecated{background:#fd4}.admonition.error,.admonition.danger,.admonition.caution{background:lightpink}</style>
+<style media="screen and (min-width: 700px)">@media screen and (min-width:700px){#sidebar{width:30%;height:100vh;overflow:auto;position:sticky;top:0}#content{width:70%;max-width:100ch;padding:3em 4em;border-left:1px solid #ddd}pre code{font-size:1em}.item .name{font-size:1em}main{display:flex;flex-direction:row-reverse;justify-content:flex-end}.toc ul ul,#index ul{padding-left:1.5em}.toc > ul > li{margin-top:.5em}}</style>
+<style media="print">@media print{#sidebar h1{page-break-before:always}.source{display:none}}@media print{*{background:transparent !important;color:#000 !important;box-shadow:none !important;text-shadow:none !important}a[href]:after{content:" (" attr(href) ")";font-size:90%}a[href][title]:after{content:none}abbr[title]:after{content:" (" attr(title) ")"}.ir a:after,a[href^="javascript:"]:after,a[href^="#"]:after{content:""}pre,blockquote{border:1px solid #999;page-break-inside:avoid}thead{display:table-header-group}tr,img{page-break-inside:avoid}img{max-width:100% !important}@page{margin:0.5cm}p,h2,h3{orphans:3;widows:3}h1,h2,h3,h4,h5,h6{page-break-after:avoid}}</style>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/10.1.1/highlight.min.js" integrity="sha256-Uv3H6lx7dJmRfRvH8TH6kJD1TSK1aFcwgx+mdg3epi8=" crossorigin></script>
+<script>window.addEventListener('DOMContentLoaded', () => hljs.initHighlighting())</script>
+</head>
+<body>
+<main>
+<article id="content">
+<header>
+<h1 class="title">Module <code>tinytroupe.agent.interview</code></h1>
+</header>
+<section id="section-intro">
+<p>Data-only, text conversation branches of TinyPerson (not a simulation/world loader).</p>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">&#34;&#34;&#34;Data-only, text conversation branches of TinyPerson (not a simulation/world loader).&#34;&#34;&#34;
+
+from copy import deepcopy
+
+from .tiny_person import TinyPerson
+
+
+def _text_events(events):
+    &#34;&#34;&#34;Keep the perceived text, not media attachments or paths to resolve later.&#34;&#34;&#34;
+    events = deepcopy(events)
+    for event in events:
+        content = event.get(&#34;content&#34;)
+        if isinstance(content, dict):
+            for stimulus in content.get(&#34;stimuli&#34;, []):
+                stimulus.pop(&#34;images&#34;, None)
+                stimulus.pop(&#34;image_refs&#34;, None)
+    return events
+
+
+def conversation_state(person: TinyPerson) -&gt; dict:
+    &#34;&#34;&#34;Capture inert persona, cognition and memories. Never serialize a faculty or connector.&#34;&#34;&#34;
+    episodes = person.episodic_memory
+    return {
+        &#34;persona&#34;: person._persona,
+        &#34;mental_state&#34;: {**person._mental_state, &#34;accessible_agents&#34;: []},
+        &#34;memory&#34;: _text_events(episodes.memory),
+        &#34;buffer&#34;: _text_events(episodes.episodic_buffer),
+        &#34;fixed_prefix_length&#34;: episodes.fixed_prefix_length,
+        &#34;lookback_length&#34;: episodes.lookback_length,
+        &#34;semantic&#34;: person.semantic_memory.memories,
+        &#34;episode_events&#34;: person._current_episode_event_count,
+        &#34;actions_count&#34;: person.actions_count,
+        &#34;stimuli_count&#34;: person.stimuli_count,
+    }
+
+
+class _InterviewPerson(TinyPerson):
+    &#34;&#34;&#34;An interview has no world, tools, embedding lookups or live image inputs.&#34;&#34;&#34;
+
+    def retrieve_relevant_memories_for_current_context(self, top_k=7):
+        # Without the world&#39;s embedding index we can still use the activated
+        # memories and recent consolidated text, without another model call.
+        recalled = list(self._mental_state[&#34;working_semantic_memory&#34;] or [])
+        for engram in self.semantic_memory.memories[-top_k:]:
+            text = engram.get(&#34;content&#34;) if isinstance(engram, dict) else engram
+            if isinstance(text, str) and text not in recalled:
+                recalled.append(text)
+        return recalled
+
+
+def interview_turn(name, persona, state, question, *, fresh):
+    &#34;&#34;&#34;Restore a text branch and advance it by one normal TinyPerson action sequence.&#34;&#34;&#34;
+    if not isinstance(persona, dict) or persona.get(&#34;name&#34;) != name:
+        raise ValueError(&#34;Invalid interview persona.&#34;)
+    person = _InterviewPerson(name)
+    person._persona.update(persona)
+    if state is not None:
+        person._mental_state.update(state[&#34;mental_state&#34;], accessible_agents=[])
+        person.episodic_memory.memory = _text_events(state[&#34;memory&#34;])
+        person.episodic_memory.episodic_buffer = _text_events(state[&#34;buffer&#34;])
+        person.episodic_memory.fixed_prefix_length = state[&#34;fixed_prefix_length&#34;]
+        person.episodic_memory.lookback_length = state[&#34;lookback_length&#34;]
+        person.semantic_memory.memories = state[&#34;semantic&#34;]
+        person._mental_state[&#34;working_semantic_memory&#34;] = person.retrieve_relevant_memories_for_current_context()
+        person._current_episode_event_count = state[&#34;episode_events&#34;]
+        person.actions_count = state[&#34;actions_count&#34;]
+        person.stimuli_count = state[&#34;stimuli_count&#34;]
+
+    frame = &#34;You are now in a private interview. Answer the interviewer directly with a TALK action.&#34;
+    if fresh:
+        frame += &#34; This interview began from your persona alone. Do not claim memories of the simulation.&#34;
+    person.listen(f&#34;{frame}\n\nInterviewer: {question}&#34;, communication_display=False)
+    actions = person.act(return_actions=True, communication_display=False, max_sequence_attempts=1)
+    speech = [a[&#34;action&#34;][&#34;content&#34;].strip() for a in actions if a[&#34;action&#34;].get(&#34;type&#34;) == &#34;TALK&#34;
+              and isinstance(a[&#34;action&#34;].get(&#34;content&#34;), str) and a[&#34;action&#34;][&#34;content&#34;].strip()]
+    return &#34;\n\n&#34;.join(speech), conversation_state(person)</code></pre>
+</details>
+</section>
+<section>
+</section>
+<section>
+</section>
+<section>
+<h2 class="section-title" id="header-functions">Functions</h2>
+<dl>
+<dt id="tinytroupe.agent.interview.conversation_state"><code class="name flex">
+<span>def <span class="ident">conversation_state</span></span>(<span>person: <a title="tinytroupe.agent.tiny_person.TinyPerson" href="tiny_person.html#tinytroupe.agent.tiny_person.TinyPerson">TinyPerson</a>) ‑> dict</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Capture inert persona, cognition and memories. Never serialize a faculty or connector.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def conversation_state(person: TinyPerson) -&gt; dict:
+    &#34;&#34;&#34;Capture inert persona, cognition and memories. Never serialize a faculty or connector.&#34;&#34;&#34;
+    episodes = person.episodic_memory
+    return {
+        &#34;persona&#34;: person._persona,
+        &#34;mental_state&#34;: {**person._mental_state, &#34;accessible_agents&#34;: []},
+        &#34;memory&#34;: _text_events(episodes.memory),
+        &#34;buffer&#34;: _text_events(episodes.episodic_buffer),
+        &#34;fixed_prefix_length&#34;: episodes.fixed_prefix_length,
+        &#34;lookback_length&#34;: episodes.lookback_length,
+        &#34;semantic&#34;: person.semantic_memory.memories,
+        &#34;episode_events&#34;: person._current_episode_event_count,
+        &#34;actions_count&#34;: person.actions_count,
+        &#34;stimuli_count&#34;: person.stimuli_count,
+    }</code></pre>
+</details>
+</dd>
+<dt id="tinytroupe.agent.interview.interview_turn"><code class="name flex">
+<span>def <span class="ident">interview_turn</span></span>(<span>name, persona, state, question, *, fresh)</span>
+</code></dt>
+<dd>
+<div class="desc"><p>Restore a text branch and advance it by one normal TinyPerson action sequence.</p></div>
+<details class="source">
+<summary>
+<span>Expand source code</span>
+</summary>
+<pre><code class="python">def interview_turn(name, persona, state, question, *, fresh):
+    &#34;&#34;&#34;Restore a text branch and advance it by one normal TinyPerson action sequence.&#34;&#34;&#34;
+    if not isinstance(persona, dict) or persona.get(&#34;name&#34;) != name:
+        raise ValueError(&#34;Invalid interview persona.&#34;)
+    person = _InterviewPerson(name)
+    person._persona.update(persona)
+    if state is not None:
+        person._mental_state.update(state[&#34;mental_state&#34;], accessible_agents=[])
+        person.episodic_memory.memory = _text_events(state[&#34;memory&#34;])
+        person.episodic_memory.episodic_buffer = _text_events(state[&#34;buffer&#34;])
+        person.episodic_memory.fixed_prefix_length = state[&#34;fixed_prefix_length&#34;]
+        person.episodic_memory.lookback_length = state[&#34;lookback_length&#34;]
+        person.semantic_memory.memories = state[&#34;semantic&#34;]
+        person._mental_state[&#34;working_semantic_memory&#34;] = person.retrieve_relevant_memories_for_current_context()
+        person._current_episode_event_count = state[&#34;episode_events&#34;]
+        person.actions_count = state[&#34;actions_count&#34;]
+        person.stimuli_count = state[&#34;stimuli_count&#34;]
+
+    frame = &#34;You are now in a private interview. Answer the interviewer directly with a TALK action.&#34;
+    if fresh:
+        frame += &#34; This interview began from your persona alone. Do not claim memories of the simulation.&#34;
+    person.listen(f&#34;{frame}\n\nInterviewer: {question}&#34;, communication_display=False)
+    actions = person.act(return_actions=True, communication_display=False, max_sequence_attempts=1)
+    speech = [a[&#34;action&#34;][&#34;content&#34;].strip() for a in actions if a[&#34;action&#34;].get(&#34;type&#34;) == &#34;TALK&#34;
+              and isinstance(a[&#34;action&#34;].get(&#34;content&#34;), str) and a[&#34;action&#34;][&#34;content&#34;].strip()]
+    return &#34;\n\n&#34;.join(speech), conversation_state(person)</code></pre>
+</details>
+</dd>
+</dl>
+</section>
+<section>
+</section>
+</article>
+<nav id="sidebar">
+<h1>Index</h1>
+<div class="toc">
+<ul></ul>
+</div>
+<ul id="index">
+<li><h3>Super-module</h3>
+<ul>
+<li><code><a title="tinytroupe.agent" href="index.html">tinytroupe.agent</a></code></li>
+</ul>
+</li>
+<li><h3><a href="#header-functions">Functions</a></h3>
+<ul class="">
+<li><code><a title="tinytroupe.agent.interview.conversation_state" href="#tinytroupe.agent.interview.conversation_state">conversation_state</a></code></li>
+<li><code><a title="tinytroupe.agent.interview.interview_turn" href="#tinytroupe.agent.interview.interview_turn">interview_turn</a></code></li>
+</ul>
+</li>
+</ul>
+</nav>
+</main>
+<footer id="footer">
+<p>Generated by <a href="https://pdoc3.github.io/pdoc" title="pdoc: Python API documentation generator"><cite>pdoc</cite> 0.10.0</a>.</p>
+</footer>
+</body>
+</html>

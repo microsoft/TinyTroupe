@@ -10,13 +10,15 @@ class TinyStyler(JsonSerializableRegistry):
     the original information.
     """
 
-    def __init__(self, use_past_results_in_context=False) -> None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -> None:
         """
         Initialize the TinyStyler.
 
         Args:
             use_past_results_in_context (bool): Whether to use past styling results in the context.
+            model_profiles: Optional operation-to-profile assignments for this styler.
         """
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
         self.context_cache = []
     
@@ -51,6 +53,7 @@ class TinyStyler(JsonSerializableRegistry):
 
         # Initialize the LLMChat with appropriate templates
         chat = LLMChat(
+            component=self,
             system_template_name="styler.system.mustache",
             user_template_name="styler.user.mustache",
             base_module_folder="enrichment",

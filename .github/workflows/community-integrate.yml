@@ -1,0 +1,101 @@
+name: Community integration
+on:
+  workflow_run:
+    workflows: ["Community contribution review"]
+    types: [completed]
+    branches: [main]
+permissions: {}
+jobs:
+  decision:
+    if: >-
+      github.repository == 'microsoft/TinyTroupe' && vars.COMMUNITY_ACTIVE == 'true' &&
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      pull-requests: read
+      contents: read
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+      head: ${{ steps.read.outputs.head }}
+      base: ${{ steps.read.outputs.base }}
+      merge: ${{ steps.read.outputs.merge }}
+      tests: ${{ steps.read.outputs.tests }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: read
+        run: python -I .github/community/steward.py prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+  verify:
+    needs: decision
+    if: needs.decision.outputs.merge != '' && vars.COMMUNITY_ACTIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: policy
+          persist-credentials: false
+          sparse-checkout: |
+            .github/community
+            pyproject.toml
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.decision.outputs.merge }}
+          fetch-depth: 2
+          path: candidate
+          persist-credentials: false
+      - name: Verify the tested tree has the two reviewed parents
+        env:
+          HEAD_SHA: ${{ needs.decision.outputs.head }}
+          BASE_SHA: ${{ needs.decision.outputs.base }}
+        run: test "$(git -C candidate log -1 --format=%P)" = "$BASE_SHA $HEAD_SHA"
+      - name: Build tooling from the trusted dependency manifest
+        run: docker build --quiet -t community-tests -f policy/.github/community/Dockerfile policy
+      - name: Run offline checks without GitHub credentials, network or host sockets
+        env:
+          TEST_PATHS: ${{ needs.decision.outputs.tests }}
+        run: |
+          docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+            --pids-limit 256 --memory 6g --user 65534:65534 \
+            -v "$PWD/candidate:/source:ro" -v "$PWD/policy/.github/community:/policy:ro" \
+            -e TEST_PATHS -e HOME=/tmp community-tests python -I /policy/offline.py
+  integrate:
+    needs: [decision, verify]
+    if: >-
+      !cancelled() && needs.decision.result == 'success' && needs.verify.result != 'skipped' &&
+      vars.COMMUNITY_ACTIVE == 'true'
+    environment: community-integration
+    concurrency:
+      group: community-integrate-${{ needs.decision.outputs.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349
+        id: app
+        with:
+          app-id: ${{ vars.COMMUNITY_APP_ID }}
+          private-key: ${{ secrets.COMMUNITY_APP_PRIVATE_KEY }}
+          permission-actions: read
+          permission-checks: write
+          permission-contents: write
+          permission-pull-requests: write
+      - run: python -I .github/community/steward.py merge
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TESTED_MERGE: ${{ needs.decision.outputs.merge }}
+          TEST_RESULT: ${{ needs.verify.result }}
+          EXPECTED_APP: ${{ vars.COMMUNITY_APP_ID }}

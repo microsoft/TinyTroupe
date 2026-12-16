@@ -4,6 +4,7 @@ import sys
 import threading
 from datetime import datetime
 from pathlib import Path
+from tinytroupe.model_profiles import ModelProfiles, configured_parameters, read_model_config
 
 ################################################################################
 # Config and startup utilities
@@ -81,7 +82,7 @@ def _ensure_log_file_path():
 
 
 def _create_file_handler():
-    handler = ThreadSafeFileHandler(_ensure_log_file_path(), encoding="utf-8")
+    handler = ThreadSafeFileHandler(_ensure_log_file_path(), encoding="utf-8", delay=True)
     _apply_formatter(handler)
     return handler
 
@@ -108,59 +109,26 @@ def _apply_logging_levels():
 def read_config_file(use_cache=True, verbose=True) -> configparser.ConfigParser:
     global _config
     if use_cache and _config is not None:
-        # if we have a cached config and accept that, return it
         return _config
-
-    else:
-        config = configparser.ConfigParser()
-
-        # Read the default values in the module directory.
-        config_file_path = Path(__file__).parent.absolute() / "../config.ini"
-        print(f"Looking for default config on: {config_file_path}") if verbose else None
-        if config_file_path.exists():
-            config.read(config_file_path)
-            _config = config
-        else:
-            raise ValueError(f"Failed to find default config on: {config_file_path}")
-
-        # Now, let's override any specific default value, if there's a custom .ini config.
-        # Try the directory of the current main program
-        config_file_path = Path.cwd() / "config.ini"
-        if config_file_path.exists():
-            print(f"Found custom config on: {config_file_path}") if verbose else None
-            config.read(
-                config_file_path
-            )  # this only overrides the values that are present in the custom config
-            _config = config
-            return config
-        else:
-            if verbose:
-                (
-                    print(f"Failed to find custom config on: {config_file_path}")
-                    if verbose
-                    else None
-                )
-                (
-                    print(
-                        "Will use only default values. IF THINGS FAIL, TRY CUSTOMIZING MODEL, API TYPE, etc."
-                    )
-                    if verbose
-                    else None
-                )
-
-        return config
+    project = Path.cwd() / "config.ini"
+    if verbose:
+        print(f"Loading TinyTroupe defaults{f' and {project}' if project.exists() else ''}.")
+    _config, _ = read_model_config(project if project.exists() else None)
+    return _config
 
 
-def pretty_print_config(config):
-    print()
-    print("=================================")
-    print("Current TinyTroupe configuration ")
-    print("=================================")
-    for section in config.sections():
-        print(f"[{section}]")
-        for key, value in config.items(section):
+def pretty_print_config(config=None):
+    """Print a safe notebook summary, not the contents of the host application's INI."""
+    profiles = ModelProfiles(read_config_file(verbose=False) if config is None else config)
+    profile = profiles.resolve("text")
+    builtins = {"azure", "openai", "openrouter", "ollama", "copilot"}
+    print("Current TinyTroupe configuration · default text profile")
+    print(f"provider = {profile.api_type if profile.api_type in builtins else 'custom'}")
+    print(f"local_only = {profiles.local_only}")
+    for key, value in configured_parameters(profile.settings).items():
+        if type(value) in (bool, int, float) or (key == "reasoning_effort" and value in
+                                                {"none", "minimal", "low", "medium", "high", "xhigh", "max"}):
             print(f"{key} = {value}")
-        print()
 
 
 def pretty_print_datetime():

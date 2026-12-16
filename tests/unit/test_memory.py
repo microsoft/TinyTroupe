@@ -825,6 +825,7 @@ class TestEpisodicConsolidator:
 
     @pytest.mark.core
     @pytest.mark.parametrize("acknowledged", [False, True])
+    @pytest.mark.real_llm
     def test_action_provenance_live(self, setup, acknowledged):
         """Real consolidation separates proposals, private thoughts and completed events."""
         memories = [

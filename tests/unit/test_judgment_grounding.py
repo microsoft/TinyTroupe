@@ -18,6 +18,7 @@ FIXTURE = json.loads(
 
 @pytest.mark.core
 @pytest.mark.parametrize("case", FIXTURE["cases"], ids=lambda case: case["id"])
+@pytest.mark.real_llm
 def test_supported_experience_does_not_prescribe_current_judgment(case):
     """Keep supported present intentions; reject invented experience and memory."""
     context = copy.deepcopy(FIXTURE["context"])

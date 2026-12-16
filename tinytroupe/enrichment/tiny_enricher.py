@@ -7,7 +7,8 @@ import tinytroupe.utils as utils
 
 class TinyEnricher(JsonSerializableRegistry):
 
-    def __init__(self, use_past_results_in_context=False) -> None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -> None:
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
 
         self.context_cache = []
@@ -41,7 +42,7 @@ class TinyEnricher(JsonSerializableRegistry):
                 base_module_folder="enrichment", rendering_configs=rendering_configs,
             )
             messages.extend(rendered if attempt == 0 else rendered[1:])
-            next_message = client().send_message(
+            next_message = client(component=self).send_message(
                 messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
             )
 

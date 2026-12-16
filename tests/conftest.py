@@ -1,3 +1,5 @@
+from ipaddress import ip_address
+import sys
 import threading
 import time
 
@@ -53,6 +55,8 @@ def pause_between_tests():
 
 def pytest_addoption(parser):
     llm_trials.addoption(parser)
+    parser.addoption("--offline", action="store_true",
+                     help="Deselect real model tests and refuse non-loopback Python connections.")
     parser.addoption(
         "--refresh_cache",
         action="store_true",
@@ -66,12 +70,45 @@ def pytest_addoption(parser):
     # parser.addoption("--test_examples", action="store_true", help="Also reruns all examples to make sure they still work. This can substantially increase the test time.")
 
 
+def _offline_network(event, args):
+    """Catch unintended remote traffic even if a provider exception would be swallowed."""
+    if event == "socket.getaddrinfo":
+        host = args[0]
+    elif event == "socket.connect" and isinstance(args[1], tuple):
+        host = args[1][0]
+    else:
+        return
+    if host in (None, "localhost", b"localhost"):
+        return
+    try:
+        address = ip_address(host.decode("ascii") if isinstance(host, bytes) else host)
+    except ValueError:
+        address = None
+    if address is None or not address.is_loopback:
+        pytest.fail("External connection attempted under --offline. Check the test's provider requirements.")
+
+
 def pytest_configure(config):
     """
     Configure API caching based on command-line options.
     This runs after CLI options are parsed but before test collection.
     """
     import os
+    if config.getoption("offline"):
+        expression = config.option.markexpr
+        config.option.markexpr = (f"({expression}) and " if expression else "") + "not real_llm"
+        active = True
+
+        def guard(event, args):
+            if active and event in ("socket.connect", "socket.getaddrinfo"):
+                _offline_network(event, args)
+
+        def disable_guard():
+            nonlocal active
+            active = False
+
+        sys.addaudithook(guard)
+        config.add_cleanup(disable_guard)
     from tinytroupe.clients import force_api_cache
     from tinytroupe import config_manager
     config.pluginmanager.register(llm_trials, "tinytroupe-llm-trials")

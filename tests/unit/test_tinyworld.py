@@ -28,6 +28,7 @@ def _ai_discussion_contribution_is_relevant(conversation, message):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_run(setup, focus_group_world):
 
     # empty world
@@ -56,6 +57,7 @@ def test_run(setup, focus_group_world):
         
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_broadcast(setup, focus_group_world):
 
     world = focus_group_world
@@ -124,6 +126,7 @@ def test_decode_complete_state(setup, focus_group_world):
     "unsignposted-birthday", "unsignposted-shopping",
     "unsignposted-topical-token", "unsignposted-football",
 ])
+@pytest.mark.real_llm
 def test_ai_discussion_relevance_controls(case_id):
     """Keep context-sensitive coordination distinct from unrelated conversation."""
     import json

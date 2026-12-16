@@ -1,15 +1,16 @@
 """Regression coverage for ad sampling, vote extraction, and canonical metadata."""
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+from notebook_sources import NOTEBOOKS
+
 
 @pytest.fixture
 def tv_ad_cells():
-    path = Path(__file__).resolve().parents[2] / "examples" / "Advertisement for TV.ipynb"
+    path = NOTEBOOKS / "Advertisement for TV.ipynb"
     return [
         "".join(cell["source"])
         for cell in json.loads(path.read_text(encoding="utf-8"))["cells"]
@@ -92,10 +93,7 @@ def test_tv_ad_tally_counts_only_valid_choices(tv_ad_cells, has_votes, capsys):
 ])
 def test_travel_ad_headlines_come_from_supplied_copy(ad_id, expected):
     """Both extraction surfaces resolve exact headlines without changing votes."""
-    path = (
-        Path(__file__).resolve().parents[2] / "examples"
-        / "Online Advertisement for Travel.ipynb"
-    )
+    path = NOTEBOOKS / "Online Advertisement for Travel.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     sources = [
         "".join(cell["source"]) for cell in notebook["cells"]
@@ -133,10 +131,7 @@ def test_travel_ad_headlines_come_from_supplied_copy(ad_id, expected):
 @pytest.mark.core
 def test_travel_ad_sampling_receives_the_declared_audience():
     """The sampling plan receives the same seven criteria as persona generation."""
-    path = (
-        Path(__file__).resolve().parents[2] / "examples"
-        / "Online Advertisement for Travel.ipynb"
-    )
+    path = NOTEBOOKS / "Online Advertisement for Travel.ipynb"
     notebook = json.loads(path.read_text(encoding="utf-8"))
     source = next(
         "".join(cell["source"]) for cell in notebook["cells"]

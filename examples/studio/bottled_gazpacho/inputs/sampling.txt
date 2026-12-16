@@ -1,0 +1,176 @@
+
+American adult consumers, matching the observed comparison sample below.
+The sampled adult considers purchases for themselves or their household and responds as themselves,
+not through a substitute household member. Adult consumers who are parents or caregivers remain eligible.
+
+Counts are empirical sample counts, not US population prevalence. Preserve each observed age-and-gender
+combination together and use its count as a relative sampling weight. Do not independently recombine
+the measured characteristics or give every age band the same weight. A single weighted joint-profile
+dimension can preserve these combinations; avoid contradictory redundant demographic dimensions.
+Exact ages within a band, including the open-ended 65+ band, are not measured by these data.
+[
+  {
+    "Age Range": "25-34",
+    "Gender Identity": "Female",
+    "count": 3
+  },
+  {
+    "Age Range": "25-34",
+    "Gender Identity": "Male",
+    "count": 6
+  },
+  {
+    "Age Range": "35-44",
+    "Gender Identity": "Female",
+    "count": 5
+  },
+  {
+    "Age Range": "35-44",
+    "Gender Identity": "Male",
+    "count": 13
+  },
+  {
+    "Age Range": "35-44",
+    "Gender Identity": "Non-binary",
+    "count": 1
+  },
+  {
+    "Age Range": "45-54",
+    "Gender Identity": "Female",
+    "count": 4
+  },
+  {
+    "Age Range": "45-54",
+    "Gender Identity": "Male",
+    "count": 5
+  },
+  {
+    "Age Range": "55-64",
+    "Gender Identity": "Female",
+    "count": 4
+  },
+  {
+    "Age Range": "55-64",
+    "Gender Identity": "Male",
+    "count": 4
+  },
+  {
+    "Age Range": "65+",
+    "Gender Identity": "Female",
+    "count": 3
+  },
+  {
+    "Age Range": "65+",
+    "Gender Identity": "Male",
+    "count": 2
+  }
+]
+
+Represent these task-relevant characteristics explicitly in sampling dimensions and generated people:
+  - separate ingredient attitudes to tomatoes, cucumbers, and sweet bell peppers;
+  - preferences for savory flavors, independently of those ingredient attitudes;
+  - sensory preferences: chilled versus warm foods, blended versus chunky textures, and acidity;
+  - familiarity with vegetable soups, distinct from liking or disliking them;
+  - familiarity with savory drinks, separately from vegetable-soup familiarity;
+  - food-specific novelty seeking or avoidance, not merely general optimism or openness;
+  - meal routines and attitudes to packaged convenience foods versus home preparation;
+  - grocery spending, price sensitivity and the circumstances of trying unfamiliar foods;
+  - the usual trial decision process, separately from circumstances that facilitate a trial;
+  - prior gazpacho consumption: never, bottled before, or only non-bottled before;
+  - voluntary dietary patterns, separately from religious food rules;
+  - religious food rules actually followed, including none, separately from voluntary patterns;
+  - a compact joint profile of known medically required food restrictions, including none.
+
+Represent distinct constructs separately. A coexisting set may instead be represented by one
+joint value when every option defines the complete set. Every categorical option must specify
+a complete value for its dimension, including genuine neutrality or absence when appropriate.
+Do not make soup familiarity and savory-drink familiarity mutually exclusive alternatives.
+For a dietary restriction, specify the actual avoided food, ingredient, nutrient or texture,
+not merely that an unspecified restriction exists or will be described later. Distinguish
+voluntary dietary patterns from medical restrictions: omnivory does not imply absence of allergies.
+Do not use 'other practice' or 'specific trigger' as a substitute for an actual sampled value.
+Keep medical food restrictions in one joint-profile dimension, not an exhaustive dimension
+for every diagnosis. Each value must state the complete known food-related restriction set;
+it may contain several coexisting restrictions. Name the operative restriction, not merely
+the diagnosis or advice to modify food. Absence means no known medically required food
+restriction, not an absence of all health conditions or of voluntary and religious food rules.
+These are illustrative profiles, not an exhaustive disease catalog or measured prevalence.
+Apply the same completeness rule to voluntary and religious practices. Name the actual
+followed exclusions, sourcing or certification requirement, and recurring fasting period
+if relevant; do not leave a person's additional requirements or schedule to be filled later.
+Describe personal practices, not an assumed complete doctrine based on religious identity.
+A joint value must explicitly answer every construct it combines. For example, prioritizing
+quick meals does not specify whether packaged foods are welcomed, neutral or avoided.
+Before returning dimensions, check every option against its own dimension's full meaning;
+replace incomplete placeholders with concrete values rather than asking later stages to invent them.
+
+Describe pre-existing preferences, habits and constraints, not a response to the test product.
+Preserve meaningful distinctions: liking vegetables need not mean liking cold blended foods;
+familiarity need not mean enthusiasm; adventurous eating need not mean unrestricted spending.
+Allow coherent mixed profiles rather than bundles in which every characteristic points the same way.
+Do not infer food tastes solely from age, gender, race, education or political beliefs.
+Apart from the explicitly transferred reference assumptions below, no measured frequencies
+for these additional characteristics are supplied. Do not invent empirical
+weights, assume equal prevalence, or oversample extremes to force variety. Unweighted alternatives
+and illustrative coverage are modeling assumptions that must not override observed covariates.
+Use useful, distinct values rather than requiring ten lengthy values for every dimension.
+Retain the sampled preferences in the biography. Do not make everyone mildly curious, cautious,
+health-conscious, or a food enthusiast. Do not prescribe gazpacho opinions, survey scores,
+desired response proportions or purchase decisions; those must emerge in the later interaction.
+
+Every sampling directive must specify compatible values for every listed task-relevant family,
+so each person's profile is informative before biography generation. Showing a contrast in two
+people does not justify leaving that characteristic unspecified for everyone else. A genuine
+neutral preference is a value, not an omitted field. Check the selected values together, and
+check that the directive's description agrees with their exact meanings. Do not simultaneously
+assign opposing preferences about the same activity under the same circumstances.
+
+Within each behavioral directive, retain all compatible observed joint profiles with their
+original weights. These are random-draw weights, not instructions to round them into fixed
+demographic quotas or associate particular demographic profiles with particular tastes.
+Use subpopulation descriptions only for eligibility and sampling method. Put individual traits
+in sampled_values, without paraphrasing, strengthening or supplementing them in the description.
+
+Choose one categorical option per task-relevant behavioral dimension in each directive.
+Choose these options jointly as one compatible profile, then return their identifiers.
+Vary behavioral profiles between directives, rather than allowing independent within-directive
+draws to create an unchecked combination. Keep the complete weighted demographic joint-profile
+set available; the singleton rule concerns behavioral characteristics, not observed covariates.
+
+For each ingredient, use separate love, like, neutral, dislike, hate, and not-sure options.
+Do not couple all three ingredient attitudes mechanically or infer tastes for every preparation.
+General vegetable enthusiasm does not identify which ingredients appeal to this person.
+
+The food_trial_decision_process dimension distinguishes usually deciding from personal
+interest, usually seeking reassurance, and having no consistent first step. These are not
+frequencies of trying foods. Retain conditions_for_trying_unfamiliar_foods separately:
+a free sample can help someone who ordinarily decides from their own interest, without
+becoming a prerequisite. Ordinary costs and known food restrictions still matter.
+The prior_gazpacho_consumption dimension distinguishes never consuming gazpacho in any
+form, previously consuming ready-to-drink bottled gazpacho, and consuming only other forms.
+Past consumption supplies no frequency, brand, recipe, or past liking. Never consuming
+it does not imply never hearing of it; category familiarity does not establish its history.
+
+External-reference sensitivity assumptions, not measured comparison-cohort facts:
+Use the July 2025 YouGov US adult-citizen tomato attitudes as relative weights:
+love/like/neutral/dislike/hate/not-sure = 42/33/14/4/5/1. These rounded percentages
+sum to 99; normalize them as weights rather than inventing the missing point.
+The tomato item had unweighted N=1,144. This ingredient marginal is not a purchase
+distribution and supplies no cucumber, pepper, preparation, or correlation estimates.
+At N=50, its largest-remainder allocation is 21/17/7/2/3/0 across directive quantities.
+For another N, scale the same relative weights using largest-remainder rounding.
+Each person's ingredient attitudes remain singleton selections within their profile.
+Source: https://ygo-assets-websites-editorial-emea.yougov.net/documents/Controversial_Food_poll_results.pdf
+
+Gallup's July 3-27, 2023 survey of 1,015 US adults separately reported 4% vegetarian
+and 1% vegan; these groups overlap, and less than 5% identified as either. For this
+sensitivity scenario, use an investigator-selected 4% vegetarian-or-vegan union proxy:
+2 of 50 slots for lacto-ovo vegetarian, lacto-vegetarian or vegan patterns, with at most
+one of those two vegan. For another N, round the union proxy to the nearest whole slot.
+This is not a measured cohort union, and self-identification differs from exact food
+exclusions. Do not add the separate 4% and 1% as disjoint groups. No prevalence is
+supplied for other diets, medical restrictions, religious rules, or their correlations.
+Source: https://news.gallup.com/poll/510038/americans-vegetarian-vegan.aspx
+The transfers to this cohort are unvalidated. Estimate remaining relative frequencies
+conservatively as model assumptions; do not require every uncommon trait to appear.
+Retain the observed age/gender weights within every compatible behavioral profile.

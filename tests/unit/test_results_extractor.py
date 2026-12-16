@@ -46,6 +46,7 @@ from tinytroupe.extraction.results_extractor import ResultsExtractor
     ],
     ids=["public-nonanswer", "public-answer", "explicit-private"],
 )
+@pytest.mark.real_llm
 def test_results_extractor_justification_evidence_boundary(
     setup, public_reply, source, expected_response, expected_justification
 ):
@@ -133,6 +134,7 @@ def test_results_extractor_cache_initialization():
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_results_extractor_extract_from_agent(setup):
     """Test extracting results from a single agent using real API."""
 
@@ -195,6 +197,7 @@ def test_results_extractor_extract_from_agent(setup):
             logger.info(f"Field '{field}': {result[field]}")
 
 
+@pytest.mark.real_llm
 def test_results_extractor_extract_from_multiple_agents(setup):
     """Test extracting results from multiple agents using real API."""
 
@@ -249,6 +252,7 @@ def test_results_extractor_extract_from_multiple_agents(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_results_extractor_extract_from_world(setup):
     """Test extracting results from a TinyWorld environment using real API."""
 
@@ -370,6 +374,7 @@ def test_results_extractor_transmits_configured_defaults(setup, method_name, ove
     with patch("tinytroupe.extraction.results_extractor.client") as get_client:
         get_client.return_value.send_message.return_value = {"content": '{"result": null}'}
         assert getattr(extractor, method_name)(target, **overrides) == {"result": None}
+        get_client.assert_called_once_with(component=extractor)
     request = get_client.return_value.send_message.call_args.args[0][-1]["content"]
     objective = overrides.get("extraction_objective")
     situation = overrides.get("situation")
@@ -393,6 +398,7 @@ def test_results_extractor_transmits_configured_defaults(setup, method_name, ove
          "challenges": ["late permits"], "overall_sentiment": "negative"},
     ),
 ], ids=["qualified-endorsement", "detailed-feedback"])
+@pytest.mark.real_llm
 def test_results_extractor_with_fields_and_hints(setup, reply, expected):
     """Extract the stated feedback in the hinted format without inventing missing answers."""
     agent = TinyPerson("Oscar")
@@ -420,6 +426,7 @@ def test_results_extractor_with_fields_and_hints(setup, reply, expected):
     assert result == expected
 
 
+@pytest.mark.real_llm
 def test_results_extractor_empty_interactions(setup):
     """Test extractor with agent having no interactions using real API."""
 
@@ -487,6 +494,7 @@ def test_results_extractor_api_failure(mock_client, setup):
     assert result is None
 
 
+@pytest.mark.real_llm
 def test_results_extractor_verbose_mode(setup):
     """Test extractor verbose mode functionality with real API."""
 
@@ -513,6 +521,7 @@ def test_results_extractor_verbose_mode(setup):
         pytest.fail(f"Verbose mode should not raise exceptions: {e}")
 
 
+@pytest.mark.real_llm
 def test_results_extractor_cache_persistence(setup):
     """Test that extraction results are properly cached with real API."""
 

@@ -44,11 +44,11 @@ def response_model(distribution):
     )
 
 
-def _send(prompt_name, context, schema, distribution, diagnostics):
+def _send(prompt_name, context, schema, distribution, diagnostics, component):
     """Keep transport failures explicit and outside malformed-action retries."""
     prompt = (PROMPTS / prompt_name).read_text(encoding="utf-8", errors="replace")
     prompt += grounding_boundary_prompt(for_correction=prompt_name == "distribution_repair.mustache")
-    response = send_evidence_request(prompt, context, schema)
+    response = send_evidence_request(prompt, context, schema, component)
     if not isinstance(response, dict) or not isinstance(response.get("content"), str):
         raise DistributionGroundingError(
             "The distribution check returned no structured response; no choice was sampled.",
@@ -57,7 +57,7 @@ def _send(prompt_name, context, schema, distribution, diagnostics):
     return response["content"]
 
 
-def ground_distribution(messages, distribution, max_corrections=2):
+def ground_distribution(messages, distribution, max_corrections=2, *, component="ActionGenerator"):
     """Check all options and repair the full distribution within a fixed bound.
 
     No sampler is consulted here. Corrections can change support and probabilities
@@ -73,7 +73,7 @@ def ground_distribution(messages, distribution, max_corrections=2):
             "proposed_distribution": candidate.model_dump(),
         }
         schema = response_model(candidate)
-        content = _send("distribution_grounding.mustache", context, schema, candidate, diagnostics)
+        content = _send("distribution_grounding.mustache", context, schema, candidate, diagnostics, component)
         try:
             decisions = schema.model_validate_json(content).model_dump()
             if any(len(categories) != len(set(categories)) for categories in decisions.values()):
@@ -103,7 +103,7 @@ def ground_distribution(messages, distribution, max_corrections=2):
             )
         content = _send(
             "distribution_repair.mustache", {**context, "reported_defects": report},
-            ActionDistribution, candidate, diagnostics,
+            ActionDistribution, candidate, diagnostics, component,
         )
         try:
             revised = ActionDistribution.model_validate_json(content)

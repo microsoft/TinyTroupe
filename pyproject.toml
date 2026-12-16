@@ -3,16 +3,34 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["tinytroupe"]
 include-package-data = true
+
+[tool.setuptools.packages.find]
+include = ["tinytroupe", "tinytroupe.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"tinytroupe.studio" = ["assets/*.css", "assets/*.html", "assets/*.js", "assets/*.json",
+                       "assets/*.md", "assets/*.txt", "assets/*.webp", "assets/stickers/*.webp"]
+
+[tool.setuptools.data-files]
+"share/tinytroupe/skills/start-simulation-project" = [".agents/skills/start-simulation-project/SKILL.md"]
+"share/tinytroupe/skills/design-and-run-study" = [".agents/skills/design-and-run-study/SKILL.md"]
+"share/tinytroupe/skills/present-study-results" = [".agents/skills/present-study-results/SKILL.md"]
+"share/tinytroupe/skills/migrate-model-config" = [".agents/skills/migrate-model-config/SKILL.md"]
+"share/tinytroupe/skills/migrate-model-config/scripts" = [".agents/skills/migrate-model-config/scripts/migrate.py"]
+"share/tinytroupe/extensions/tinytroupe-studio" = [".github/extensions/tinytroupe-studio/extension.mjs"]
+
+[project.scripts]
+tinytroupe = "tinytroupe.studio.cli:main"
 
 [project]
 name = "tinytroupe"
-version = "0.9.0"
+version = "0.10.0"
 authors = [
   { name="Paulo Salem", email="paulo.salem@microsoft.com" }
 ]
-description = "LLM-based people simulation for design, validation and insight generation in business."
+description = "Python library for simulating people, interactions and environments with language models."
 readme = "README.md"
 requires-python = ">=3.10"
 classifiers = [
@@ -24,7 +42,6 @@ classifiers = [
 dependencies = [
     "pandas",
     "openpyxl>=3.1",
-    "pytest", "pytest-cov", "pytest-timeout", "pytest-html", "pytest-rerunfailures>=16.7,<17",
     "openai >= 1.65", 
     "httpx",
     "tiktoken",
@@ -39,6 +56,10 @@ dependencies = [
     "textdistance",
     "scipy"
 ]
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-cov", "pytest-timeout", "pytest-html", "pytest-rerunfailures>=16.7,<17"]
+claude-channel = ["mcp>=1.12,<2"]
 
 [project.urls]
 "Homepage" = "https://github.com/microsoft/tinytroupe"
@@ -59,7 +80,6 @@ markers = [
   "core: mark a test as a core test for quick validation after important modifications",
   "slow: mark a test as slow running (excluded from core tests)",
   "gpt41mini: mark a test for gpt-4.1-mini model compatibility testing",
-  "real_llm: test uses a real model outside the observable TinyTroupe client (e.g. a notebook kernel)",
+  "real_llm: declared model-dependent test eligible for full-test retries/pass@k; not evidence of fresh or paid inference",
 ]
 addopts = "--cov=tinytroupe --cov-report=html --cov-report=xml --junit-xml=test-results.xml --html=test-report.html --self-contained-html"
-timeout_exit = 0

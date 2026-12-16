@@ -13,7 +13,6 @@ import pytest
 import os
 import logging
 import base64
-import hashlib
 
 logger = logging.getLogger("tinytroupe")
 
@@ -180,6 +179,7 @@ class TestSeeWithImages:
         assert not last_episode["content"]["stimuli"][0].get("images")
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_see_with_single_image(self, setup):
         """see() with a single image should register it and produce a description."""
         agent = create_oscar_the_architect()
@@ -193,6 +193,7 @@ class TestSeeWithImages:
         assert agent._image_registry["img_1"] == GAZPACHO_JPG
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_see_with_multiple_images(self, setup):
         """see() with multiple images should register all of them."""
         agent = create_oscar_the_architect()
@@ -208,25 +209,41 @@ class TestSeeWithImages:
         assert "img_2" in stimulus["images"]
 
     @pytest.mark.core
-    def test_see_image_description_caching(self, setup):
-        """Description for the same image content should be cached across agents."""
+    def test_see_image_description_caching(self, setup, monkeypatch):
+        """Share descriptions only for matching images, viewer context and vision profile."""
+        from tinytroupe import config_manager
+        from tinytroupe.clients import client
+        from tinytroupe.model_profiles import ModelProfile
+
+        settings = config_manager.resolve_model("vision").settings
+        monkeypatch.setitem(config_manager.profiles.definitions, "second-vision", ModelProfile(
+            "second-vision", {**settings, "api_type": "openai", "model": "second-vision"},
+        ))
+        calls = []
+
+        def describe(messages, **kwargs):
+            calls.append(config_manager.get("model"))
+            return {"content": "Test image description."}
+
         # Clear the class-level cache (use assignment in case no TinyPerson
         # was instantiated yet and the class attribute does not exist)
         TinyPerson._image_description_cache = {}
 
         agent1 = create_oscar_the_architect()
+        monkeypatch.setattr(client(component=agent1, operation="vision").transport, "send_message", describe)
         agent1.see(images=GAZPACHO_JPG, description="A bottle")
 
         agent2 = create_lisa_the_data_scientist()
         agent2.see(images=GAZPACHO_JPG, description="A bottle")
 
-        # Cache key is computed by _describe_images as sha256 of the sorted
-        # image hashes joined with "|", so for a single image it is the
-        # sha256 of the image's own hash string.
-        img_hash = hash_image(GAZPACHO_JPG)
-        cache_key = hashlib.sha256(img_hash.encode()).hexdigest()
-        assert cache_key in TinyPerson._image_description_cache
+        assert calls == [settings["model"]]
+        agent2.model_profiles["vision"] = "second-vision"
+        monkeypatch.setattr(client(component=agent2, operation="vision").transport, "send_message", describe)
+        agent2.see(images=GAZPACHO_JPG, description="A bottle")
+        agent2.see(images=GAZPACHO_JPG, description="Read the label")
+        assert calls == [settings["model"], "second-vision", "second-vision"]
 
+    @pytest.mark.real_llm
     def test_see_diverse_images(self, setup):
         """Agent should be able to see diverse image types."""
         agent = create_oscar_the_architect()
@@ -330,6 +347,7 @@ class TestStimulusDictContents:
     """Tests verifying that the stimulus dict carries image_description and image_refs."""
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_stimulus_contains_image_description(self, setup):
         """see() with an image should embed image_description in the stimulus."""
         agent = create_oscar_the_architect()
@@ -344,6 +362,7 @@ class TestStimulusDictContents:
             "image_description should be non-empty."
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_stimulus_contains_image_refs(self, setup):
         """see() with images should embed image_refs mapping IDs to file paths."""
         agent = create_oscar_the_architect()
@@ -376,6 +395,7 @@ class TestImageDescriptionExtraction:
     """Tests for _extract_and_store_image_descriptions_from_episode."""
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_no_eager_semantic_store(self, setup):
         """see() should NOT eagerly store image_description in semantic memory.
 

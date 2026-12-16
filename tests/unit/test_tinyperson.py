@@ -15,6 +15,7 @@ from tinytroupe import config_manager
 from testing_utils import *
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_act(setup):
 
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
@@ -179,6 +180,7 @@ def test_memory_prompt_preserves_content_beyond_display_limit(setup, monkeypatch
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_act_reads_earlier_message_beyond_display_limit(setup, monkeypatch):
     """A real model must retain a long document after a later conversational stimulus."""
     monkeypatch.setitem(config_manager._config, "max_content_display_length", 64)
@@ -228,6 +230,7 @@ def test_system_prompt_includes_current_cognitive_state(setup):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_recall_last_user_statement_excludes_simulation_control(setup):
     """An agent must recall the user's statement, not the internal turn-control cue."""
     agent = create_lisa_the_data_scientist()
@@ -262,6 +265,7 @@ def test_system_prompt_tracks_agent_accessibility(setup, remove_all):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_act_addresses_contact_from_cognitive_state(setup):
     """A real model must see a contact provided only through accessibility state."""
     agent = create_oscar_the_architect()
@@ -341,6 +345,7 @@ def test_contextual_retrieval_query_is_bounded(setup, monkeypatch, text):
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_contextual_retrieval_with_large_history_real_embeddings(setup, monkeypatch):
     """A real embedding request must still retrieve source facts after a long history."""
     monkeypatch.setitem(
@@ -376,6 +381,7 @@ def test_define_several(setup):
         assert "GPT-3" in agent._persona["skills"], f"{agent.name} should have GPT-3 as a skill."
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_socialize(setup):
     # Test that socializing with another agent works as expected
     an_oscar = create_oscar_the_architect()
@@ -390,6 +396,7 @@ def test_socialize(setup):
         assert contains_action_content(actions, agent_first_name(other)), f"{agent.name} should mention {other.name}'s first name in the TALK action, since they are friends."
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_see(setup):
     # Test that seeing a visual stimulus works as expected
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
@@ -410,6 +417,7 @@ def test_see(setup):
                 break
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_think(setup):
     """A thought to address others must produce speech when a listener is reachable."""
     listener = TinyPerson("Mira Stonebridge")
@@ -421,6 +429,7 @@ def test_think(setup):
         assert any("life is wonderful" in text.casefold() for text in speech), (agent.name, speech)
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_internalize_goal(setup):
     """Look for the internalized goal in private thought, not in public speech."""
     for agent in [create_oscar_the_architect(), create_lisa_the_data_scientist()]:
@@ -508,6 +517,7 @@ def test_specification_roundtrip_preserves_typed_memory(setup, tmp_path, use_fil
 
 
 @pytest.mark.core
+@pytest.mark.real_llm
 def test_loaded_specification_answers_from_preserved_memory(setup, tmp_path):
     """A real resumed actor must use information received before saving."""
     agent = create_oscar_the_architect()
@@ -530,6 +540,7 @@ def test_loaded_specification_answers_from_preserved_memory(setup, tmp_path):
     assert terminates_with_action_type(actions, "DONE")
 
 
+@pytest.mark.real_llm
 def test_programmatic_definitions(setup):
     for agent in [create_oscar_the_architect_2(), create_lisa_the_data_scientist_2()]:
         agent.listen_and_act("Tell me a bit about your life.")

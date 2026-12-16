@@ -242,7 +242,7 @@ def apply_replacements(content, proposed_turn, result, actor_model):
     return revised
 
 
-def _send(prompt_name, context, schema):
+def _send(prompt_name, context, schema, component="ActionGenerator"):
     """Send complete evidence, including actual image parts, through the native client."""
     prompt = (PROMPTS / prompt_name).read_text(encoding="utf-8", errors="replace")
     if "selected_action_option" in context.get("grounding_context", {}):
@@ -268,7 +268,7 @@ def _send(prompt_name, context, schema):
                 prompt += "\n\n" + (PROMPTS / "audit_alignment.mustache").read_text(
                     encoding="utf-8", errors="replace",
                 ).strip()
-    response = send_evidence_request(prompt, context, schema)
+    response = send_evidence_request(prompt, context, schema, component)
     if not isinstance(response, dict) or not isinstance(response.get("content"), str):
         raise TurnGroundingError(
             "The grounding model returned no structured response.",
@@ -279,7 +279,7 @@ def _send(prompt_name, context, schema):
 
 def ground_turn(
     messages, proposed_turn, actor_model, incoming_state, max_corrections=2,
-    selected_option=None, check_grounding=True,
+    selected_option=None, check_grounding=True, *, component="ActionGenerator",
 ):
     """Check and, if necessary, repair a complete turn before any commitment.
 
@@ -318,7 +318,7 @@ def ground_turn(
         result = parse_result(
             _send("turn_grounding.mustache", context, response_model(
                 proposal, selected_option, check_grounding,
-            )), proposal, selected_option, check_grounding,
+            ), component), proposal, selected_option, check_grounding,
         )
         if not result.defects:
             return proposal, diagnostics
@@ -331,7 +331,7 @@ def ground_turn(
                 proposal, diagnostics,
             )
         repair_context = {**context, "reported_defects": report}
-        repaired = _send("turn_repair.mustache", repair_context, repair_model(proposal, result))
+        repaired = _send("turn_repair.mustache", repair_context, repair_model(proposal, result), component)
         revised = apply_replacements(
             repaired, proposal, result, actor_model,
         )

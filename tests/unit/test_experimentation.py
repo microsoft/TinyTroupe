@@ -64,6 +64,7 @@ def test_passtrough_name():
 
     assert real_name == "option3"
 
+@pytest.mark.real_llm
 def test_proposition_with_tinyperson(setup):
     oscar = create_oscar_the_architect()
     oscar.listen_and_act("Tell me a bit about your travel preferences.")
@@ -74,6 +75,7 @@ def test_proposition_with_tinyperson(setup):
     false_proposition = Proposition(claim="Oscar writes a novel about how cats are better than dogs.")
     assert false_proposition.check(target=oscar) == False
 
+@pytest.mark.real_llm
 def test_proposition_with_tinyperson_at_multiple_points(setup):
     oscar = create_oscar_the_architect()
     oscar.listen_and_act("Tell me a bit about your travel preferences.")
@@ -92,6 +94,7 @@ def test_proposition_with_tinyperson_at_multiple_points(setup):
     assert proposition.check() == False # the _same_ proposition is no longer true, because Oscar changed subjects
 
 
+@pytest.mark.real_llm
 def test_proposition_with_tinyworld(setup, focus_group_world):
     world = focus_group_world
     world.broadcast("Discuss the comparative advantages of dogs and cats.")
@@ -103,6 +106,7 @@ def test_proposition_with_tinyworld(setup, focus_group_world):
     false_proposition = Proposition(target=world, claim="There's a discussion about whether porto wine vs french wine.")
     assert false_proposition.check() == False
 
+@pytest.mark.real_llm
 def test_proposition_with_multiple_targets(setup):
     oscar = create_oscar_the_architect()
     lisa = create_lisa_the_data_scientist()
@@ -118,6 +122,7 @@ def test_proposition_with_multiple_targets(setup):
     false_proposition = Proposition(target=targets, claim="Oscar writes a novel about how cats are better than dogs.")
     assert false_proposition.check() == False
 
+@pytest.mark.real_llm
 def test_proposition_class_method(setup):
     oscar = create_oscar_the_architect()
     oscar.listen_and_act("Tell me a bit about your travel preferences.")

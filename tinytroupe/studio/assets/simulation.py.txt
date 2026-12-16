@@ -1,0 +1,13 @@
+"""Edit this program and brief.md together. Nothing runs on import."""
+
+from tinytroupe.studio.starters import run_pilot
+
+
+def study(run, publish):
+    """The CLI supplies a new run record and a callback for visible progress."""
+    run_pilot(run, publish, rounds=2)
+
+
+def resume(run, publish, state):
+    """Continue this pilot. Replace this hook too if you replace the procedure."""
+    run_pilot(run, publish, rounds=run["rounds"], resume_state=state)

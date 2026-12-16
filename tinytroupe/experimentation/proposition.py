@@ -22,11 +22,13 @@ class Proposition:
         last_n: int = None,
         double_check: bool = False,
         precondition_function=None,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         """
         Define a proposition as a (textual) claim about a target, which can be a TinyWorld, a TinyPerson or several of any.
         The proposition's truth value can then either be checked as a boolean or computed as an integer score denoting the degree of truth.
-        Evaluations use the configured `MODEL`, shared with generation and analysis.
+        Evaluations use the proposition's text profile, independently of its target.
 
         Sometimes a proposition is better used in an implicative way, i.e., as a claim that is true or false depending on the context. For example, when
         considering the latest agent action, the proposition might be applicable only to certain agent action types. To allow this,
@@ -49,6 +51,7 @@ class Proposition:
 
         """
 
+        self.model_profiles = dict(model_profiles or {})
         self.claim = claim
         self.targets = self._target_as_list(target)
         self.include_personas = include_personas
@@ -84,6 +87,7 @@ class Proposition:
             last_n=self.last_n,
             double_check=self.double_check,
             precondition_function=self.precondition_function,
+            model_profiles=self.model_profiles,
         )
         return new_prop
 
@@ -166,6 +170,7 @@ class Proposition:
             rendered_claim = render(self.claim, claim_variables)
 
             self.llm_chat = LLMChat(
+                component=self,
                 system_prompt="""
                                         You are a system that evaluates whether a proposition is true or false with respect to a given context. This context
                                         always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment
@@ -279,6 +284,7 @@ class Proposition:
             rendered_claim = render(self.claim, claim_variables)
 
             self.llm_chat = LLMChat(
+                component=self,
                 system_prompt=f"""
                                         You are a system that computes an integer score (between {Proposition.MIN_SCORE} and {Proposition.MAX_SCORE}, inclusive) about how much a proposition is true or false with respect to a given context. 
                                         This context always refers to a multi-agent simulation. The proposition is a claim about the behavior of the agents or the state of their environment in the simulation.

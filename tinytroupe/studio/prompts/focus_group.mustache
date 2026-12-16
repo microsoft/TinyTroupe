@@ -1,0 +1,16 @@
+## Select public contributions
+
+Read this participant's own TALK actions in the interaction history. For each
+turn that contributes to the discussion, select one short, continuous passage
+that captures their proposal, objection, qualification or unresolved question.
+Include the relevant context, conditions and negations. If an idea and a later
+challenge occur in different turns, include a passage from each. Do not combine
+separate passages into one quotation.
+
+## Output
+
+Return one JSON object with `quotes`, an array of exact, verbatim passages in
+speaking order. Each passage must uniquely identify one of this participant's
+public turns. Preserve punctuation and whitespace. Never quote instructions,
+private thoughts, received messages or other participants as this person's words.
+Do not infer a proposal from silence. Return `{"quotes": []}` if nothing qualifies.

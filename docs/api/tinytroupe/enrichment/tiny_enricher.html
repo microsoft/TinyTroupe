@@ -35,7 +35,8 @@ import tinytroupe.utils as utils
 
 class TinyEnricher(JsonSerializableRegistry):
 
-    def __init__(self, use_past_results_in_context=False) -&gt; None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -&gt; None:
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
 
         self.context_cache = []
@@ -69,7 +70,7 @@ class TinyEnricher(JsonSerializableRegistry):
                 base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
             )
             messages.extend(rendered if attempt == 0 else rendered[1:])
-            next_message = client().send_message(
+            next_message = client(component=self).send_message(
                 messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
             )
 
@@ -109,7 +110,7 @@ class TinyEnricher(JsonSerializableRegistry):
 <dl>
 <dt id="tinytroupe.enrichment.tiny_enricher.TinyEnricher"><code class="flex name class">
 <span>class <span class="ident">TinyEnricher</span></span>
-<span>(</span><span>use_past_results_in_context=False)</span>
+<span>(</span><span>use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None)</span>
 </code></dt>
 <dd>
 <div class="desc"><p>A mixin class that provides JSON serialization, deserialization, and subclass registration.</p></div>
@@ -119,7 +120,8 @@ class TinyEnricher(JsonSerializableRegistry):
 </summary>
 <pre><code class="python">class TinyEnricher(JsonSerializableRegistry):
 
-    def __init__(self, use_past_results_in_context=False) -&gt; None:
+    def __init__(self, use_past_results_in_context=False, *, model_profiles: dict[str, str] | None = None) -&gt; None:
+        self.model_profiles = dict(model_profiles or {})
         self.use_past_results_in_context = use_past_results_in_context
 
         self.context_cache = []
@@ -153,7 +155,7 @@ class TinyEnricher(JsonSerializableRegistry):
                 base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
             )
             messages.extend(rendered if attempt == 0 else rendered[1:])
-            next_message = client().send_message(
+            next_message = client(component=self).send_message(
                 messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
             )
 
@@ -228,7 +230,7 @@ rather than returning content that violates the declared bound.</p></div>
             base_module_folder=&#34;enrichment&#34;, rendering_configs=rendering_configs,
         )
         messages.extend(rendered if attempt == 0 else rendered[1:])
-        next_message = client().send_message(
+        next_message = client(component=self).send_message(
             messages, temperature=1.0, frequency_penalty=0.0, presence_penalty=0.0
         )
 

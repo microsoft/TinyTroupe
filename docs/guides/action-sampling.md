@@ -124,7 +124,11 @@ check is not scientific validation.
 ## Configuration
 
 ```ini
-[OpenAI]
+[Models]
+TEXT=main
+
+[Model:main]
+API_TYPE=openai
 MODEL=gpt-6-luna
 REASONING_EFFORT=medium
 
@@ -140,7 +144,7 @@ ENABLE_DIRECT_CORRECTION=False
 ```
 
 `MAX_ATTEMPTS` here belongs to `[ActionGenerator]`, not the separate transport
-retry setting in `[OpenAI]`. An empty seed uses system entropy. An integer
+retry setting in `[Models.Requests]` or a model profile. An empty seed uses system entropy. An integer
 creates separate reproducible streams identified by agent name.
 
 The corresponding `config_manager` keys have the `action_generator_` prefix,
@@ -166,13 +170,15 @@ change verification or sampling settings in the middle of a pending turn.
 
 The library, repository-root and shared examples configurations use `medium`
 reasoning effort. Selected straightforward notebooks explicitly use `low`; see
-the [examples profiles](../../examples/README.md#reasoning-effort-profiles).
+the [examples profiles](../../examples/notebooks/README.md#reasoning-effort-profiles).
 Restart the kernel and rerun setup after changing configuration; existing
 generators retain their action-verification settings.
 
 Text proposals, distribution checks, repairs and realizations use the configured
-main model. Image-bearing requests use `VISION_MODEL`, which falls back to the
-main model. There is no stage-specific checker-model setting.
+text profile unless a component has an assignment. Image-bearing requests
+use `VISION`, which defaults to the effective text profile. To give verification
+and repair a separate text profile, use `[ActionGenerator.Models] TEXT = profile-name`;
+see [model profiles](model-profiles.md).
 
 ## Commitment, corrections and failure
 
@@ -233,7 +239,7 @@ inspect committed history and actual tool feedback separately.
 position and last selection. A seed alone is insufficient to resume a simulation.
 TinyPerson serialization also preserves the generator and pending choice; when
 saving a specification for resumption, include both memory and mental state.
-The [configuration reference](../../README.md#external-action-sampling) describes
+The [configuration reference](runtime-configuration.md#external-action-sampling) describes
 the integration with simulation checkpoints.
 
 Use a fresh simulation cache when adopting sampling. Older checkpoints without

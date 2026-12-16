@@ -1,0 +1,893 @@
+{
+  "template": "market-research",
+  "study_label": "Bottled Gazpacho Market Research",
+  "question": "How closely did the behavior-corrected simulation reproduce shoppers’ interest in bottled gazpacho?",
+  "description": "Compare 50 simulated shoppers’ purchase-intent ratings with 50 human survey votes on the same five-point scale. Inspect the saved public answers or edit the offline analysis; neither requires a new interview.",
+  "default_blocks": [
+    "comparison",
+    "population",
+    "stimuli",
+    "findings",
+    "conversation"
+  ],
+  "model": "gpt-6-luna",
+  "backend": "openai",
+  "model_settings": {
+    "source": "Saved configuration at import, cell 1, output 0. The introduction warns that later settings changes were not rerun. The effective reasoning effort for individual turns is not established by the saved output.",
+    "parameters": {
+      "max_completion_tokens": 128000,
+      "timeout": 1200,
+      "max_attempts": 5,
+      "cache_api_calls": false
+    }
+  },
+  "source": "examples/Bottled Gazpacho Market Research.ipynb · Git blob 672126363ed0cc5c8c71b749980455322c3e130b · recorded from Git blob 0f91f13c1511f0b076b09229d832ad8af932d4df at revision 8449140d1fef6be67660baff49eb4f68dead0782 (then named “Bottled Gazpacho Market Research 5 (with behavior correction).ipynb”), which differs only in its title heading · public answers: cell 31; extracted ratings: cells 35, 37–40. All cell and output indices are zero-based.",
+  "rating_scale": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "rating_control": "Survey respondents",
+  "rating_reference": "data/empirical/07.19.2025 - Market Research - Bottled Gazpacho - Raw Data.csv · Git blob b631174d384379ff63194a561cfd7f058c9ae373 · Vote column only, aggregated across 50 survey records; loaded by notebook cell 46.",
+  "comparison_title": "No simulated shopper chose 5; seven survey respondents did",
+  "comparison_summary": "The most common simulated rating was 2: 18 of 50 shoppers, compared with 9 of 50 survey respondents. The average ratings were closer (2.64 versus 2.86), but matching the human distribution would require moving 24% of simulated responses to another rating.",
+  "comparison_caption": "Likelihood of buying bottled gazpacho · 1 = would never buy; 5 = would certainly buy",
+  "comparison_test_note": "The notebook reports a Welch mean difference of −0.22 rating points (simulation minus survey; 95% CI −0.69 to +0.25; p = 0.356). Its two-sample Kolmogorov–Smirnov statistic was 0.14 (reported p = 0.717). The five-point scale has ties; neither test establishes equivalence. Saved results: cells 53 and 57, output 0 in each.",
+  "comparison": {
+    "Simulated shoppers": {
+      "1": 6,
+      "2": 18,
+      "3": 14,
+      "4": 12,
+      "5": 0
+    },
+    "Survey respondents": {
+      "1": 11,
+      "2": 9,
+      "3": 13,
+      "4": 10,
+      "5": 7
+    }
+  },
+  "denominators": {
+    "Simulated shoppers": {
+      "answered": 50,
+      "asked": 50
+    },
+    "Survey respondents": {
+      "answered": 50,
+      "asked": 50
+    }
+  },
+  "procedure_steps": [
+    {
+      "title": "Build an adult shopper sample",
+      "detail": "The saved sampling plan contains 20 groups totaling 50 slots. Age band and gender were specified jointly as sampling weights, not as matched pairs of individuals. Food tastes and shopping habits are simulation assumptions.",
+      "source": "Sampling dimensions and plan: cells 18–19, output 0 in each. Generated minibios: cell 22, output 0."
+    },
+    {
+      "title": "Ask about the same supermarket product",
+      "detail": "The notebook enables reasoning, quality checks and regeneration, with a threshold of 5 and up to five attempts. Each simulated shopper receives an introduction and the same product question: give a rating from 1 to 5 and a reason. The world does not broadcast untargeted replies to other shoppers.",
+      "source": "Correction settings: cell 17. World: cell 28. Public prompts: cell 30, outputs 0 and 4. One simulated step: cell 31."
+    },
+    {
+      "title": "Compare distributions, not individuals",
+      "detail": "Tabulate the extracted ratings on the full five-point scale, keeping missing responses out of the valid denominator. Compare them with aggregate votes from the separate survey. Read the shoppers’ public answers for examples, not estimates of how common a reason was.",
+      "source": "Extraction and counts: cells 35, 37, 38 and 40, output 0 in each. Survey import: cell 46. Statistical results: cells 53 and 57, output 0 in each."
+    }
+  ],
+  "population": [
+    "50 simulated American adult shoppers with published minibios and public answers.",
+    "50 human respondents in a separate survey; only aggregate counts are included."
+  ],
+  "sample": {
+    "frame": "Simulated American adult shoppers",
+    "target": 50,
+    "group_label": "Age band",
+    "outcome_label": "Extracted purchase intent (1–5)",
+    "method": "Ages come from the simulated minibios, not the survey file. The age bands shown describe the generated sample; they are not quotas. Each profile shows the opening sentence of its published minibio and its separately extracted rating.",
+    "source": "Cell 18, output 0: age bands. Cell 22, output 0: simulated minibios. Cell 35, output 0: named extracted ratings; also displayed in cell 37, output 0.",
+    "members": [
+      {
+        "name": "Tara Winslow",
+        "group": "35–44",
+        "bio": "Tara Winslow is a 39 year old Accounts payable clerk, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Stephanie Russo",
+        "group": "35–44",
+        "bio": "Stephanie Russo is a 39 year old Patient scheduling coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Susan Gallagher",
+        "group": "45–54",
+        "bio": "Susan Gallagher is a 49 year old Billing coordinator, American, currently living in Minneapolis, Minnesota, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Colin Hayes",
+        "group": "35–44",
+        "bio": "Colin Hayes is a 39 year old Apartment maintenance technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Jennifer Larkin",
+        "group": "45–54",
+        "bio": "Jennifer Larkin is a 49 year old Dental office billing coordinator, American, currently living in Westerville, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Erica Vaughn",
+        "group": "35–44",
+        "bio": "Erica Vaughn is a 39 year old Payroll and accounts payable clerk, American, currently living in West Allis, Wisconsin, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Alyssa Monroe",
+        "group": "25–34",
+        "bio": "Alyssa Monroe is a 31 year old Dental office scheduling coordinator, American, currently living in Milwaukee, Wisconsin, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Natalie Pierce",
+        "group": "25–34",
+        "bio": "Natalie Pierce is a 29 year old Auto insurance claims processor, American, currently living in Minneapolis, Minnesota, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Ryan DeLuca",
+        "group": "25–34",
+        "bio": "Ryan DeLuca is a 29 year old HVAC service technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Monica Sutter",
+        "group": "45–54",
+        "bio": "Monica Sutter is a 49 year old Office and purchasing coordinator, American, currently living in Madison, Wisconsin, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Marjorie Ellis",
+        "group": "65+",
+        "bio": "Marjorie Ellis is a 68 year old Part-time billing clerk; formerly a municipal administrative assistant, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Martin Ellsworth",
+        "group": "55–64",
+        "bio": "Martin Ellsworth is a 59 year old Building maintenance technician, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Megan Hollowell",
+        "group": "35–44",
+        "bio": "Megan Hollowell is a 39 year old Patient scheduling and billing coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Douglas Wayne Barlow",
+        "group": "65+",
+        "bio": "Douglas Wayne Barlow is a 68 year old Retired municipal maintenance electrician, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Scott Abernathy",
+        "group": "45–54",
+        "bio": "Scott Abernathy is a 49 year old Building maintenance supervisor, American, currently living in St.",
+        "outcome": "2"
+      },
+      {
+        "name": "Kimberly Renee Foster",
+        "group": "45–54",
+        "bio": "Kimberly Renee Foster is a 49 year old School district payroll clerk, American, currently living in Parma, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Miles Donovan",
+        "group": "25–34",
+        "bio": "Miles Donovan is a 31 year old Service dispatcher, American, currently living in St.",
+        "outcome": "4"
+      },
+      {
+        "name": "Nicole Harper",
+        "group": "35–44",
+        "bio": "Nicole Harper is a 39 year old Patient scheduling coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Craig Matthews",
+        "group": "45–54",
+        "bio": "Craig Matthews is a 49 year old Maintenance mechanic, American, currently living in Parma, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Owen Calloway",
+        "group": "25–34",
+        "bio": "Owen Calloway is a 31 year old Water distribution maintenance technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Ethan Parker",
+        "group": "25–34",
+        "bio": "Ethan Parker is a 31 year old Building Inspector, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Jeffrey Landry",
+        "group": "45–54",
+        "bio": "Jeffrey Landry is a 49 year old Fleet maintenance foreman, American, currently living in Parma, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Cynthia Palmer",
+        "group": "55–64",
+        "bio": "Cynthia Palmer is a 59 year old Patient scheduling coordinator, American, currently living in Tacoma, Washington, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Wesley Garner",
+        "group": "35–44",
+        "bio": "Wesley Garner is a 39 year old Shipping and receiving clerk, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Barbara Jean Whitcomb",
+        "group": "65+",
+        "bio": "Barbara Jean Whitcomb is a 68 year old Retired school administrative secretary and family caregiver, American, currently living in Mechanicsburg, Pennsylvania, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Todd Harrington",
+        "group": "45–54",
+        "bio": "Todd Harrington is a 49 year old Building maintenance worker, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Heather Donnelly",
+        "group": "35–44",
+        "bio": "Heather Donnelly is a 39 year old Payroll and office administrator, American, currently living in Westerville, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Aaron Whitfield",
+        "group": "35–44",
+        "bio": "Aaron Whitfield is a 39 year old Public works operations dispatcher, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Adam Fletcher",
+        "group": "35–44",
+        "bio": "Adam Fletcher is a 39 year old Fleet maintenance supervisor, American, currently living in Tacoma, Washington, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Rebecca Langford",
+        "group": "35–44",
+        "bio": "Rebecca Langford is a 39 year old Dental office front-desk coordinator, American, currently living in Columbus, Ohio, USA.",
+        "outcome": "3"
+      },
+      {
+        "name": "Gregory Lawson",
+        "group": "55–64",
+        "bio": "Gregory Lawson is a 58 year old Maintenance technician, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Patricia Ann Keller",
+        "group": "55–64",
+        "bio": "Patricia Ann Keller is a 59 year old Part-time billing clerk, American, currently living in Toledo, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Caleb Moreno",
+        "group": "25–34",
+        "bio": "Caleb Moreno is a 32 year old Building maintenance technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Marilyn Kessler",
+        "group": "55–64",
+        "bio": "Marilyn Kessler is a 59 year old Payroll and accounts payable coordinator, American, currently living in West Allis, Wisconsin, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Jason McKenna",
+        "group": "35–44",
+        "bio": "Jason McKenna is a 39 year old Commercial HVAC service technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Denise Whitmore",
+        "group": "55–64",
+        "bio": "Denise Whitmore is a 58 year old Payroll and accounts payable clerk, American, currently living in Parma, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Dylan Reeves",
+        "group": "25–34",
+        "bio": "Dylan Reeves is a 31 year old Apartment maintenance technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Stephen Caldwell",
+        "group": "45–54",
+        "bio": "Stephen Caldwell is a 49 year old Maintenance electrician, American, currently living in Tacoma, Washington, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Eric Callahan",
+        "group": "45–54",
+        "bio": "Eric Callahan is a 49 year old Dispatch and inventory coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Benjamin Ortiz",
+        "group": "35–44",
+        "bio": "Benjamin Ortiz is a 39 year old Payroll and benefits technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Raymond Sullivan",
+        "group": "55–64",
+        "bio": "Raymond Sullivan is a 60 year old Maintenance supervisor, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "4"
+      },
+      {
+        "name": "Janet McCormick",
+        "group": "55–64",
+        "bio": "Janet McCormick is a 58 year old Payroll and accounts payable clerk, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Melissa Carter",
+        "group": "35–44",
+        "bio": "Melissa Carter is a 39 year old Medical billing coordinator, American, currently living in Indianapolis, Indiana, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Diane Holloway",
+        "group": "55–64",
+        "bio": "Diane Holloway is a 59 year old Payroll and accounts clerk, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Kathleen Mercer",
+        "group": "55–64",
+        "bio": "Kathleen Mercer is a 59 year old Part-time dental office receptionist, American, currently living in Dayton, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Daniel Whitaker",
+        "group": "45–54",
+        "bio": "Daniel Whitaker is a 49 year old Facilities maintenance supervisor, American, currently living in Westerville, Ohio, United States.",
+        "outcome": "2"
+      },
+      {
+        "name": "Lauren Mitchell",
+        "group": "35–44",
+        "bio": "Lauren Mitchell is a 39 year old Dental insurance coordinator, American, currently living in Minneapolis, Minnesota, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Erin McAllister",
+        "group": "35–44",
+        "bio": "Erin McAllister is a 39 year old Dental office receptionist and administrative coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "3"
+      },
+      {
+        "name": "Marcus Bennett",
+        "group": "35–44",
+        "bio": "Marcus Bennett is a 39 year old Apartment Maintenance Technician, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "1"
+      },
+      {
+        "name": "Nathaniel Brooks",
+        "group": "35–44",
+        "bio": "Nathaniel Brooks is a 39 year old Facilities coordinator, American, currently living in Columbus, Ohio, United States.",
+        "outcome": "2"
+      }
+    ]
+  },
+  "stimuli": {
+    "Opening question": "We are performing some market research and need to know you more. Can you please present yourself and also list your top-10 interests?",
+    "Purchase-intent question": "Gazpacho is a cold, blended vegetable soup originally from Spain, made mainly with tomatoes, cucumbers, peppers, and olive oil. We are considering offering it in supermarkets near you. Would you consider purchasing ready-to-drink bottled gazpacho if it was available at your local supermarket? How much do you like this idea? Please rate your propensity of purchasing it (from 1 to 5), where: - 1: would NEVER buy it. Note that IT IS OK to give this extreme and impulsive answer if it is how you feel, as it is part of the human experience. - 2: very unlikely, but not impossible. - 3: maybe I would buy it, not sure. - 4: it is very likely. - 5: would CERTAINLY buy it. Note that IT IS OK to give this extreme and impulsive answer if it is how you feel, as it is part of the human experience. Please just give your number and justification, and then you are done. Giving a number helps us compile the data, so use it please."
+  },
+  "turns": [
+    {
+      "id": "g2",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Scott Abernathy",
+      "text": "2 — Very unlikely, but not impossible. Cucumber is a drawback for me, and I prefer mild, low-acid flavors. Being blended sounds good for the texture, but I can’t tell whether the flavor would be gentle enough.",
+      "source": "Simulated shopper · cell 31, output 2"
+    },
+    {
+      "id": "g5",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Alyssa Monroe",
+      "text": "I’m Alyssa Monroe, 31, and I coordinate scheduling and front-desk administration at a small general dentistry practice here in Milwaukee. My ten biggest interests are: 1. Trying unfamiliar foods and flavor combinations 2. Cooking at home and adapting recipes to what I have 3. Browsing grocery stores and neighborhood markets 4. Making vegetable soups 5. Collecting practical weeknight recipes 6. Hosting casual dinners for a few people 7. Listening to podcasts or playlists while I cook 8. Walking in Milwaukee parks and along the lakefront 9. Finding a good café for a relaxed conversation 10. Keeping household routines manageable I’d rate the bottled gazpacho idea a 4—very likely. I like chilled foods, and a tomato-based vegetable soup sounds appealing; I’m also happy to try new food combinations. I’d still look at the price before buying, of course.",
+      "source": "Simulated shopper · cell 31, output 5"
+    },
+    {
+      "id": "g8",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Marjorie Ellis",
+      "text": "1. I would never buy the bottled gazpacho as described. Cucumber is a main ingredient, and I strongly avoid it.",
+      "source": "Simulated shopper · cell 31, output 8"
+    },
+    {
+      "id": "g11",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Natalie Pierce",
+      "text": "3 — maybe I’d buy it, but I’m not sure. The chilled tomato-and-vegetable flavors sound appealing, but I usually prefer some texture, and bottled gazpacho would be a different format from the versions I’ve had.",
+      "source": "Simulated shopper · cell 31, output 11"
+    },
+    {
+      "id": "g14",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Stephanie Russo",
+      "text": "I’m Stephanie Russo, 39, from Columbus, and I coordinate patient scheduling at a dental office. My top ten interests are: local library holds, audiobooks for car rides, a familiar comedy series, taking the kids to parks, school events, inexpensive community activities, browsing grocery-store weekly ads, comparing prices, small home projects, and catching up with a longtime friend over coffee or a casual meal. For the bottled gazpacho, I’d say **2 — very unlikely, but not impossible**. Tomatoes and cucumber sound appealing as ingredients, but I haven’t had gazpacho, and a cold blended soup isn’t an easy yes for me. With no price or trusted recommendation to go on, I’d probably pass for now.",
+      "source": "Simulated shopper · cell 31, output 14"
+    },
+    {
+      "id": "g17",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Tara Winslow",
+      "text": "I’m Tara Winslow, 39, in Columbus, Ohio. I work as an accounts payable clerk. My top ten interests are: 1. Making straightforward dinners at home, with enough for lunch the next day. 2. Browsing the library for mysteries. 3. Reading contemporary family novels. 4. Listening to local radio and familiar music. 5. Taking my daughter to the public library. 6. Going to her school events. 7. Finding inexpensive weekend activities to do together. 8. Watching home renovation shows. 9. Keeping a small herb pot on the kitchen windowsill. 10. Meeting a friend for coffee or an early dinner. 2 — I’d be very unlikely, but not impossible, to buy ready-to-drink bottled gazpacho. I love tomatoes and have had gazpacho homemade or at a restaurant, but the cold-soup format and cucumber make this a poor fit for me.",
+      "source": "Simulated shopper · cell 31, output 17"
+    },
+    {
+      "id": "g20",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Martin Ellsworth",
+      "text": "1. I’d never buy it. It’s cold and blended, and tomatoes and cucumber are out for me; if those peppers are sweet bell peppers, that’s another no.",
+      "source": "Simulated shopper · cell 31, output 20"
+    },
+    {
+      "id": "g23",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Jennifer Larkin",
+      "text": "I’m Jennifer Larkin, 49, and I coordinate billing at a dental practice in the Columbus area. My ten main interests are cooking dinner at home when I have time, vegetable soups, trying appealing recipes, browsing cookbooks and recipe cards, neighborhood walks, small get-togethers with friends, home organization, live music in a modest venue, crime or family drama series, and visiting farmers’ markets when the timing works. For bottled gazpacho, I’d say **2 — very unlikely, but not impossible**. I haven’t had gazpacho before. I do like that it’s cold and blended, but cucumber is an ingredient I dislike, so I’m not very inclined to buy it.",
+      "source": "Simulated shopper · cell 31, output 23"
+    },
+    {
+      "id": "g26",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Miles Donovan",
+      "text": "I’m Miles Donovan, 31, and I work as a service dispatcher for North Star Heating & Air in the Twin Cities. I coordinate residential heating and cooling calls. My top interests include: 1. Cooking weeknight meals and trying new ingredients 2. Exploring unfamiliar food and flavor combinations 3. Minnesota Twins baseball, especially a close game on the radio 4. Walking along the Mississippi River 5. Reading restaurant menus and grocery labels 6. Home improvement videos and practical repair advice 7. Podcasts about local history, sports, and everyday systems 8. Browsing farmers markets 9. Casual dinners with my partner or friends 10. Finding easy ways to make leftovers more interesting For bottled gazpacho, I’d say 4—very likely. The chilled format and tomato- forward, savory-sounding soup appeal to me. I’d still compare the price before buying.",
+      "source": "Simulated shopper · cell 31, output 26"
+    },
+    {
+      "id": "g29",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Ethan Parker",
+      "text": "I’m Ethan, 31, and I work as a building inspector for the City of Columbus. Outside work, I like cooking at home and trying new foods, though not every dinner has to be an experiment. Some of my main interests are: 1. Cooking dinners and soups at home 2. Trying unfamiliar foods and flavor combinations 3. Ordering something new at a casual restaurant 4. Visiting farmers’ markets now and then 5. Taking road trips 6. Browsing hardware stores 7. Going for neighborhood walks 8. Watching baseball 9. Watching comedy 10. Watching straightforward documentaries For the bottled gazpacho, I’d say 4 — it’s very likely I’d buy a bottle. I haven’t tried gazpacho, but the tomato and cucumber combination sounds appealing, and the bottled convenience is a plus. Price would still matter.",
+      "source": "Simulated shopper · cell 31, output 29"
+    },
+    {
+      "id": "g32",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Erica Vaughn",
+      "text": "2. Very unlikely, though not impossible. I like cucumber and sweet peppers, but gazpacho is served cold, and it could be tangier than I enjoy. I haven’t tried gazpacho, so buying a bottle would be a bit of a gamble.",
+      "source": "Simulated shopper · cell 31, output 32"
+    },
+    {
+      "id": "g35",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Megan Hollowell",
+      "text": "I’m Megan Hollowell, 39, and I coordinate patient scheduling and billing at a physical therapy clinic here in Columbus. My top ten interests are: reliable weeknight meals; keeping up with my kids’ school events and activities; library books and audiobooks, especially family stories and light mysteries; a familiar sitcom after the kids are in bed; short neighborhood walks; 1990s and 2000s pop and soft rock for the drive; home organization ideas; small get-togethers with friends; taking family photos; and local festivals and school fundraisers when they fit our schedule. For the bottled gazpacho, I’d say **4 — it’s very likely I’d buy it**. I like tomatoes and appreciate a convenient option now and then, and I’ve had ready-to-drink bottled gazpacho before. I’d check the ingredients for the particular product, but overall the idea appeals to me.",
+      "source": "Simulated shopper · cell 31, output 35"
+    },
+    {
+      "id": "g38",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Jeffrey Landry",
+      "text": "4 — very likely. The cold, blended tomato, cucumber, and pepper combination sounds appealing to me, especially if it tastes fresh and isn’t pasty. I haven’t had gazpacho, so I can’t say for sure how this particular bottled version tastes.",
+      "source": "Simulated shopper · cell 31, output 38"
+    },
+    {
+      "id": "g41",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Nicole Harper",
+      "text": "I’m Nicole, 39, and I’m a patient scheduling coordinator in Columbus. Ten things I’m interested in are: 1. Local school and community updates 2. Comfort sitcoms and crime dramas 3. Pop, R&B, and ’90s playlists 4. Library books and audiobooks 5. Short walks 6. Trying a manageable new recipe now and then 7. Browsing farmers’ markets 8. Small, useful home projects 9. Catching up with my sister over coffee or a call 10. My kids’ school and sports activities For bottled gazpacho, I’d say **2 — very unlikely, but not impossible**. I love tomatoes and cucumber as ingredients, but that doesn’t mean I’d like them blended into a cold soup. I usually prefer some distinct pieces and texture, so I’m not sure this would appeal to me. I’d also want to check the price and product details.",
+      "source": "Simulated shopper · cell 31, output 41"
+    },
+    {
+      "id": "g44",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Owen Calloway",
+      "text": "I’m Owen Calloway, 31, from Columbus. I work in water distribution maintenance for the city. Ten things I’m interested in are: 1. Cooking substantial meals at home 2. Making and eating different kinds of vegetable soup 3. Finding affordable recipes with familiar ingredients 4. Browsing grocery circulars and comparing unit prices 5. Trying a dish a friend recommends 6. Watching practical home-repair and cooking videos 7. Taking my daughter to the library 8. Going to affordable local minor-league baseball games 9. Walking the Scioto Mile with my daughter 10. Simple weekend outings that don’t take much planning For bottled gazpacho, I’d say 3 — maybe I’d buy it, not sure. I like tomatoes and cucumber, and chilled food can appeal to me, but I’m not big on a fully blended texture. I haven’t had gazpacho before, and the price would matter to me.",
+      "source": "Simulated shopper · cell 31, output 44"
+    },
+    {
+      "id": "g47",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Susan Gallagher",
+      "text": "I’m Susan Gallagher, and I work as a billing coordinator for a regional plumbing and building-supply wholesaler. My top ten interests are trying neighborhood restaurants, reading library books, watching home renovation shows, walking around lakes and neighborhood paths, listening to local radio, keeping up with longtime friends, comparing grocery prices, cooking something uncomplicated, visiting farmers markets, and watching baseball with family or friends. 3. Maybe I would buy ready-to-drink bottled gazpacho, but I’m not sure. The cold format and the listed vegetables sound appealing to me. I’ve had gazpacho in non-bottled forms, but not ready-to-drink bottled. I do prefer some texture, and I’d want to know how smooth it is and what it costs.",
+      "source": "Simulated shopper · cell 31, output 47"
+    },
+    {
+      "id": "g50",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Colin Hayes",
+      "text": "Hey, I’m Colin Hayes, 39, from Columbus. I do apartment maintenance, and I’m a husband and dad. Ten things I’m into: small home repairs, home improvements, Columbus-area sports, local radio, home-improvement podcasts, taking the kids to parks, library events, low-cost weekend activities, comparing grocery prices and substitutions, and cooking at home when the evening allows. For buying ready-to- drink bottled gazpacho at a local supermarket: 2 — very unlikely, but not impossible. I’ve had bottled gazpacho before, but I lean toward warm food. The peppers would be a concern if they’re sweet bell peppers; if not, that part may be different.",
+      "source": "Simulated shopper · cell 31, output 50"
+    },
+    {
+      "id": "g53",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Craig Matthews",
+      "text": "2 — very unlikely, but not impossible. It’s described as a blended soup, and I usually prefer some distinct pieces and texture, though I don’t know how smooth this one is. I haven’t had gazpacho before, so I’d want credible ingredient information or a recommendation from someone I trust before considering buying it.",
+      "source": "Simulated shopper · cell 31, output 53"
+    },
+    {
+      "id": "g56",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Monica Sutter",
+      "text": "3 — Maybe I’d buy it, but I’m not sure. The chilled tomato-based soup sounds appealing, but I’d want to see the price and the specific product details before deciding.",
+      "source": "Simulated shopper · cell 31, output 56"
+    },
+    {
+      "id": "g59",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Kimberly Renee Foster",
+      "text": "I’m Kimberly Foster, 49, and I work as a payroll clerk for a school district in the Cleveland area. My top ten interests are: cooking familiar dinners at home; trying an appealing new grocery item now and then; looking through supermarket weekly circulars; watching cooking and home-renovation programs; taking neighborhood walks; listening to classic rock and familiar ’80s and ’90s music; visiting my daughter over a casual meal; taking seasonal day trips; keeping family photographs and printed cards; and finding useful household items at a good price. For the gazpacho, I’d give it a 4 — it sounds very likely I’d buy it. I like the idea of a chilled, blended soup with tomato, cucumber, and peppers. I’d still check the label and see whether the texture and other details appeal to me.",
+      "source": "Simulated shopper · cell 31, output 59"
+    },
+    {
+      "id": "g62",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Ryan DeLuca",
+      "text": "I’m Ryan DeLuca, 29, and I live in Columbus, Ohio, where I work as an HVAC service technician. Ten of my interests are: 1. Grilling or cooking a straightforward dinner 2. Following the Columbus Blue Jackets and college football 3. Fishing with a friend 4. Listening to rock, alternative, and older hip-hop 5. Watching car-repair and home-improvement videos 6. Working on small repairs and maintenance projects 7. Casual dinners and game nights with friends 8. Trying a restaurant when something on the menu sounds good 9. Walking or biking on a paved trail 10. Crime dramas, comedies, and the occasional action movie I’d rate buying ready-to-drink bottled gazpacho a 3. I’ve had gazpacho in other forms, but not bottled. The chilled tomato and cucumber sound pretty appealing; I’m less sure about the peppers and what the texture of the bottled version would be.",
+      "source": "Simulated shopper · cell 31, output 62"
+    },
+    {
+      "id": "g65",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Wesley Garner",
+      "text": "2 — Very unlikely, but not impossible. I’ve never had gazpacho, and that blended texture puts me off. I’d want to check what kind of peppers are in it, since I avoid sweet bell peppers. A small, low-cost bottle with clear ingredient information could make me consider trying it, though.",
+      "source": "Simulated shopper · cell 31, output 65"
+    },
+    {
+      "id": "g68",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Adam Fletcher",
+      "text": "I’m Adam Fletcher, 39, and I supervise fleet maintenance for Tacoma Public Works. Outside work, I like cooking dinner at home and getting out with my family when we can. Ten things I’m interested in: 1. Cooking dinner at home 2. Trying unfamiliar ingredients and flavor combinations 3. Vegetable soups 4. Grilling chicken, fish, and vegetables 5. Mechanical repair and figuring out why something failed 6. Local baseball 7. Weekend drives and family outings around Puget Sound 8. Walking scenic forest trails 9. Classic rock and ’90s alternative music 10. Home improvement projects 4 — I’d be very likely to buy a bottle of ready-to-drink gazpacho if it were available at my local supermarket. The tomato-and-cucumber description sounds appealing and makes me curious to try it. I haven’t had gazpacho before, so that’s based on the description, not on having tasted it.",
+      "source": "Simulated shopper · cell 31, output 68"
+    },
+    {
+      "id": "g71",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Patricia Ann Keller",
+      "text": "I’m Patricia Keller, from Toledo. I work part-time as a billing clerk. Ten of my interests are local news and weather, thrift-store browsing, easy walks in neighborhood parks, familiar TV dramas, old sitcom reruns, home improvement shows, gardening in pots, crossword puzzles, word-search books, and listening to classic pop and soft rock. 1 — I would never buy bottled gazpacho. I haven’t tried it, but it’s made mainly with tomatoes, and I strongly dislike tomatoes.",
+      "source": "Simulated shopper · cell 31, output 71"
+    },
+    {
+      "id": "g74",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Gregory Lawson",
+      "text": "I’m Gregory Lawson, 58, from Toledo. I’m a maintenance technician for the municipal water utility. Some of my main interests are: 1. Small home repairs 2. Local news and municipal issues 3. Listening to baseball on the radio 4. Walking familiar routes in neighborhood parks 5. Weekend drives to a nearby town or lake 6. Grilling and making straightforward dinners 7. Crime dramas, old comedies, and familiar action movies 8. Classic rock, blues, and talk radio 9. Browsing hardware stores for a project 10. Visiting a farmers market now and then For bottled gazpacho, I’d say 4—very likely. I’ve had gazpacho homemade or at a restaurant, and the chilled tomato and cucumber sound good to me. I do tend to prefer some texture, so the smooth blended part gives me a little pause, but I’d still be likely to buy it.",
+      "source": "Simulated shopper · cell 31, output 74"
+    },
+    {
+      "id": "g77",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Caleb Moreno",
+      "text": "3. The cold tomato flavor sounds interesting, but I prefer food with noticeable pieces. Since it’s blended, I’d be less sure if it’s fully smooth. I haven’t tried gazpacho, so maybe I’d buy a bottle, but I’m not sure.",
+      "source": "Simulated shopper · cell 31, output 77"
+    },
+    {
+      "id": "g80",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Douglas Wayne Barlow",
+      "text": "2. Very unlikely, though not completely out of the question. I don't care for fully blended foods, and the description doesn't tell me whether it's smooth or has pieces. I'd want to check what kind of peppers are in it—sweet bell peppers are a no for me—and see the price and portion size. A small bottle at a reasonable price might make me consider it, but I wouldn't be likely to buy it.",
+      "source": "Simulated shopper · cell 31, output 80"
+    },
+    {
+      "id": "g83",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Todd Harrington",
+      "text": "I’m Todd Harrington, 49. I do building maintenance at a municipal recreation center here in Toledo. Ten interests of mine are: 1. Small home repairs and figuring out how ordinary equipment works. 2. Watching local sports, especially when a game is on while I’m doing something else. 3. Classic rock and familiar radio stations during my commute. 4. Hardware-store browsing when I have a specific repair in mind. 5. Walking around neighborhood parks when my knees feel good. 6. Watching practical how-to videos, especially for maintenance tasks. 7. Local weather and road conditions because they affect my workday. 8. Checking weekly grocery circulars and comparing prices. 9. Low-key visits with my sister and a couple of longtime friends. 10. Watching older crime dramas and uncomplicated action movies. For bottled gazpacho, I’d say 2—very unlikely, but not impossible. I like tomatoes and cucumber, and chilled food can work for me when the texture stays distinct. But fully blended food isn’t a good fit, and the peppe (...)",
+      "source": "Simulated shopper · cell 31, output 83"
+    },
+    {
+      "id": "g86",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Cynthia Palmer",
+      "text": "I’m Cynthia Palmer, 59, from Tacoma. I work as a patient scheduling coordinator at a neighborhood physical therapy clinic. My ten main interests are: 1. Growing herbs and easy vegetables in patio containers. 2. Checking the local weather and planning a weekend walk. 3. Crime dramas and family-centered TV. 4. Old soul, classic rock, and adult contemporary music. 5. Neighborhood walks with my husband. 6. Cookbooks and recipe ideas. 7. Browsing the farmers market in summer. 8. Small home repairs with my husband. 9. Catching up with my sister by phone. 10. Local community events that don’t take a whole day to plan. For ready-to-drink bottled gazpacho, I’d say 3: maybe I would buy it, but I’m not sure. The chilled, blended tomato and pepper ingredients sound appealing, though I haven’t had gazpacho before and I’ve seldom tasted savory drinks.",
+      "source": "Simulated shopper · cell 31, output 86"
+    },
+    {
+      "id": "g89",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Jason McKenna",
+      "text": "I’m Jason McKenna, 39, and I work as a commercial HVAC service technician around central Ohio. Ten things I’m interested in: figuring out equipment problems; small home repairs; Pittsburgh-area sports; grilling; taking the kids to a park or local event; practical tools and hardware; local radio and work- safe podcasts; quiet visits with an old friend; uncomplicated cooking; and familiar comedies or crime dramas. **2 — very unlikely, but not impossible.** Based on the description, a cold, blended, tomato-based soup doesn’t sound like my kind of thing. If I were considering a bottle, I’d check the ingredients for dairy and make sure it isn’t labeled as possibly containing shellfish.",
+      "source": "Simulated shopper · cell 31, output 89"
+    },
+    {
+      "id": "g92",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Marilyn Kessler",
+      "text": "I’m Marilyn Kessler, 59, from West Allis, Wisconsin. I coordinate payroll and accounts payable for a plumbing-supply company. My top interests are: 1. Cooking dinner at home and adapting recipes to what’s in the refrigerator 2. Trying unfamiliar ingredients and flavor combinations 3. Vegetable soups 4. Savory drinks like tomato juice, vegetable juice, and broth 5. Gardening in containers and tending herbs 6. Browsing farmers’ markets 7. Taking short trips around Wisconsin and northern Illinois 8. Visiting my sisters and catching up over a meal 9. Browsing cookbooks at the library 10. Having small dinner gatherings For bottled, ready-to-drink gazpacho, I’d say **3 — maybe I would buy it, not sure**. The tomatoes and cucumber sound appealing, and I’m open to trying unfamiliar foods. But I haven’t had gazpacho, and I’m not sure about this particular soup in a bottled, ready-to-drink form.",
+      "source": "Simulated shopper · cell 31, output 92"
+    },
+    {
+      "id": "g95",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Barbara Jean Whitcomb",
+      "text": "I’m Barbara Jean Whitcomb. I’m retired after working for many years as an administrative secretary in a public school, and these days I keep busy with family, errands, and things around the house. Ten interests of mine are: 1. Trying unfamiliar foods and flavor combinations when I have a good description. 2. Cooking at home and adapting recipes to what’s in the pantry. 3. Vegetable soups, both familiar and less familiar kinds. 4. Community library events. 5. Browsing cookbooks. 6. Local history. 7. Large-print mysteries. 8. Container gardening, especially herbs and easy vegetables. 9. Family photographs, handwritten recipe cards, and family stories. 10. Finding practical ways to organize the household, reduce waste, and stretch groceries. For the bottled gazpacho, I’d say **4 — it’s very likely I’d buy it**. I haven’t had gazpacho before, and the chilled tomato-and-cucumber description makes me curious enough to try it. I do prefer pieces in my food to a fully blended texture, though, and the price would ma (...)",
+      "source": "Simulated shopper · cell 31, output 95"
+    },
+    {
+      "id": "g98",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Denise Whitmore",
+      "text": "2. I’d be very unlikely to buy it, though not completely against it. The ingredients make me curious, but I strongly prefer warm food, so bottled cold soup isn’t much of a draw for me.",
+      "source": "Simulated shopper · cell 31, output 98"
+    },
+    {
+      "id": "g101",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Dylan Reeves",
+      "text": "I’m Dylan Reeves, 31, and I work in apartment maintenance around Columbus. My top ten interests are watching Ohio State football when it’s convenient; following the Guardians during baseball season; doing small car repairs and learning which fixes are safe; watching practical home-repair videos; listening to sports radio or local news on my commute; playing sports games with my brother; fishing from shore or a public pier; walking paved trails; watching crime dramas and action movies; and sci-fi movies with a clear story. 1 — I would never buy bottled gazpacho. I’ve never had gazpacho, but tomatoes are one of its main ingredients, and I strongly dislike tomatoes, so this isn’t for me.",
+      "source": "Simulated shopper · cell 31, output 101"
+    },
+    {
+      "id": "g104",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Aaron Whitfield",
+      "text": "I’m Aaron, 39, and I work as an operations dispatcher for a Columbus-area public works department. My top ten interests are: Columbus sports; local radio and practical talk programs; small home repairs; taking the kids to parks, libraries, and community events; cooking familiar weeknight meals; finding grocery deals and comparing unit prices; crime series and low-key comedies; casual walks and short bike rides; a quiet cup of coffee; and family meals and outings. 3. Maybe I would buy bottled gazpacho, but I’m not sure. I like tomatoes as an ingredient, and a smooth blended texture generally works for me. The description just says peppers, though, and I don’t care for sweet bell peppers. I’d want to check the full ingredients and price before deciding.",
+      "source": "Simulated shopper · cell 31, output 104"
+    },
+    {
+      "id": "g107",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Heather Donnelly",
+      "text": "I’m Heather Donnelly, 39, and I work as a payroll and office administrator for a plumbing and heating supply company. Some of my main interests are: 1. Browsing the library for a mystery or contemporary novel 2. Keeping up with close friends and meeting for coffee 3. Small, practical home projects 4. The occasional farmers’ market outing 5. Family movie nights and board games 6. Day trips to parks, small towns, or museums 7. Listening to local radio or familiar playlists while driving or doing chores 8. Finding dependable recipes I can adjust to the family’s tastes 9. Watching home renovation and cooking programs 10. Keeping up with school and neighborhood events For the bottled gazpacho, I’d give it a 4 out of 5—very likely. The described vegetable flavors and cold, smooth format sound appealing, especially for lunch or warm weather. I’ve never had gazpacho, and I’ve only seldom tasted savory drinks, so I’m judging from the description, not past experience.",
+      "source": "Simulated shopper · cell 31, output 107"
+    },
+    {
+      "id": "g110",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Eric Callahan",
+      "text": "I’m Eric Callahan, 49, from Columbus, Ohio. I coordinate dispatch and inventory for a regional plumbing and HVAC supply distributor. My top interests are: 1. Cooking uncomplicated dinners at home 2. Following local and national baseball 3. Watching college football with family or friends 4. Listening to classic rock and older country music while driving 5. Weekend drives to small towns, parks, or hardware stores 6. Small home-repair projects 7. Browsing kitchen gadgets 8. Grilling when the weather’s decent 9. Watching crime dramas and workplace comedies 10. Keeping an eye on household spending Gazpacho: 2 — very unlikely, but not impossible. The cold, cucumber-containing profile is a drawback for me. I do like tomatoes, but “blended” doesn’t tell me whether it’s fully smooth.",
+      "source": "Simulated shopper · cell 31, output 110"
+    },
+    {
+      "id": "g113",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Stephen Caldwell",
+      "text": "2. I’d be very unlikely to buy bottled gazpacho. The cold format puts me off, and I suspect the tomato tang might be too sharp for me. Cucumber sounds good, and if the peppers are sweet bell peppers, that would appeal to me too. I’m curious enough that I might buy one to try.",
+      "source": "Simulated shopper · cell 31, output 113"
+    },
+    {
+      "id": "g116",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Kathleen Mercer",
+      "text": "I’m Kathleen Mercer, 59, from Dayton, Ohio. My top ten interests are visiting my daughter; catching up with a friend over coffee; watching crime dramas and courtroom shows; listening to local radio while I’m driving; browsing home and garden magazines at the library; looking around farmers markets; finding comfortable shoes; doing small organizing jobs at home; keeping up with neighborhood news; and taking short drives to see relatives. 1 — I would never buy the bottled gazpacho as described. Cucumber is one of its main ingredients, and I strongly avoid cucumber.",
+      "source": "Simulated shopper · cell 31, output 116"
+    },
+    {
+      "id": "g119",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Lauren Mitchell",
+      "text": "I’m Lauren Mitchell, 39, and I work as a dental insurance coordinator at a small dental practice in the Twin Cities. Some of my main interests are: 1. Cooking at home 2. Learning to cook new things 3. Trying unfamiliar foods, ingredients, and flavor combinations 4. Browsing grocery stores and comparing prices 5. Neighborhood walks 6. Finding small independent shops 7. Listening to podcasts during errands or meal prep 8. Taking low-key weekend trips 9. Exploring places on foot 10. Planning meals with enough flexibility for the week to change For the bottled gazpacho, I’d give it a 3: maybe I’d buy it, not sure. Cold vegetable soup sounds appealing, but I’d want to see the price before deciding whether this bottle is worth buying.",
+      "source": "Simulated shopper · cell 31, output 119"
+    },
+    {
+      "id": "g122",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Marcus Bennett",
+      "text": "I’m Marcus Bennett, 39, from Columbus, Ohio. I work in apartment maintenance. My top ten interests are: 1. Following Ohio State football, especially at home with family. 2. Small home repairs and improving storage or lighting. 3. Listening to local radio and home-improvement podcasts while driving. 4. Taking my son to a park, library event, or casual weekend activity. 5. Grilling now and then when the weather and schedule cooperate. 6. Watching familiar crime dramas and comedies after the household settles down. 7. Going to a hardware store when I have a specific repair to handle. 8. Keeping up with neighborhood and school updates. 9. Simple meals that fit around a changing schedule. 10. Having a quiet stretch at home when the weekend allows. 1 — I’d never buy bottled gazpacho. I haven’t tasted it, but cucumber is one of its main ingredients, and I strongly avoid cucumber.",
+      "source": "Simulated shopper · cell 31, output 122"
+    },
+    {
+      "id": "g125",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Benjamin Ortiz",
+      "text": "I’m Benjamin Ortiz, 39, and I live in Columbus. I work in payroll and benefits for the county. Ten interests I’d put near the top are: 1. Cooking ordinary weeknight meals at home 2. Trying useful kitchen shortcuts 3. Weekend trips to parks and museums with my family 4. Baseball on the radio or TV 5. Browsing used-book sections and library shelves 6. Small home repairs and organizing the garage 7. Going to a farmers market when the timing works 8. Listening to podcasts during my commute 9. Planning meals around our schedules and what we have at home 10. Preparing a couple of components ahead to make weeknights easier For the bottled gazpacho, I’d say **4 — it is very likely I’d buy it** if it were available at my local supermarket. The cold, blended tomato, cucumber, and pepper profile sounds appealing overall. Cucumber is neutral for me, but the full combination still sounds worth trying; the actual taste and price would still matter.",
+      "source": "Simulated shopper · cell 31, output 125"
+    },
+    {
+      "id": "g128",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Erin McAllister",
+      "text": "Hi, I’m Erin McAllister, 39, and I work as a receptionist and administrative coordinator at a neighborhood dental practice in Columbus. My top ten interests would be quiet time with a mystery or family drama, neighborhood walks, library visits with Maya, lunch outings with her, local festivals when they’re not too crowded, a low-key trip to the Great Lakes, walkable downtowns, coffee with my sister or a friend, practical household shopping, and finding simple meals that fit a busy week. For the bottled gazpacho, I’d say 3 — maybe I would buy it, but I’m not sure. I’ve had gazpacho in homemade or restaurant versions and have tried plenty of savory drinks, but not bottled gazpacho. I’d want to check the ingredient list and see the price; a reasonably priced, manageable-size bottle would make it easier to try.",
+      "source": "Simulated shopper · cell 31, output 128"
+    },
+    {
+      "id": "g131",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Rebecca Langford",
+      "text": "I’m Rebecca Langford, a front-desk coordinator at a privately owned general dentistry practice in Columbus. My top ten interests are: 1. Unhurried coffee at local coffee shops. 2. Crime and courtroom TV. 3. Home organization videos. 4. Walking paved neighborhood trails. 5. Browsing farmers markets for familiar things. 6. Casual dinners with my partner or sister. 7. Small live music events. 8. Looking for practical clothes and home items online. 9. Weekend visits with my mom, usually for coffee or lunch. 10. Podcasts about everyday stories, work, or relationships. For the bottled gazpacho, I’d say **3 — maybe I would buy it, not sure**. I tend to like chilled food and smooth textures, but I’d want to know what this particular product is actually like. If it has a distinctly savory flavor, that would make me less sure. I’ve had ready-to-drink bottled gazpacho before, but that doesn’t settle whether I’d buy this one. I’d check the label for peanuts and possible cross-contact before buying.",
+      "source": "Simulated shopper · cell 31, output 131"
+    },
+    {
+      "id": "g134",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Melissa Carter",
+      "text": "2 — very unlikely, but not impossible. Tomatoes and cucumber sound appealing, but I haven’t had gazpacho before, and the bottled blended format is unfamiliar to me. I usually prefer some texture, so I’d want to check the ingredient label or get a recommendation before I bought it.",
+      "source": "Simulated shopper · cell 31, output 134"
+    },
+    {
+      "id": "g137",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Raymond Sullivan",
+      "text": "I’m Raymond Sullivan, 60, a maintenance supervisor with the municipal water utility in Columbus. My top interests are: 1) cooking at home, 2) trying unfamiliar foods and ingredients, 3) learning new cooking techniques, 4) spending time with my family, 5) yard work and gardening, 6) small home projects, 7) local baseball, 8) practical history and infrastructure programs, 9) drives to parks or small towns, and 10) coffee with a longtime friend. 4 — It’s very likely I’d buy bottled gazpacho if it were available at my supermarket. I haven’t had gazpacho before, but the tomato and cucumber sound appealing, and a ready-to-drink bottle could be handy. I’d still consider the price and the exact flavor.",
+      "source": "Simulated shopper · cell 31, output 137"
+    },
+    {
+      "id": "g140",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Nathaniel Brooks",
+      "text": "I’m Nathaniel Brooks, 39, and I coordinate facilities maintenance for the Franklin County public library system. My ten main interests are cooking familiar dinners and adjusting recipes; making weekday meals less labor- intensive; browsing hardware stores for a repair project; going to local baseball games with my family; watching home-repair and restoration programs; listening to public radio on my commute; podcasts about practical history, buildings, and everyday systems; walking neighborhood trails with my wife or daughter; local library and community events; and quick board games around the kitchen table. 2 — very unlikely, but not impossible. Tomatoes are a main ingredient, so that flavor profile doesn’t sound especially appealing to me. I’ve had gazpacho in homemade or restaurant forms, but not bottled, and I’d check the label and handling for gluten before considering a bottle.",
+      "source": "Simulated shopper · cell 31, output 140"
+    },
+    {
+      "id": "g143",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Diane Holloway",
+      "text": "3 — Maybe I would buy it, but I’m not sure. I like tomatoes, and I like smooth, fully blended soups, though I can’t tell from that description whether this one has no noticeable pieces. I tend to prefer warm food, though, and the cucumber and possible tartness give me pause. I’ve had gazpacho homemade or at a restaurant, but I haven’t had the ready-to-drink bottled kind.",
+      "source": "Simulated shopper · cell 31, output 143"
+    },
+    {
+      "id": "g146",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Janet McCormick",
+      "text": "I’m Janet McCormick, 58, and I handle payroll and accounts payable for a locally owned heating and plumbing contractor here in Columbus. Ten things I enjoy are: 1. Reading mysteries and family dramas. 2. Listening to audiobooks while I drive to errands. 3. Browsing used-book sales at the library. 4. Taking short walks on neighborhood trails. 5. Growing herbs and flowers on the patio. 6. Looking at old family photos and asking who’s in them. 7. Visiting local history displays and small museums. 8. Stopping at a farmers market when it’s convenient. 9. Browsing craft fairs with my sister or a friend. 10. Having lunch with a longtime friend. 3 — maybe I would buy bottled gazpacho, but I’m not sure. I’ve had gazpacho homemade or at a restaurant, and I’m familiar with savory drinks, but I haven’t had the ready- to-drink bottled kind. Since it’s blended, I’d be curious whether it still has some texture, and I’d want to read the ingredient information before deciding, particularly since I avoid wheat, barley, and rye (...)",
+      "source": "Simulated shopper · cell 31, output 146"
+    },
+    {
+      "id": "g149",
+      "kind": "action",
+      "type": "TALK",
+      "round": 1,
+      "speaker": "Daniel Whitaker",
+      "text": "I’m Daniel Whitaker, 49, and I supervise facilities maintenance for a public school district around Columbus. Ten interests of mine, roughly: cooking at home, making vegetable soups, improving recipes, practical home repairs, HVAC and building systems, working on household projects, spending time with my wife, seeing my son, a simple dinner with longtime friends, and baseball. 2. I’d be very unlikely to buy bottled gazpacho, though not completely against it. The cucumber is a poor fit for me, and if the flavor is sharp or acidic, that would be another drawback. I do like chilled, smooth foods and tomatoes as an ingredient, though that doesn’t tell me exactly how I’ll like them in this soup; that doesn’t outweigh the other things for me.",
+      "source": "Simulated shopper · cell 31, output 149"
+    }
+  ],
+  "findings": [
+    {
+      "title": "The same cold soup offered Jeffrey a reason to buy and Denise a reason to pass",
+      "detail": "Jeffrey rated the bottle 4: he liked the idea but had never tasted gazpacho. Denise rated it 2. She was curious about the ingredients, but wanted a warm meal.",
+      "evidence": [
+        "g38",
+        "g98"
+      ],
+      "excerpts": {
+        "g38": "The cold, blended tomato, cucumber, and pepper combination sounds appealing to me, especially if it tastes fresh and isn’t pasty.",
+        "g98": "The ingredients make me curious, but I strongly prefer warm food, so bottled cold soup isn’t much of a draw for me."
+      },
+      "next_question": "What would you normally choose on an occasion when a cold soup might make sense?"
+    },
+    {
+      "title": "For one shopper, cucumber alone ruled it out",
+      "detail": "Marjorie chose 1 because she avoids cucumber. Erica liked cucumber and sweet peppers but chose 2: temperature, possible acidity and unfamiliarity still counted against the bottle.",
+      "evidence": [
+        "g8",
+        "g32"
+      ],
+      "excerpts": {
+        "g8": "Cucumber is a main ingredient, and I strongly avoid it.",
+        "g32": "I like cucumber and sweet peppers, but gazpacho is served cold, and it could be tangier than I enjoy."
+      },
+      "next_question": "Which ingredients or preparation details would make you rule the product out before tasting it?"
+    },
+    {
+      "title": "A possible trial did not necessarily mean a likely purchase",
+      "detail": "Wesley still rated the idea 2 when he named a bottle size, price and label that might get him to try it. Monica chose 3 and wanted to see the price and the product details first.",
+      "evidence": [
+        "g65",
+        "g56"
+      ],
+      "excerpts": {
+        "g65": "A small, low-cost bottle with clear ingredient information could make me consider trying it, though.",
+        "g56": "I’d want to see the price and the specific product details before deciding."
+      },
+      "next_question": "Would you buy a specific bottle at its actual shelf price, rather than consider the idea in the abstract?"
+    }
+  ],
+  "limitations": "These are stated intentions in two separate samples, not purchases, matched people or a forecast of demand. This recording does not isolate a causal effect of behavior correction. The notebook warns that its saved outputs predate revisions to its settings and sampling specification. Three public answers end at the notebook’s display limit; their missing words are not reconstructed. Ratings come from the separate saved extraction. Human responses are shown only as counts."
+}

@@ -5,7 +5,6 @@ from typing import Any, Dict, List, Union
 from rich.console import Console
 from rich.markdown import Markdown
 
-from tinytroupe import config_manager
 from tinytroupe.agent import TinyPerson
 from tinytroupe.environment import TinyWorld
 from tinytroupe.extraction import logger
@@ -18,6 +17,8 @@ class ResultsReporter:
         self,
         default_reporting_task: str = "Summarize the key findings, insights, and outcomes from the simulation data.",
         verbose: bool = False,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         """
         Initializes the ResultsReporter.
@@ -25,7 +26,9 @@ class ResultsReporter:
         Args:
             default_reporting_task (str): The default task to ask agents when generating reports.
             verbose (bool): Whether to print debug messages.
+            model_profiles: Optional operation-to-profile assignments for report generation.
         """
+        self.model_profiles = dict(model_profiles or {})
         self.default_reporting_task = default_reporting_task
         self.verbose = verbose
         self.console = Console()
@@ -426,7 +429,7 @@ class ResultsReporter:
             user_prompt=user_prompt,
             output_type=str,
             enable_json_output_format=False,
-            model=config_manager.get("model"),
+            component=self,
         )
 
         return report_chat()

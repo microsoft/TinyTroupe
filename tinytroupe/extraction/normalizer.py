@@ -16,6 +16,8 @@ class Normalizer:
         verbose: bool = False,
         max_length: Optional[int] = None,
         chunk_size: int = 240,
+        *,
+        model_profiles: dict[str, str] | None = None,
     ):
         """Create up to n themes; large collections use frozen themes and bounded batches.
 
@@ -25,6 +27,7 @@ class Normalizer:
             verbose: Whether to print progress counts.
             max_length: Positive label-length ceiling, defaulting to 40 characters.
             chunk_size: Maximum items per assignment call, between 1 and 240.
+            model_profiles: Optional operation-to-profile assignments, including the initial partition.
 
         Invalid responses raise ValueError rather than rewriting, dropping or
         assigning unmatched source text to an arbitrary fallback category.
@@ -37,6 +40,7 @@ class Normalizer:
             raise ValueError("max_length must be a positive integer or None.")
         if type(chunk_size) is not int or not 1 <= chunk_size <= 240:
             raise ValueError("chunk_size must be an integer between 1 and 240.")
+        self.model_profiles = dict(model_profiles or {})
         self.elements = list(elements)
         self.n = n
         self.verbose = verbose
@@ -118,7 +122,7 @@ class Normalizer:
             base_module_folder="extraction",
             rendering_configs={"payload": json.dumps(payload, ensure_ascii=False)},
         )
-        response = client().send_message(messages, response_format={
+        response = client(component=self).send_message(messages, response_format={
             "type": "json_schema", "json_schema": {
                 "name": template.replace(".", "_"), "strict": True, "schema": schema,
             },

@@ -7,6 +7,7 @@ from typing import Any, TypeVar, Union
 
 from rich.console import Console
 from rich.markup import escape
+from tinytroupe.events import emit_event, recording
 
 import tinytroupe.control as control
 from tinytroupe import config_manager, utils
@@ -125,7 +126,7 @@ class TinyWorld:
         for intervention in self._interventions:
             should_apply_intervention = intervention.check_precondition()
             if should_apply_intervention:
-                if TinyWorld.communication_display:
+                if TinyWorld.communication_display or recording(self):
                     self._display_intervention_communication(intervention)
                 intervention.apply_effect()
 
@@ -242,7 +243,7 @@ class TinyWorld:
                 f"[{self.name}] Running world simulation step {i+1} of {steps}."
             )
 
-            if TinyWorld.communication_display:
+            if TinyWorld.communication_display or recording(self):
                 self._display_step_communication(
                     cur_step=i + 1,
                     total_steps=steps,
@@ -721,6 +722,11 @@ class TinyWorld:
         """
         Displays the current communication and stores it in a buffer for later use.
         """
+        content = {"content": f"Step {cur_step} of {total_steps}", "step": cur_step, "total_steps": total_steps}
+        emit_event(self, "step", content, self.name, timestamp=self.current_datetime.isoformat()
+                   if timedelta_per_step is not None else None)
+        if not TinyWorld.communication_display:
+            return
         rendering = self._pretty_step(
             cur_step=cur_step,
             total_steps=total_steps,
@@ -731,7 +737,7 @@ class TinyWorld:
             {
                 "kind": "step",
                 "rendering": rendering,
-                "content": None,
+                "content": content,
                 "source": None,
                 "target": None,
             }
@@ -741,12 +747,17 @@ class TinyWorld:
         """
         Displays the current intervention communication and stores it in a buffer for later use.
         """
-        rendering = self._pretty_intervention(intervention)
+        reason = intervention.precondition_justification()
+        content = {"content": intervention.name, "justification": reason}
+        emit_event(self, "intervention", content, self.name, timestamp=self.current_datetime.isoformat())
+        if not TinyWorld.communication_display:
+            return
+        rendering = self._pretty_intervention(intervention, reason)
         self._push_and_display_latest_communication(
             {
                 "kind": "intervention",
                 "rendering": rendering,
-                "content": None,
+                "content": content,
                 "source": None,
                 "target": None,
             }
@@ -891,10 +902,10 @@ class TinyWorld:
 
         return rendering
 
-    def _pretty_intervention(self, intervention):
+    def _pretty_intervention(self, intervention, reason):
         indent = "          > "
         justification = textwrap.fill(
-            intervention.precondition_justification(),
+            reason,
             width=TinyPerson.PP_TEXT_WIDTH,
             initial_indent=indent,
             subsequent_indent=indent,

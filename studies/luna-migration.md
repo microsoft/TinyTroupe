@@ -141,7 +141,7 @@ supported. No adopted rule prescribes survey answers, matches a target histogram
 adds unlimited retries or silently accepts a failed semantic check.
 
 See the [sampler guide](../docs/guides/action-sampling.md) for the public contract
-and the [README](../README.md#complete-turn-grounding) for turn-grounding settings.
+and the [runtime reference](../docs/guides/runtime-configuration.md#complete-turn-grounding) for turn-grounding settings.
 Semantic distribution, turn, selection and quality checks now share the optional
 action-verification master switch. The measurements below retain their original
 verification profiles.

@@ -59,6 +59,7 @@ class TestBasicScenarios:
         control.end()
 
     @pytest.mark.core
+    @pytest.mark.real_llm
     def test_tool_usage_1(self):
 
         data_export_folder = f"{EXPORT_BASE_FOLDER}/test_tool_usage_1"

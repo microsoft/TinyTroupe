@@ -13,6 +13,7 @@ from tinytroupe.agent.turn_grounding import TurnGroundingError, ground_turn
     "compressed_summary", "named_preferences", "contextual_category",
     "universal_category", "unsupported_member", "invented_experience",
 ])
+@pytest.mark.real_llm
 def test_contextual_preference_scope_live(case):
     """Resolve local references while keeping explicit factual additions unsupported."""
     messages = [
