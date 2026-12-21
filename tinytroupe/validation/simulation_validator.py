@@ -295,7 +295,7 @@ class SimulationExperimentDataset(BaseModel):
         # Check that all values are non-negative integers (including whole number floats)
         for value in valid_data:
             # Accept both integers and whole number floats
-            is_whole_number = isinstance(value, int) or (isinstance(value, float) and value.is_integer())
+            is_whole_number = (isinstance(value, int) and not isinstance(value, bool)) or (isinstance(value, float) and value.is_integer())
             if not is_whole_number or value < 0:
                 raise ValueError(f"Count data for metric '{metric_name}' must be non-negative integers, found: {value}")
     
@@ -307,7 +307,7 @@ class SimulationExperimentDataset(BaseModel):
             "very poor": 1, "poor": 2, "fair": 3, "good": 4, "very good": 5, "excellent": 6,
             "never": 1, "rarely": 2, "sometimes": 3, "often": 4, "always": 5,
             "very low": 1, "low": 2, "medium": 3, "high": 4, "very high": 5,
-            "terrible": 1, "bad": 2, "okay": 3, "good": 4, "great": 5, "amazing": 6
+            "terrible": 1, "bad": 2, "okay": 3, "great": 5, "amazing": 6
         }
         
         # Try to match patterns
